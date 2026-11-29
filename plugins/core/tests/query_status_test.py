@@ -59,3 +59,12 @@ def test_digest_header_shows_open_items_count(tmp_path: Path) -> None:
     )  # fmt: skip
     assert res.returncode == 0, res.stderr
     assert "open items: 2 (oldest 4d)" in res.stdout
+
+
+def test_board_says_when_the_store_is_unreadable(tmp_path: Path) -> None:
+    _store(tmp_path, [1])
+    with (tmp_path / "arsenal/evidence/open.jsonl").open("a") as f:
+        f.write("{not json\n")
+    assert any(
+        ln.startswith("open items: store unreadable") for ln in _board(tmp_path).splitlines()
+    )
