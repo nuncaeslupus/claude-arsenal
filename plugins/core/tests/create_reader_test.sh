@@ -65,6 +65,77 @@ grep -q "refusing to overwrite" <<<"${out}" || fail "the collision was not expla
 grep -q '^# Clash' "${tmp}/clash/x.md" || fail "the input was overwritten"
 run_reader --input clash/x.md --output clash/x.html --no-markdown >/dev/null || fail "--no-markdown should avoid the collision"
 
+
+# --- 0a: pictures in the GitHub copy — code is left alone, reference-style ones are copied (#632) ---
+mkdir -p "${tmp}/pic/shots"
+printf 'png1' > "${tmp}/pic/shots/s01.svg"; printf 'png2' > "${tmp}/pic/shots/s02.svg"
+cat > "${tmp}/pic/doc.md" <<'MD'
+# Pics
+
+## 1. Shots
+
+Inline ![One](shots/s01.svg) and a span `![Span](shots/s01.svg)` here.
+
+![Two][two]
+
+[two]: shots/s02.svg
+
+```md
+![Fenced](shots/s01.svg)
+<img src="shots/s01.svg">
+[two]: shots/s01.svg
+```
+MD
+# Edge cases: escaped backticks, inline "fences", spans across paragraphs and code-span defs.
+mkdir -p "${tmp}/pic2/shots"
+printf 'a' > "${tmp}/pic2/shots/real.svg"; printf 'b' > "${tmp}/pic2/shots/example.svg"
+cat > "${tmp}/pic2/doc.md" <<'MD'
+# E
+
+## 1. Edge
+
+\` ![Esc](shots/real.svg) \`
+
+```example```
+
+![Inl](shots/real.svg)
+
+`first
+
+![Para](shots/real.svg)
+
+last`
+
+- `item
+- ![Item](shots/real.svg)
+- end`
+
+`quote
+> ![Quote](shots/real.svg)
+> end`
+
+![Shot][shot]
+
+`example
+[shot]: shots/example.svg
+end`
+
+[shot]: shots/real.svg
+MD
+run_reader --input pic2/doc.md --output-dir pic2/out >/dev/null || fail "edge-case picture run failed"
+e_md=$(ls "${tmp}"/pic2/out/*-reader.md)
+[[ $(grep -c '!\[\(Inl\|Para\|Esc\|Item\|Quote\)\](.*-img/' "${e_md}") -eq 5 ]] || fail "an image after an escaped backtick, an inline fence or across paragraphs was not rewritten"
+grep -q '^\[shot\]: shots/example.svg$' "${e_md}" || fail "a reference definition inside a code span was rewritten"
+grep -q '^\[shot\]: .*-img/' "${e_md}" || fail "the real reference definition was not rewritten"
+out=$(run_reader --input pic/doc.md --output-dir pic/out) || fail "picture run failed: ${out}"
+pic_md=$(ls "${tmp}"/pic/out/*-reader.md)
+grep -q '^!\[Fenced\](shots/s01.svg)$' "${pic_md}" || fail "a fenced image example was rewritten"
+grep -q '^<img src="shots/s01.svg">$' "${pic_md}" || fail "a fenced <img> example was rewritten"
+grep -q '`!\[Span\](shots/s01.svg)`' "${pic_md}" || fail "an inline-code image example was rewritten"
+grep -q '^\[two\]: shots/s01.svg$' "${pic_md}" || fail "a fenced reference definition was rewritten"
+grep -q '^\[two\]: .*-img/[0-9][0-9]-' "${pic_md}" || fail "the reference-style image was not rewritten"
+grep -q '^Inline !\[One\](.*-img/' "${pic_md}" || fail "the inline image was not rewritten"
+[[ $(ls "${tmp}"/pic/out/*-img | wc -l) -eq 2 ]] || fail "expected exactly the two real pictures copied"
 # --- 0b: the baked copy's own name and every discovered source are protected ---
 mkdir -p "${tmp}/bk/status"
 printf '# Bk\n\n## 1. A\n\nbody\n' > "${tmp}/bk/status/specification.md"

@@ -153,8 +153,31 @@ check_slug() {  # <remote-url> <expected slug, or FAIL>
 check_slug https://github.com/o/r.git o/r
 check_slug https://github.com/o/r/ o/r
 check_slug https://x-access-token:SECRET@github.com/o/r.git o/r
+check_slug ssh://git@ssh.github.com:443/o/r.git o/r
+check_slug git@github.com:o/r.git o/r
+# Any other host would be written to the same-named repo on github.com.
+# An ssh alias resolves through `ssh -G`; a stub stands in for ~/.ssh/config.
+SSHSTUB="$(mktemp -d)"
+cat > "${SSHSTUB}/ssh" <<'STUB'
+#!/bin/bash
+# `Match user git` stand-in: gh-user only resolves when the remote's user is passed.
+host="${@: -1}"; [[ "$*" == *"-l git"* ]] && user=git
+case "${host}" in
+    gh-user) [[ "${user:-}" == git ]] && echo "hostname github.com" ;;
+    gh-work) echo "hostname ssh.github.com" ;;
+    ghe-alias|ghe.example.com) echo "hostname ghe.example.com" ;;
+esac
+STUB
+chmod +x "${SSHSTUB}/ssh"
+PATH="${SSHSTUB}:${PATH}"
 check_slug git@gh-work:o/r.git o/r
-check_slug ssh://git@ghe.example.com:2222/o/r.git o/r
+check_slug git@gh-user:o/r.git o/r          # the remote's user reaches ssh -G
+check_slug ssh://git@gh-user/o/r.git o/r
+check_slug git://gh-work/o/r.git FAIL       # an ssh alias never applies to git://
+check_slug git@ghe-alias:o/r.git FAIL
+check_slug git@unknown-alias:o/r.git FAIL
+check_slug ssh://git@ghe.example.com:2222/o/r.git FAIL
+check_slug https://ghe.example.com/o/r.git FAIL
 check_slug https://github.com/justowner FAIL
 
 # --- 8: only "already exists" is a lost claim; any other 422 is a fault ---
