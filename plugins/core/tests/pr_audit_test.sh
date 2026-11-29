@@ -109,6 +109,15 @@ run --policy after-review | grep -i >/dev/null "thread state unavailable" \
     && fail "an empty thread list is an answer, not a missing one"
 echo "PASS: absent threads is reported, not counted as zero and not a wall"
 
+# --- distinct-session with no trailer says why the review is unreachable ----
+pr '"checks":[],"reviews":[],"threads":[],"commits":[{"message":"feat: x"}]'
+run --policy after-review | grep -i >/dev/null "no Claude-Session trailer" \
+    || fail "absent review under distinct-session must name the missing trailer"
+pr '"checks":[],"reviews":[],"threads":[],"commits":[{"message":"feat: x\n\nClaude-Session: https://x/session_01AB"}]'
+run --policy after-review | grep -i >/dev/null "no Claude-Session trailer" \
+    && fail "a PR with a trailer must not get the missing-trailer explanation"
+echo "PASS: a missing Claude-Session trailer is named when review is absent"
+
 # --- policy routing ----------------------------------------------------------
 pr "\"checks\":[{\"name\":\"ci\",\"status\":\"completed\",\"conclusion\":\"failure\",\"head_sha\":\"${HEAD}\"}],\"reviews\":[],\"threads\":[]"
 run --policy always --require-ready >/dev/null 2>&1

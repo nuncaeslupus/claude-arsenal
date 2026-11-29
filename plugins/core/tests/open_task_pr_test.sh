@@ -317,5 +317,33 @@ if ARSENAL_ALLOW_SHARED_ADD=1 ARSENAL_PR_BRANCH='bad..name' bash "${HELPER}" lo-
 fi
 echo "PASS: an invalid branch name is refused up front"
 
+# --file stages only the named paths (several workers, one checkout), and the
+# commit carries Co-Authored-By plus the Claude-Session trailer (#628, #629).
+git checkout -q -f -B main origin/main
+cat > "${tmpwork}/issues5.json" <<'JSON'
+[{"number": 81, "state": "open", "body": "`arsenal-task: lo-x005`\n\nTask defined in `arsenal/tasks/lo-x005.md`"}]
+JSON
+printf -- '---\nid: lo-x005\ntitle: "Files"\n---\n\n## Acceptance gate\n```bash\ntrue\n```\n' \
+    > arsenal/tasks/lo-x005.md
+echo mine > mine.txt; echo other > other.txt
+ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR="Test Model <m@example.com>" \
+    ARSENAL_SESSION="session_01TEST" CLAUDE_CODE_SESSION_ID="ignored" \
+    bash "${HELPER}" lo-x005 "Only mine" --file mine.txt >/dev/null 2>&1 \
+    || { echo "FAIL: --file run failed" >&2; exit 1; }
+files5=$(git show --name-only --format= HEAD)
+grep -qx "mine.txt" <<<"${files5}" || { echo "FAIL: --file did not commit mine.txt: ${files5}" >&2; exit 1; }
+grep -q "other.txt" <<<"${files5}" && { echo "FAIL: --file swept in other.txt" >&2; exit 1; }
+grep -q "_history/lo-x005.md" <<<"${files5}" || { echo "FAIL: --file dropped the task archive: ${files5}" >&2; exit 1; }
+[[ -f other.txt ]] || { echo "FAIL: other.txt vanished" >&2; exit 1; }
+msg5=$(git log -1 --format=%B)
+grep -qx "Co-Authored-By: Test Model <m@example.com>" <<<"${msg5}" || { echo "FAIL: no Co-Authored-By: ${msg5}" >&2; exit 1; }
+[[ "$(grep -c '^Claude-Session: session_01TEST$' <<<"${msg5}")" == 1 ]] || { echo "FAIL: want one Claude-Session trailer: ${msg5}" >&2; exit 1; }
+echo "PASS: --file stages only the named paths; commit carries the Claude-Session trailer"
+
+if bash "${HELPER}" lo-x005 "x" --file >/dev/null 2>&1 || bash "${HELPER}" lo-x005 "x" --file --branch >/dev/null 2>&1; then
+    echo "FAIL: --file with a missing or option-like value must be refused" >&2; exit 1
+fi
+echo "PASS: --file rejects a missing or option-like value"
+
 echo "PASS: open_task_pr_test — all gates passed"
 exit 0

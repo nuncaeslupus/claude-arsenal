@@ -32,6 +32,7 @@ trailing period, first line ≤72 chars. Body after a blank line explains *why*.
 End the commit with the `Co-Authored-By:` line the harness's git instructions supply,
 copied verbatim; add no other model name to commits, PR bodies, prose or
 examples, because the harness value is the one that stays current.
+Add a `Claude-Session: <id>` trailer next to it (`open_task_pr.sh` does); without one, distinct-session review cannot clear the PR.
 
 ## PR conventions
 
