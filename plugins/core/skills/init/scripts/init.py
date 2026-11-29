@@ -193,7 +193,7 @@ context-window = 0
 # skills for that section.
 #
 #   workflow  explore-idea, specify, design, execution, review, ship,
-#             gate-check
+#             gate-check, proofsheet
 #   python    python-bootstrap, pypi-release, coverage-gaps, dep-upgrade,
 #             mutmut-report, pin-check
 #

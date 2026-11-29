@@ -18,10 +18,21 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.42.1] - 2026-11-29
+## [5.43.1] - 2026-11-29
 
 - **github_channel.sh** works again under macOS's bash 3.2: the github.com host check added in
   5.41.0 used a bash 4 lowercase expansion, so every claim on macOS failed with exit 2.
+
+## [5.43.0] - 2026-11-29
+
+- **proofsheet:** new `proofsheet` skill in the default-on `workflow` section: build a
+  review page for pictures, sound, video, text or diffs (`proofsheet.py build`), read the
+  export back (`import`), and decide open items at a milestone (`milestone` +
+  `open_items.py apply`). Run `/init` to install it; turn the section off to skip it.
+- **reader:** the annotatable-reader reference notes that every export carries the shared
+  `review-notes` block.
+- A CI test now holds the shared page core to 64 KB and `proofsheet.py` to 900 lines with
+  no new runtime dependency.
 
 ## [5.42.0] - 2026-11-29
 

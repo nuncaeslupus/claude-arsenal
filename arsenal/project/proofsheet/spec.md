@@ -50,7 +50,7 @@ tool outside this bundle.
 - [ ] One comment-and-verdict format (`review-notes v1`, §4) is written by proofsheet
       pages, the spec reader and the review digest (test: each generator's export parses
       with the same schema).
-- [ ] Size budget: the shared page core (CSS + JS) is ≤ 40 KB unminified; proofsheet's own
+- [ ] Size budget: the shared page core (CSS + JS) is ≤ 64 KB unminified (D-9); proofsheet's own
       Python is ≤ 900 lines; no runtime dependency beyond what the reader already needs
       (`markdown`). A CI check fails the build past either number.
 - [ ] One stylesheet: reader, digest and proofsheet pages embed the same
@@ -247,6 +247,7 @@ review-notes v1 format and the shared page core, adopted by the reader.
 | D-6 | Option B; `proofsheet` ships in the default-on `workflow` section | agreed | 2026-11-19 |
 | D-7 | Linked media past 20 MB; the repository copy of media is optional (`proofsheet-repo-media`) | agreed | 2026-11-19 |
 | D-8 | The decision log is JSONL plus a generated Markdown summary | agreed | 2026-11-19 |
+| D-9 | Page-core budget raised from 40 KB to 64 KB: the reader's picture support, added after this spec, is most of the core | agreed | 2026-11-29 |
 
 ---
 
