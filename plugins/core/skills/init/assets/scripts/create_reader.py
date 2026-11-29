@@ -1275,12 +1275,16 @@ def _outside_code_spans(text: str, fn: Callable[[str], str]) -> str:
 
 
 def local_picture_sources(it: dict) -> set[Path]:
-    """Resolved paths of the local pictures a section links (code examples included)."""
+    """Resolved paths of the local pictures a section links: inline, HTML and
+    reference-style (any local definition and code examples included, which only
+    ever reserves a name more)."""
     text, _ = extract_drawspec(it.get("raw_body", ""))
     base: Path = it.get("base", Path.cwd())
     out = set()
-    for m in [*MD_IMAGE_RE.finditer(text), *IMG_SRC_RE.finditer(text)]:
-        src = m.group(2).strip("<>")
+    links = [m.group(2) for m in [*MD_IMAGE_RE.finditer(text), *IMG_SRC_RE.finditer(text)]]
+    links += [m.group(4) for m in REF_DEF_RE.finditer(text)]  # `[ref]: path` definitions
+    for src in links:
+        src = src.strip("<>")
         f = base / src.replace("%20", " ")
         if not REMOTE_RE.match(src) and f.is_file():
             out.add(f.resolve())

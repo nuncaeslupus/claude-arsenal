@@ -470,6 +470,14 @@ ln -s x-img/02-1-shots.svg "${tmp}/keep3/alias.svg"
 printf '# K\n\n## 1. Shots\n\n![a](x-img/01-1-shots.svg)\n![b](alias.svg)\n' > "${tmp}/keep3/k.md"
 out=$(run_reader --input keep3/k.md --output keep3/x-reader.html) || fail "a symlinked document picture failed the run: ${out}"
 grep -q 'two' "${tmp}/keep3/x-img/02-1-shots.svg" || fail "a picture linked through a symlink was overwritten"
+# A later section reaching it through a reference-style definition.
+mkdir -p "${tmp}/keep4/x-img"
+printf '<svg>one</svg>\n' > "${tmp}/keep4/x-img/01-1-shots.svg"
+printf '<svg>two</svg>\n' > "${tmp}/keep4/x-img/02-1-shots.svg"
+ln -s x-img/02-1-shots.svg "${tmp}/keep4/alias.svg"
+printf '# K\n\n## 1. Shots\n\n![a](x-img/01-1-shots.svg)\n\n## 2. More\n\n![b][second]\n\n[second]: alias.svg\n' > "${tmp}/keep4/k.md"
+out=$(run_reader --input keep4/k.md --output keep4/x-reader.html) || fail "a reference-style document picture failed the run: ${out}"
+grep -q 'two' "${tmp}/keep4/x-img/02-1-shots.svg" || fail "a later section's reference-style picture was overwritten"
 
 # --- 0c: a rebake warns about legacy reviewed pictures in <stem>-img/, never deletes (#687) ---
 mkdir -p "${tmp}/leg/leg-img"
