@@ -345,7 +345,11 @@ REPO_MEDIA_AUTO_MB = 5
 
 
 def repo_copy(
-    manifest: Path, page: Path, policy: str = "auto", notes: dict[str, Any] | None = None
+    manifest: Path,
+    page: Path,
+    policy: str = "auto",
+    notes: dict[str, Any] | None = None,
+    notes_path: Path | None = None,
 ) -> tuple[Path, bool]:
     """Write `<page>.md` beside the page; returns its path and whether media was copied."""
     data = load_manifest(manifest)
@@ -353,8 +357,16 @@ def repo_copy(
     total = media_bytes(data["items"], base)
     keep = policy == "always" or (policy == "auto" and total <= REPO_MEDIA_AUTO_MB * 1048576)
     media_dir = page.with_name(page.stem + "-media")
-    if media_dir.exists():
-        shutil.rmtree(media_dir)
+    md = page.with_suffix(".md")
+    if md.resolve() == page.resolve() or (notes_path and md.resolve() == notes_path.resolve()):
+        raise ManifestError(f"the repository copy {md} would overwrite the page or the notes")
+    # Media is copied in under fixed names and nothing there is ever deleted: a
+    # folder that already holds the manifest's own media is refused instead.
+    root = media_dir.resolve()
+    for item in data["items"]:
+        for v in item["versions"]:
+            if "src" in v and (base / v["src"]).resolve().is_relative_to(root):
+                raise ManifestError(f"{v['src']} is inside {media_dir}, where the copy writes")
     items = (notes or {}).get("items", {})
     out = [f"# {data.get('title') or manifest.stem}", ""]
     if total and not keep:
@@ -381,8 +393,10 @@ def repo_copy(
                     out.append(f"- {label}: `{src.name}`")
             else:
                 text = v["text"] if "text" in v else (base / v["src"]).read_text(encoding="utf-8")
-                # Four backticks around Markdown, so its own fences stay inside.
-                fence, lang = ("```", "diff") if kind == "diff" else ("````", "markdown")
+                # One backtick longer than any run inside, so the text cannot close it.
+                runs = [len(r) for r in re.findall(r"`+", text)]
+                fence = "`" * max(3, *(n + 1 for n in runs)) if runs else "```"
+                lang = "diff" if kind == "diff" else "markdown"
                 out += [f"**{label}**", "", fence + lang, text.rstrip("\n"), fence, ""]
         out.append("")
         got = items.get(iid) or {}
@@ -392,11 +406,12 @@ def repo_copy(
                 out.append(f"> **Compared:** {' vs '.join(got['compare'])}")
             out += [f"> {ln}" for ln in str(got.get("note", "")).splitlines()]
             for blk in got.get("blocks", []):
-                out += [f"> ¶ _“{blk.get('quote', '')}”_ — {blk.get('note', '')}"]
+                quote, note = (" ".join(str(blk.get(k, "")).split()) for k in ("quote", "note"))
+                out += [f"> ¶ “{quote}” — {note}"]
             out.append("")
-    md = page.with_suffix(".md")
     md.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
-    return md, keep
+    # "Kept" is true when there was no media to leave out.
+    return md, keep or not total
 
 
 def _setting(key: str, default: Any) -> Any:
@@ -446,7 +461,11 @@ def main(argv: list[str] | None = None) -> int:
         msg = f"proofsheet: wrote {out}" + (" (media linked)" if linked else "")
         if args.repo_copy:
             md, kept = repo_copy(
-                args.manifest, out, str(_setting("proofsheet-repo-media", "auto")), notes
+                args.manifest,
+                out,
+                str(_setting("proofsheet-repo-media", "auto")),
+                notes,
+                args.notes,
             )
             msg += f"; repo copy {md}" + ("" if kept else " (media not committed)")
     except (ManifestError, review_notes.NotesError, OSError) as exc:

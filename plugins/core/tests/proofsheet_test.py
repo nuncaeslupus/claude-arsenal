@@ -268,10 +268,35 @@ def test_repo_media_auto_caps_at_5mb(tmp_path: Path) -> None:
     assert "(<page-media/take-1.wav>)" in md.read_text(encoding="utf-8")
     md, kept = _copy(tmp_path, 6, "auto")
     text = md.read_text(encoding="utf-8")
-    assert not kept and not (tmp_path / "out/page-media").exists()
+    assert not kept and "(<page-media/" not in text
     assert "`big.wav`" in text and "Media not committed (6.0 MB" in text
+    assert _copy(tmp_path, 5, "auto")[1] is True, "exactly 5 MB is still committed"
     assert _copy(tmp_path, 6, "always")[1] is True
     assert _copy(tmp_path, 0.1, "never")[1] is False
+
+
+def test_repo_copy_never_touches_source_media(tmp_path: Path) -> None:
+    _markdown_ok()
+    (tmp_path / "page-media").mkdir()
+    (tmp_path / "page-media/take.wav").write_bytes(b"RIFF")
+    m = _manifest(
+        tmp_path, [{"id": "t", "kind": "audio", "versions": [{"src": "page-media/take.wav"}]}]
+    )
+    page, _ = ps.build(m, tmp_path / "page.html")
+    with pytest.raises(ps.ManifestError, match="inside"):
+        ps.repo_copy(m, page)
+    assert (tmp_path / "page-media/take.wav").read_bytes() == b"RIFF"
+    with pytest.raises(ps.ManifestError, match="overwrite"):
+        ps.repo_copy(m, tmp_path / "x.md")
+
+
+def test_repo_copy_fence_outlasts_backticks(tmp_path: Path) -> None:
+    _markdown_ok()
+    body = "Intro\n\n```\ncode\n```\n\n````\nmore\n````"
+    m = _manifest(tmp_path, [{"id": "t", "kind": "text", "versions": [{"text": body}]}])
+    page, _ = ps.build(m, tmp_path / "p.html")
+    text = ps.repo_copy(m, page)[0].read_text(encoding="utf-8")
+    assert "`````markdown\n" + body + "\n`````" in text
 
 
 def test_repo_copy_carries_notes_and_verdicts(tmp_path: Path) -> None:

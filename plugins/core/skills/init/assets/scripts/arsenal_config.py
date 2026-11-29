@@ -417,8 +417,6 @@ SETTINGS: dict[str, Setting] = {
     "digest-delivery": Setting(
         "file", "5.12.0", "Where the review digest goes: file, chat or both."
     ),
-    # Past this many MB of media in total, proofsheet links media files beside
-    # the page instead of embedding them; a starting value.
     # Media in proofsheet's committed Markdown copy (`build --repo-copy`): auto
     # commits it up to 5 MB per page, always / never do what they say.
     "proofsheet-repo-media": Setting(
@@ -426,6 +424,8 @@ SETTINGS: dict[str, Setting] = {
         "5.40.0",
         "Media in proofsheet's repository copy: auto (up to 5 MB), always or never.",
     ),
+    # Past this many MB of media in total, proofsheet links media files beside
+    # the page instead of embedding them; a starting value.
     "proofsheet-link-mb": Setting(
         20, "5.38.0", "Proofsheet links media instead of embedding it past this many MB."
     ),
