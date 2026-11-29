@@ -592,13 +592,13 @@
     picsReady.then(idle).then(doExport);});
   function doExport(){
     var base=exportBase(),r=buildExport(base);
-    if(r.n===0){toast('No notes yet — add some first.');return;}if(picLost)toast('Stored pictures could not be read: this export may lack them.');
+    var lost=picLost?'Stored pictures could not be read: this export may lack them. ':'';if(r.n===0){toast(lost||'No notes yet — add some first.');return;}
     lastExport=exportFile(r,base);
     var mp=document.getElementById('modal-p');
-    if(mp){mp.textContent=r.files.length?
+    if(mp){mp.textContent=lost+(r.files.length?
       'Downloaded as a .zip: the Markdown file and its '+r.files.length+' picture'+(r.files.length===1?'':'s')+
       '. Send the whole .zip back. Copying the text below keeps the notes but not the pictures.':
-      'Downloaded as a Markdown file. You can also copy the text below and paste it back.';}
+      'Downloaded as a Markdown file. You can also copy the text below and paste it back.');}
     var saved=download(lastExport.name,lastExport.body);openModal(r.text);
     // download() returning only means the download was REQUESTED; a browser can
     // still block or drop it. So `dirty` — what arms the unload warning — is
