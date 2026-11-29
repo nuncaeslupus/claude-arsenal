@@ -18,6 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.42.0] - 2026-11-29
+
+- **proofsheet:** `proofsheet.py milestone [--out FILE]` builds one review page from the
+  open items in `arsenal/evidence/open.jsonl`, each with its context, picture evidence and a
+  fine / fix / not-a-bug verdict. Export it and run `open_items.py apply EXPORT`: every item
+  with a verdict moves to the decision log, the rest stay open.
+
 ## [5.41.0] - 2026-11-29
 
 - **open_task_pr.sh:** new repeated `--file PATH` stages and commits only those paths
