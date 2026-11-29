@@ -18,6 +18,24 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.36.0] - 2026-11-29
+
+- **open_task_pr.sh:** new repeated `--file PATH` stages and commits only those paths
+  (plus the archived task file) instead of `git add -A`, so several workers can share one
+  checkout and one branch. Without `--file` nothing changes. `references/worker-loop.md`
+  covers the no-branch-per-worker case (#628).
+- **open_task_pr.sh** now writes a `Claude-Session:` trailer (from `ARSENAL_SESSION`,
+  `CLAUDE_CODE_REMOTE_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`), which makes
+  `reviewer-identity = "distinct-session"` satisfiable; the `github` skill documents it, and
+  `pr_audit.py` says when a missing trailer is why the review cannot clear (#629).
+- **github_channel.sh** refuses remotes on hosts other than github.com (ssh aliases are
+  resolved with `ssh -G`), instead of sending claim writes to a same-named repo on
+  github.com (#632).
+- **create_reader.py** leaves image-like text inside code untouched and copies
+  reference-style images into `<stem>-img/` (#632).
+- **issue_import.py:** inline code spans may cross a line ending, and a closing fence in a
+  list item must sit at the item's content indent + 0–3 spaces (#632, #673).
+
 ## [5.35.1] - 2026-11-26
 
 - **public-ready:** a workflow that checks out a head ref but gates the job on
