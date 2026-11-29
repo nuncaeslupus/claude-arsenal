@@ -18,6 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.37.0] - 2026-11-29
+
+- **digest:** Export decisions also writes the shared `<!-- review-notes {...} -->` v1
+  block: approve → `fine`, deny → `fix`, question → a note with no verdict, keyed by
+  PR number. `apply_decisions.py` keeps reading the existing `ARSENAL-DECISIONS` block.
+- **digest:** the page's stylesheet is the shared page core plus its own card rules.
+
 ## [5.36.0] - 2026-11-29
 
 - **reader:** the annotatable reader's stylesheet and note script now live in a shared
