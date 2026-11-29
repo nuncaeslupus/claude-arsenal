@@ -32,6 +32,10 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   `build` and `repo-copy` refuse to overwrite an input. `import` and `--notes` accept `.zip`
   exports.
 - **worker-loop.md:** one designated branch carries one PR, never several concurrent ones.
+- **init** no longer vendors `__pycache__/` or `.pyc` files and adds `__pycache__/` to the
+  host `.gitignore`, so a first `git add -A` after install doesn't commit bytecode.
+- **fast_gate.sh** writes no gate receipt for an `--file` commit when other uncommitted edits
+  were in the tree the gate ran on.
 
 ## [5.43.1] - 2026-11-29
 
