@@ -18,6 +18,20 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.36.0] - 2026-11-29
+
+- **reader:** the annotatable reader's stylesheet and note script now live in a shared
+  page core (`scripts/page-core.css`, `scripts/page-core.js`, `scripts/page_core.py`)
+  that the review digest and proofsheet pages will use too. No behaviour change in
+  autosave, block notes, pictures, import or `--bake`.
+- **reader:** the comment control beside each paragraph is a speech-bubble icon labelled
+  "Comment on this", replacing the ✎ pencil that read as "edit this text".
+- **reader:** note fields and buttons take the page's UI font everywhere; a paragraph
+  note inside the document body no longer turns serif.
+- **reader:** Save / Export also writes the shared `<!-- review-notes {...} -->` v1
+  block (`review_notes.py parse` reads it). The existing data block stays, so older
+  readers and seeding keep working.
+
 ## [5.35.1] - 2026-11-26
 
 - **public-ready:** a workflow that checks out a head ref but gates the job on
