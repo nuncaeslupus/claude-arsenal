@@ -18,6 +18,21 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.43.2] - 2026-11-29
+
+- **open_task_pr.sh `--file`** keeps the shared-checkout guard when switching branches,
+  takes paths literally (a file named `g*.txt` no longer stages `gx.txt`), and keys the
+  `--as-committed` gate receipt to the paths it actually commits.
+- **create_reader.py** no longer prunes pictures the current run reads as inputs.
+  `annotatable-reader.md` now says to redact `…-notes-img/` originals before `--bake`.
+- **proofsheet / page-core:** the storage namespace is JS-escaped. A stalled IndexedDB
+  open now fails within 5 s. A failed save or a failed picture restore shows the "not
+  stored, use Export" warning instead of silently losing data. Export waits for
+  attachments to settle. Restored compare pairs are stored. ZIP imports are size-bounded.
+  `build` and `repo-copy` refuse to overwrite an input. `import` and `--notes` accept `.zip`
+  exports.
+- **worker-loop.md:** one designated branch carries one PR, never several concurrent ones.
+
 ## [5.43.1] - 2026-11-29
 
 - **github_channel.sh** works again under macOS's bash 3.2: the github.com host check added in
