@@ -194,3 +194,99 @@ def test_build_refuses_bad_manifest(tmp_path: Path, items: list, msg: str) -> No
         text=True,
     )
     assert res.returncode == 1 and msg in res.stderr
+
+
+def _all_kinds(tmp: Path) -> Path:
+    for name in ("a.png", "b.png"):
+        (tmp / name).write_bytes(PNG)
+    (tmp / "j.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+    (tmp / "c.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    (tmp / "change.diff").write_text(DIFF, encoding="utf-8")
+    items = [
+        {"id": "intro", "kind": "text", "versions": [{"text": "First paragraph.\n\nSecond."}]},
+        {"id": "tavern", "kind": "image",
+         "versions": [{"label": "v1", "src": "a.png"}, {"label": "v2", "src": "b.png"}]},
+        {"id": "jingle", "kind": "audio", "versions": [{"src": "j.wav"}]},
+        {"id": "clip", "kind": "video", "versions": [{"src": "c.mp4"}]},
+        {"id": "api", "kind": "diff", "versions": [{"src": "change.diff"}]},
+    ]  # fmt: skip
+    return _manifest(tmp, items)
+
+
+def test_import_roundtrip_every_kind(tmp_path: Path) -> None:
+    _markdown_ok()
+    out, _ = ps.build(_all_kinds(tmp_path), tmp_path / "page.html")
+    got = _browser(
+        "const ids=['intro','tavern','jingle','clip','api'],v=['fine','fix','not-a-bug'];"
+        "for(let i=0;i<ids.length;i++){"
+        "await p.check(`input[name=v-${ids[i]}][value=${v[i%3]}]`);"
+        "await p.fill(`#n-${ids[i]}`,`note ${i} --> done`);}"
+        "await p.locator('#intro .bn-host').first().hover();"
+        "await p.locator('#intro .bn-btn').first().click();await p.keyboard.type('on this line');"
+        "await p.locator('h1').click();"
+        "const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#btn-export')]);"
+        "out.export=require('fs').readFileSync(await dl.path(),'utf8');",
+        out,
+        tmp_path,
+    )
+    assert got["errs"] == []
+    export = tmp_path / "notes.md"
+    export.write_text(got["export"], encoding="utf-8")
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), "import", str(export), "--json"],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    obj = json.loads(res.stdout)
+    assert obj == rn.parse_block(got["export"]), "import must return what the page exported"
+    items = obj["items"]
+    assert [items[k]["verdict"] for k in ("intro", "tavern", "jingle", "clip", "api")] == [
+        "fine", "fix", "not-a-bug", "fine", "fix"
+    ]  # fmt: skip
+    assert items["api"]["note"] == "note 4 --> done"
+    assert items["tavern"]["compare"] == ["v1", "v2"]
+    assert items["intro"]["blocks"][0]["note"] == "on this line"
+    line = subprocess.run(
+        [sys.executable, str(SCRIPT), "import", str(export)], capture_output=True, text=True
+    )
+    assert "5 item(s), 5 verdict(s)" in line.stdout
+
+
+def _copy(tmp: Path, mb: float, policy: str) -> tuple[Path, bool]:
+    with (tmp / "big.wav").open("wb") as f:
+        f.truncate(int(mb * 1024 * 1024))
+    m = _manifest(tmp, [{"id": "take", "kind": "audio", "versions": [{"src": "big.wav"}]}])
+    page, _ = ps.build(m, tmp / "out/page.html")
+    return ps.repo_copy(m, page, policy)
+
+
+def test_repo_media_auto_caps_at_5mb(tmp_path: Path) -> None:
+    _markdown_ok()
+    md, kept = _copy(tmp_path, 4, "auto")
+    assert kept and (tmp_path / "out/page-media/take-1.wav").is_file()
+    assert "(<page-media/take-1.wav>)" in md.read_text(encoding="utf-8")
+    md, kept = _copy(tmp_path, 6, "auto")
+    text = md.read_text(encoding="utf-8")
+    assert not kept and not (tmp_path / "out/page-media").exists()
+    assert "`big.wav`" in text and "Media not committed (6.0 MB" in text
+    assert _copy(tmp_path, 6, "always")[1] is True
+    assert _copy(tmp_path, 0.1, "never")[1] is False
+
+
+def test_repo_copy_carries_notes_and_verdicts(tmp_path: Path) -> None:
+    _markdown_ok()
+    m = _all_kinds(tmp_path)
+    notes = tmp_path / "notes.md"
+    obj = {"v": 1, "items": {"tavern": {"verdict": "fix", "note": "door", "blocks": [],
+           "compare": ["v1", "v2"]}}}  # fmt: skip
+    notes.write_text("# n\n\n" + rn.render_block(obj) + "\n", encoding="utf-8")
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), "build", str(m), "--out", str(tmp_path / "p.html"),
+         "--repo-copy", "--notes", str(notes)],
+        capture_output=True, text=True, cwd=tmp_path,
+    )  # fmt: skip
+    assert res.returncode == 0, res.stderr
+    text = (tmp_path / "p.md").read_text(encoding="utf-8")
+    assert "> **Verdict:** fix" in text and "> **Compared:** v1 vs v2" in text
+    assert "```diff" in text and "![v1](<p-media/tavern-1.png>)" in text

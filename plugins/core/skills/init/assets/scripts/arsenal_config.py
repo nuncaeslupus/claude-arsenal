@@ -419,6 +419,13 @@ SETTINGS: dict[str, Setting] = {
     ),
     # Past this many MB of media in total, proofsheet links media files beside
     # the page instead of embedding them; a starting value.
+    # Media in proofsheet's committed Markdown copy (`build --repo-copy`): auto
+    # commits it up to 5 MB per page, always / never do what they say.
+    "proofsheet-repo-media": Setting(
+        "auto",
+        "5.40.0",
+        "Media in proofsheet's repository copy: auto (up to 5 MB), always or never.",
+    ),
     "proofsheet-link-mb": Setting(
         20, "5.38.0", "Proofsheet links media instead of embedding it past this many MB."
     ),
@@ -487,6 +494,7 @@ ENUMS: dict[str, set[str]] = {
     "review.reviewer-identity": {"distinct-login", "distinct-session"},
     "review.preset": {"", "solo-trust", "solo-gated", "team", "manual"},
     "digest-delivery": {"file", "chat", "both"},
+    "proofsheet-repo-media": {"auto", "always", "never"},
 }
 
 APPROVAL_REGEX = re.compile(r"^(|auto|agent|human-after|human:[1-9])$")
@@ -539,6 +547,7 @@ READERS = {
     "review.digest-decisions": "plugins/core/skills/init/assets/scripts/pr_audit.py",
     "digest-delivery": "plugins/core/skills/init/assets/scripts/digest.py",
     "proofsheet-link-mb": "plugins/core/skills/init/assets/scripts/proofsheet.py",
+    "proofsheet-repo-media": "plugins/core/skills/init/assets/scripts/proofsheet.py",
     "digest-every": "plugins/core/skills/init/assets/references/orchestrator-tick.md",
     "review.approval-medium": "plugins/core/skills/init/assets/scripts/review_policy.py",
     "review.approval-high": "plugins/core/skills/init/assets/scripts/review_policy.py",
