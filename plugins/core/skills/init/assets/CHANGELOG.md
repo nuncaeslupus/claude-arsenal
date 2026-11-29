@@ -18,7 +18,7 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.43.2] - 2026-11-29
+## [5.44.0] - 2026-11-29
 
 - **open_task_pr.sh `--file`** keeps the shared-checkout guard when switching branches,
   takes paths literally (a file named `g*.txt` no longer stages `gx.txt`), and keys the
@@ -36,6 +36,16 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   host `.gitignore`, so a first `git add -A` after install doesn't commit bytecode.
 - **fast_gate.sh** writes no gate receipt for an `--file` commit when other uncommitted edits
   were in the tree the gate ran on.
+
+- **Review notes** may carry an optional `pics` list per item. Exports write it and
+  `proofsheet.py repo-copy` keeps picture-only notes. Files without it still parse.
+- **proofsheet** pages key stored notes to a digest of their evidence, so changing any
+  media file starts that page's notes fresh instead of restoring old notes onto new media.
+- **create_reader** refuses two outputs in one folder that would share an image folder
+  (`x.html` and `x-reader.html`), and on `--bake` warns about, but keeps, legacy
+  reviewed pictures left in `<stem>-img/`.
+- Docs: `--file` gate scope (`worker-loop.md`) and the known limits of browser-kept
+  notes (`annotatable-reader.md`).
 
 ## [5.43.1] - 2026-11-29
 
