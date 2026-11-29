@@ -18,6 +18,12 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.43.1] - 2026-11-29
+
+- **github_channel.sh** works under macOS's `/bin/bash` 3.2 again: the remote-host check
+  added in 5.41.0 used bash-4 case conversion, a "bad substitution" there, so claims failed
+  with exit 2 on macOS. Releases 5.41.0 to 5.43.0 were left untagged by that red macOS leg.
+
 ## [5.43.0] - 2026-11-29
 
 - **proofsheet:** new `proofsheet` skill in the default-on `workflow` section: build a

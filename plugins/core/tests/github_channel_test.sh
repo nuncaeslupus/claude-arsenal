@@ -211,4 +211,10 @@ out=$(ARSENAL_DEFAULT_BRANCH=main bash "${BIN}/claim_task.sh" t-422 2>&1); rc=$?
 [[ ${rc} -eq 2 ]] && ! grep -q '^lost' <<<"${out}" \
     || fail "claim_task.sh must report an error, not 'lost', for a non-collision 422 (rc=${rc}): ${out}"
 
+# --- bash 3.2: macOS runs these under /bin/bash 3.2, where ${v,,} / ${v^^} are a
+#     "bad substitution" that kills the call (it broke the macOS CI leg once) ---
+if grep -nE '\$\{[A-Za-z_][A-Za-z0-9_]*(,,|\^\^)' "${SCRIPT_DIR}/../skills/init/assets/bin/github_channel.sh"; then
+    fail "github_channel.sh uses bash-4 case conversion; use tr for bash 3.2"
+fi
+
 echo "PASS: github_channel_test — all gates passed"

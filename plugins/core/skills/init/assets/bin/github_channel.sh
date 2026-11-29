@@ -56,7 +56,7 @@ repo_slug() {
     fi
     # Both branches of api() talk to github.com (REST hardcodes api.github.com,
     # gh gets no host), so a remote elsewhere would hit a same-named repo there.
-    host="${host,,}"
+    host="$(printf '%s' "${host}" | tr '[:upper:]' '[:lower:]')"   # tr, not bash-4 case conversion: macOS ships bash 3.2
     # An ssh remote may name a per-account alias from ~/.ssh/config; resolve it.
     # Only for ssh transports (ssh:// or scp-like): git://, ftp:// etc. never read it.
     # The remote's user is passed along, as `Match ... user` blocks key on it.
