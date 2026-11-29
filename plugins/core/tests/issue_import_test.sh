@@ -416,6 +416,9 @@ assert norm(norm(span)) == norm(span)
 # An escaped backtick opens no span, so the underscores after it are escaped.
 esc = "Literal \\`open\n__name__ and a backtick`."
 assert norm(esc) == "Literal \\`open\n\\_\\_name\\_\\_ and a backtick`.", norm(esc)
+# Two backslashes escape each other: the backtick after them opens a span.
+even = "Use \\\\`__name__` x\n"
+assert norm(even) == even, norm(even)
 # A thematic break ends the paragraph: backticks either side are not one span.
 brk = "Before `open\n***\nAfter __x__ and `end"
 assert norm(brk) == "Before `open\n***\nAfter \\_\\_x\\_\\_ and `end", norm(brk)

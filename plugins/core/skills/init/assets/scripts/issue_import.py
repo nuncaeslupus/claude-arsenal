@@ -130,7 +130,9 @@ _RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 # (shown verbatim, so a backslash would be shown too), an autolink or HTML tag,
 # and a bare URL (where a backslash changes the address).
 # A code span may cross a line ending, so this runs over a whole paragraph.
-_PROTECTED_RE = re.compile(r"(?<!\\)(`+)(?!`)(?s:.*?)(?<!`)\1(?!`)|<[^<>\s][^<>]*>|https?://\S+")
+_PROTECTED_RE = re.compile(
+    r"(?<![\\`])(?:\\\\)*(`+)(?!`)(?s:.*?)(?<!`)\1(?!`)|<[^<>\s][^<>]*>|https?://\S+"
+)
 _UNDERSCORES_RE = re.compile(r"(?<!\\)_{2,}")
 
 

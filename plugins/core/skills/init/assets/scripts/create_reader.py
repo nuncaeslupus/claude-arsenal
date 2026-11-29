@@ -1203,8 +1203,10 @@ FENCE_RE = re.compile(
     r"^ {0,3}(`{3,}(?!.*`)|~{3,})"
 )  # a backtick fence's info string has no backtick
 CODE_SPAN_RE = re.compile(
-    r"(?<![`\\])(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)", re.S
-)  # one paragraph, unescaped opener
+    r"(?<![`\\])(?:\\\\)*(`+)(?!`)"
+    r"(?:(?!\n[ \t]*\n)(?!\n[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]).)*?(?<!`)\1(?!`)",
+    re.S,
+)  # one paragraph or list item; opener not escaped (backslash parity)
 REF_IMAGE_RE = re.compile(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()")
 REF_DEF_RE = re.compile(r"^( {0,3}\[)([^\]]+)(\]:[ \t]*)(<[^>]+>|\S+)", re.M)
 
