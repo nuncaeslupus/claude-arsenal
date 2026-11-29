@@ -413,6 +413,13 @@ span = "Use `foo\n__name__` here and __x__\n"
 assert norm(span) == "Use `foo\n__name__` here and \\_\\_x\\_\\_\n", norm(span)
 assert norm(norm(span)) == norm(span)
 
+# An escaped backtick opens no span, so the underscores after it are escaped.
+esc = "Literal \\`open\n__name__ and a backtick`."
+assert norm(esc) == "Literal \\`open\n\\_\\_name\\_\\_ and a backtick`.", norm(esc)
+# A thematic break ends the paragraph: backticks either side are not one span.
+brk = "Before `open\n***\nAfter __x__ and `end"
+assert norm(brk) == "Before `open\n***\nAfter \\_\\_x\\_\\_ and `end", norm(brk)
+
 # A list item's fence closes only at its content indent + 0..3 spaces.
 far = "- ```\n  a\n      ```\n  still __code__\n  ```\n\nAfter __x__\n"
 assert norm(far) == far.replace("After __x__", "After \\_\\_x\\_\\_"), norm(far)

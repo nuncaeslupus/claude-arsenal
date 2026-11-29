@@ -160,7 +160,10 @@ check_slug git@github.com:o/r.git o/r
 SSHSTUB="$(mktemp -d)"
 cat > "${SSHSTUB}/ssh" <<'STUB'
 #!/bin/bash
-case "$2" in
+# `Match user git` stand-in: gh-user only resolves when the remote's user is passed.
+host="${@: -1}"; [[ "$*" == *"-l git"* ]] && user=git
+case "${host}" in
+    gh-user) [[ "${user:-}" == git ]] && echo "hostname github.com" ;;
     gh-work) echo "hostname ssh.github.com" ;;
     ghe-alias|ghe.example.com) echo "hostname ghe.example.com" ;;
 esac
@@ -168,6 +171,9 @@ STUB
 chmod +x "${SSHSTUB}/ssh"
 PATH="${SSHSTUB}:${PATH}"
 check_slug git@gh-work:o/r.git o/r
+check_slug git@gh-user:o/r.git o/r          # the remote's user reaches ssh -G
+check_slug ssh://git@gh-user/o/r.git o/r
+check_slug git://gh-work/o/r.git FAIL       # an ssh alias never applies to git://
 check_slug git@ghe-alias:o/r.git FAIL
 check_slug git@unknown-alias:o/r.git FAIL
 check_slug ssh://git@ghe.example.com:2222/o/r.git FAIL

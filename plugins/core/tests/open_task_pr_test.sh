@@ -338,6 +338,15 @@ grep -q "_history/lo-x005.md" <<<"${files5}" || { echo "FAIL: --file dropped the
 msg5=$(git log -1 --format=%B)
 grep -qx "Co-Authored-By: Test Model <m@example.com>" <<<"${msg5}" || { echo "FAIL: no Co-Authored-By: ${msg5}" >&2; exit 1; }
 [[ "$(grep -c '^Claude-Session: session_01TEST$' <<<"${msg5}")" == 1 ]] || { echo "FAIL: want one Claude-Session trailer: ${msg5}" >&2; exit 1; }
+# A lowercase trailer the caller embedded is not the one the audit reads: the canonical one is still added.
+git checkout -q -f -B main origin/main
+printf -- '---\nid: lo-x005\ntitle: "Files"\n---\n\n## Acceptance gate\n```bash\ntrue\n```\n' > arsenal/tasks/lo-x005.md
+echo mine > mine.txt
+ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR=$'Test Model <m@example.com>\nclaude-session: other' \
+    ARSENAL_SESSION="session_01TEST" bash "${HELPER}" lo-x005 "Case" --file mine.txt >/dev/null 2>&1 \
+    || { echo "FAIL: lowercase-trailer run failed" >&2; exit 1; }
+grep -qx 'Claude-Session: session_01TEST' <<<"$(git log -1 --format=%B)" \
+    || { echo "FAIL: a lowercase claude-session line suppressed the canonical trailer" >&2; exit 1; }
 echo "PASS: --file stages only the named paths; commit carries the Claude-Session trailer"
 
 if bash "${HELPER}" lo-x005 "x" --file >/dev/null 2>&1 || bash "${HELPER}" lo-x005 "x" --file --branch >/dev/null 2>&1; then

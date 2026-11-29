@@ -86,6 +86,39 @@ Inline ![One](shots/s01.svg) and a span `![Span](shots/s01.svg)` here.
 [two]: shots/s01.svg
 ```
 MD
+# Edge cases: escaped backticks, inline "fences", spans across paragraphs and code-span defs.
+mkdir -p "${tmp}/pic2/shots"
+printf 'a' > "${tmp}/pic2/shots/real.svg"; printf 'b' > "${tmp}/pic2/shots/example.svg"
+cat > "${tmp}/pic2/doc.md" <<'MD'
+# E
+
+## 1. Edge
+
+\` ![Esc](shots/real.svg) \`
+
+```example```
+
+![Inl](shots/real.svg)
+
+`first
+
+![Para](shots/real.svg)
+
+last`
+
+![Shot][shot]
+
+`example
+[shot]: shots/example.svg
+end`
+
+[shot]: shots/real.svg
+MD
+run_reader --input pic2/doc.md --output-dir pic2/out >/dev/null || fail "edge-case picture run failed"
+e_md=$(ls "${tmp}"/pic2/out/*-reader.md)
+[[ $(grep -c '!\[\(Inl\|Para\|Esc\)\](.*-img/' "${e_md}") -eq 3 ]] || fail "an image after an escaped backtick, an inline fence or across paragraphs was not rewritten"
+grep -q '^\[shot\]: shots/example.svg$' "${e_md}" || fail "a reference definition inside a code span was rewritten"
+grep -q '^\[shot\]: .*-img/' "${e_md}" || fail "the real reference definition was not rewritten"
 out=$(run_reader --input pic/doc.md --output-dir pic/out) || fail "picture run failed: ${out}"
 pic_md=$(ls "${tmp}"/pic/out/*-reader.md)
 grep -q '^!\[Fenced\](shots/s01.svg)$' "${pic_md}" || fail "a fenced image example was rewritten"

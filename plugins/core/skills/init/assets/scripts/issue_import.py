@@ -125,12 +125,12 @@ _LIST_OPENER_RE = re.compile(r"^(?: {0,3}>)* {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]")
 _LISTED_CLOSE_RE = re.compile(r"^( *)(`{3,}|~{3,})[ \t]*$")
 _HEADING_RE = re.compile(r"^( {0,3})(#{1,6})(?=[ \t]|$)")
 _INDENTED_RE = re.compile(r"^(?: {4}|\t)")
-_RULE_RE = re.compile(r"^ {0,3}(?:_[ \t]*){3,}$")
+_RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 # The stretches of a prose line an escape must not land in: an inline code span
 # (shown verbatim, so a backslash would be shown too), an autolink or HTML tag,
 # and a bare URL (where a backslash changes the address).
 # A code span may cross a line ending, so this runs over a whole paragraph.
-_PROTECTED_RE = re.compile(r"(`+)(?!`)(?s:.*?)(?<!`)\1(?!`)|<[^<>\s][^<>]*>|https?://\S+")
+_PROTECTED_RE = re.compile(r"(?<!\\)(`+)(?!`)(?s:.*?)(?<!`)\1(?!`)|<[^<>\s][^<>]*>|https?://\S+")
 _UNDERSCORES_RE = re.compile(r"(?<!\\)_{2,}")
 
 

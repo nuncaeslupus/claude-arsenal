@@ -1055,7 +1055,7 @@ _trailers=""
 # wrote it: without one the review is unreachable. Not duplicated when the caller
 # already put one in COAUTHOR or the title.
 _session="${ARSENAL_SESSION:-${CLAUDE_CODE_REMOTE_SESSION_ID:-${CLAUDE_CODE_SESSION_ID:-}}}"
-if [[ -n "${_session}" ]] && ! printf '%s\n%s\n' "${TITLE}" "${ARSENAL_COAUTHOR:-}" | grep -qi '^Claude-Session:'; then
+if [[ -n "${_session}" ]] && ! printf '%s\n%s\n' "${TITLE}" "${ARSENAL_COAUTHOR:-}" | grep -q '^Claude-Session:'; then
     _trailers="${_trailers:+${_trailers}$'\n'}Claude-Session: ${_session}"
 fi
 [[ -n "${_trailers}" ]] && commit_args+=(-m "${_trailers}")

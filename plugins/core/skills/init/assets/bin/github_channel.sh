@@ -58,9 +58,13 @@ repo_slug() {
     # gh gets no host), so a remote elsewhere would hit a same-named repo there.
     host="${host,,}"
     # An ssh remote may name a per-account alias from ~/.ssh/config; resolve it.
-    if [[ "${remote}" != http://* && "${remote}" != https://* && "${host}" != github.com ]] \
+    # Only for ssh transports (ssh:// or scp-like): git://, ftp:// etc. never read it.
+    # The remote's user is passed along, as `Match ... user` blocks key on it.
+    if { [[ "${remote}" == ssh://* ]] || [[ "${remote}" != *://* ]]; } && [[ "${host}" != github.com ]] \
         && command -v ssh >/dev/null 2>&1; then
-        host="$(ssh -G "${host}" 2>/dev/null | awk '$1=="hostname"{print tolower($2); exit}')"
+        local ruser="${remote#*://}"
+        if [[ "${ruser%%[/:]*}" == *@* ]]; then ruser="${ruser%%@*}"; else ruser=""; fi
+        host="$(ssh -G ${ruser:+-l "${ruser}"} "${host}" 2>/dev/null | awk '$1=="hostname"{print tolower($2); exit}')"
     fi
     if [[ "${host}" != github.com && "${host}" != ssh.github.com && "${host}" != www.github.com ]]; then
         echo "github_channel: remote host '${host}' is not github.com; only github.com is supported" >&2

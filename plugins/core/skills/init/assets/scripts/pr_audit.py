@@ -504,8 +504,8 @@ def review_state(
             # A one-account fleet's reviewer can only clear via a marker, and
             # distinct-session needs a trailer to compare it against.
             return "absent", (
-                f"{github[1]}; reviewer-identity distinct-session cannot clear this head: "
-                "no Claude-Session trailer on the PR's commits"
+                f"{github[1]}; a same-login marker cannot clear this head under "
+                "distinct-session: no Claude-Session trailer on the PR's commits"
             )
         return github
     if marker[0] == "blocked":

@@ -1191,8 +1191,12 @@ class Pictures:
         return self.done[key]
 
 
-FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.S)
+FENCE_RE = re.compile(
+    r"^ {0,3}(`{3,}(?!.*`)|~{3,})"
+)  # a backtick fence's info string has no backtick
+CODE_SPAN_RE = re.compile(
+    r"(?<![`\\])(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)", re.S
+)  # one paragraph, unescaped opener
 REF_IMAGE_RE = re.compile(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()")
 REF_DEF_RE = re.compile(r"^( {0,3}\[)([^\]]+)(\]:[ \t]*)(<[^>]+>|\S+)", re.M)
 
@@ -1280,7 +1284,8 @@ def github_body(it: dict, pics: Pictures) -> str:
         if not is_code:
             _outside_code_spans(chunk, note_refs)
     text = "".join(
-        c if is_code else _outside_code_spans(ref_defs(c), images) for c, is_code in chunks
+        c if is_code else _outside_code_spans(c, lambda seg: images(ref_defs(seg)))
+        for c, is_code in chunks
     )
     # After the pictures, so a diagram's own file is not taken for one of them.
     for (token, _), svg in zip(diagrams, it.get("svgs", []), strict=False):
