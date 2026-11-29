@@ -73,6 +73,7 @@ import subprocess
 import sys
 import zipfile
 import zlib
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -1198,6 +1199,55 @@ class Pictures:
         return self.done[key]
 
 
+FENCE_RE = re.compile(
+    r"^ {0,3}(`{3,}(?!.*`)|~{3,})"
+)  # a backtick fence's info string has no backtick
+CODE_SPAN_RE = re.compile(
+    r"(?<![`\\])(?:\\\\)*(`+)(?!`)"
+    r"(?:(?!\n[ \t]*\n)(?!\n[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t])(?!\n {0,3}(?:>|#{1,6}[ \t])).)*?(?<!`)\1(?!`)",
+    re.S,
+)  # one paragraph, list item, quote or heading; opener not escaped (backslash parity)
+REF_IMAGE_RE = re.compile(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()")
+REF_DEF_RE = re.compile(r"^( {0,3}\[)([^\]]+)(\]:[ \t]*)(<[^>]+>|\S+)", re.M)
+
+
+def _prose_chunks(text: str) -> list[tuple[str, bool]]:
+    """Split Markdown into (chunk, is_code) pieces: fenced blocks are code, the rest is prose."""
+    out: list[tuple[str, bool]] = []
+    cur: list[str] = []
+    fence = ""
+    for line in text.splitlines(keepends=True):
+        m = FENCE_RE.match(line)
+        if not fence and m:
+            if cur:
+                out.append(("".join(cur), False))
+            cur, fence = [line], m.group(1)
+        elif (
+            fence
+            and m
+            and m.group(1)[0] == fence[0]
+            and len(m.group(1)) >= len(fence)
+            and not line.strip().strip(fence[0])
+        ):
+            cur.append(line)
+            out.append(("".join(cur), True))
+            cur, fence = [], ""
+        else:
+            cur.append(line)
+    if cur:
+        out.append(("".join(cur), bool(fence)))  # an unclosed fence runs to the end
+    return out
+
+
+def _outside_code_spans(text: str, fn: Callable[[str], str]) -> str:
+    """`fn` over the parts of a prose chunk that are not inline code spans."""
+    parts, pos = [], 0
+    for m in CODE_SPAN_RE.finditer(text):
+        parts += [fn(text[pos : m.start()]), m.group(0)]
+        pos = m.end()
+    return "".join(parts) + fn(text[pos:])
+
+
 def github_body(it: dict, pics: Pictures) -> str:
     """A section's Markdown with drawspec fences and local pictures swapped for files."""
     text, diagrams = extract_drawspec(it["raw_body"])
@@ -1218,7 +1268,35 @@ def github_body(it: dict, pics: Pictures) -> str:
         new = local(m.group(2))
         return f"{m.group(1)}{new}{m.group(3)}" if new else m.group(0)
 
-    text = IMG_SRC_RE.sub(html_img, MD_IMAGE_RE.sub(md_img, text))
+    def images(seg: str) -> str:
+        return IMG_SRC_RE.sub(html_img, MD_IMAGE_RE.sub(md_img, seg))
+
+    # Pictures, never code: a literal `![x](a.png)` in a fence or a span is an example.
+    # Reference-style pictures (`![alt][ref]`) are rewritten at their `[ref]: path` definition.
+    wanted: set[str] = set()
+
+    def note_refs(seg: str) -> str:
+        for m in REF_IMAGE_RE.finditer(seg):
+            wanted.add(" ".join((m.group(2) or m.group(1)).split()).casefold())
+        return seg
+
+    def ref_defs(chunk: str) -> str:
+        def swap(m: re.Match[str]) -> str:
+            if " ".join(m.group(2).split()).casefold() not in wanted:
+                return m.group(0)
+            new = local(m.group(4))
+            return f"{m.group(1)}{m.group(2)}{m.group(3)}{new}" if new else m.group(0)
+
+        return REF_DEF_RE.sub(swap, chunk)
+
+    chunks = _prose_chunks(text)
+    for chunk, is_code in chunks:
+        if not is_code:
+            _outside_code_spans(chunk, note_refs)
+    text = "".join(
+        c if is_code else _outside_code_spans(c, lambda seg: images(ref_defs(seg)))
+        for c, is_code in chunks
+    )
     # After the pictures, so a diagram's own file is not taken for one of them.
     for (token, _), svg in zip(diagrams, it.get("svgs", []), strict=False):
         text = text.replace(token, f"![diagram]({pics.svg(svg, it['label'] + ' diagram')})")
