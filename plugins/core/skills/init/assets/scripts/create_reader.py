@@ -1274,6 +1274,19 @@ def _outside_code_spans(text: str, fn: Callable[[str], str]) -> str:
     return "".join(parts) + fn(text[pos:])
 
 
+def local_picture_sources(it: dict) -> set[Path]:
+    """Resolved paths of the local pictures a section links (code examples included)."""
+    text, _ = extract_drawspec(it.get("raw_body", ""))
+    base: Path = it.get("base", Path.cwd())
+    out = set()
+    for m in [*MD_IMAGE_RE.finditer(text), *IMG_SRC_RE.finditer(text)]:
+        src = m.group(2).strip("<>")
+        f = base / src.replace("%20", " ")
+        if not REMOTE_RE.match(src) and f.is_file():
+            out.add(f.resolve())
+    return out
+
+
 def github_body(it: dict, pics: Pictures) -> str:
     """A section's Markdown with drawspec fences and local pictures swapped for files."""
     text, diagrams = extract_drawspec(it["raw_body"])
@@ -1875,11 +1888,10 @@ def write_copy(
     # Document pictures already in this directory are inputs too. Reserve them all
     # before the first name is handed out, or copying an early picture could take
     # the name of one a later section still has to read.
-    if img_dir.is_dir():
-        bodies = "\n".join(it.get("raw_body", "") for _, p in parts for it in p["items"])
-        pics.sources.update(
-            f.resolve() for f in img_dir.iterdir() if f.is_file() and f.name in bodies
-        )
+    # Resolved, so a link through a symlink alias still reserves its target.
+    for _, p in parts:
+        for it in p["items"]:
+            pics.sources.update(local_picture_sources(it))
     text, placed = build_github_markdown(
         parts, title, gen_date, notes, single_label, html_file.name, pics, reviewed, note_pictures
     )
