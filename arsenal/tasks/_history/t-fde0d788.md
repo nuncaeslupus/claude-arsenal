@@ -6,6 +6,7 @@ priority: 1
 deps: [t-eadef7eb]
 tags: [proofsheet]
 workspace: proofsheet
+status: merged
 ---
 
 Plan row T4 in `arsenal/project/proofsheet/plan.md` (spec: `arsenal/project/proofsheet/spec.md`). Tests named in that row are written failing first.

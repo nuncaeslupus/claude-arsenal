@@ -1,0 +1,196 @@
+"""Tests for proofsheet.py — light review pages built from an item manifest."""
+
+import base64
+import importlib.util
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills/init/assets/scripts"
+SCRIPT = SCRIPTS / "proofsheet.py"
+
+
+def _load(name: str):  # type: ignore[no-untyped-def]
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ps = _load("proofsheet")
+rn = _load("review_notes")
+
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=="
+)
+DIFF = "--- a/cli.py\n+++ b/cli.py\n@@ -1,2 +1,2 @@\n-old = 1\n+new = 2\n same\n"
+
+
+def _markdown_ok() -> None:
+    try:
+        import markdown  # noqa: F401
+    except ImportError:
+        pytest.skip("no markdown package (the reader's one dependency)")
+
+
+def _browser(script: str, page: Path, tmp: Path) -> dict:
+    node = shutil.which("node")
+    if not node or subprocess.run([node, "-e", "require('playwright')"]).returncode:
+        pytest.skip("node with playwright not available")
+    js = tmp / "run.js"
+    js.write_text(
+        "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();"
+        "const p=await (await b.newContext({acceptDownloads:true})).newPage();"
+        "const errs=[],net=[];p.on('pageerror',e=>errs.push(e.message));"
+        "p.on('request',r=>{if(!r.url().startsWith('file:')&&!r.url().startsWith('data:'))"
+        "net.push(r.url());});await p.goto('file://'+process.argv[2]);const out={errs,net};"
+        + script
+        + "console.log(JSON.stringify(out));await b.close();})();",
+        encoding="utf-8",
+    )
+    res = subprocess.run([node, str(js), str(page)], capture_output=True, text=True, timeout=120)
+    assert res.returncode == 0, res.stderr
+    return json.loads(res.stdout)
+
+
+def _manifest(tmp: Path, items: list[dict], title: str = "Tavern round 2") -> Path:
+    m = tmp / "manifest.json"
+    m.write_text(json.dumps({"title": title, "items": items}), encoding="utf-8")
+    return m
+
+
+def test_build_all_kinds_offline(tmp_path: Path) -> None:
+    _markdown_ok()
+    for name in ("a.png", "b.png"):
+        (tmp_path / name).write_bytes(PNG)
+    (tmp_path / "j.wav").write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+    (tmp_path / "c.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    (tmp_path / "change.diff").write_text(DIFF, encoding="utf-8")
+    items = [
+        {"id": "intro", "label": "Intro", "kind": "text",
+         "versions": [{"text": "First paragraph.\n\nSecond paragraph."}]},
+        {"id": "tavern", "label": "Tavern", "kind": "image", "context": "Door **bigger**?",
+         "versions": [{"label": "v1", "src": "a.png"}, {"label": "v2", "src": "b.png"}]},
+        {"id": "jingle", "kind": "audio", "versions": [{"src": "j.wav"}]},
+        {"id": "clip", "kind": "video", "versions": [{"src": "c.mp4"}]},
+        {"id": "api", "kind": "diff", "versions": [{"src": "change.diff"}]},
+    ]  # fmt: skip
+    out, linked = ps.build(_manifest(tmp_path, items), tmp_path / "out/page.html")
+    assert not linked
+    page = out.read_text(encoding="utf-8")
+    assert not re.search(r"(src|href)=\"(https?:)?//", page), "a page must open with no network"
+    assert "https://" not in page and "http://" not in page
+    assert page.count('src="data:') == 4, "media is embedded as data URIs"
+    got = _browser(
+        "out.players=await p.$$eval('.ps-v img,.ps-v audio,.ps-v video',e=>e.map(x=>x.tagName));"
+        "out.diff=await p.$$eval('.ps-diff .da,.ps-diff .dd',e=>e.length);"
+        "out.verdicts=await p.$$eval('.verdict',e=>e.length);"
+        "out.notes=await p.$$eval('.note-ta',e=>e.length);"
+        "out.bubbles=await p.$$eval('#intro .bn-btn',e=>e.length);",
+        out,
+        tmp_path,
+    )
+    assert got["errs"] == [] and got["net"] == []
+    assert sorted(got["players"]) == ["AUDIO", "IMG", "IMG", "VIDEO"]
+    assert got["diff"] == 2
+    assert got["verdicts"] == got["notes"] == 5
+    assert got["bubbles"] == 2, "text items keep paragraph comments"
+
+
+def test_compare_any_pair(tmp_path: Path) -> None:
+    _markdown_ok()
+    for name in ("1.png", "2.png", "3.png"):
+        (tmp_path / name).write_bytes(PNG)
+    vers = [{"label": f"v{n}", "src": f"{n}.png"} for n in (1, 2, 3)]
+    out, _ = ps.build(_manifest(tmp_path, [{"id": "door", "kind": "image", "versions": vers}]))
+    got = _browser(
+        "const shown=()=>p.$$eval('.ps-v',e=>e.filter(x=>getComputedStyle(x).display!=='none')"
+        ".map(x=>x.dataset.ver));out.initial=await shown();"
+        "await p.selectOption('.cmp select >> nth=1','v1');"
+        "await p.selectOption('.cmp select >> nth=0','v3');out.picked=await shown();"
+        "await p.click('.ps-flip');out.flip1=await shown();"
+        "await p.click('.ps-flip');out.flip2=await shown();"
+        "await p.check('input[name=v-door][value=fix]');"
+        "await p.fill('#n-door','door too small');await p.locator('h1').click();"
+        "const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#btn-export')]);"
+        "out.export=require('fs').readFileSync(await dl.path(),'utf8');",
+        out,
+        tmp_path,
+    )
+    assert got["errs"] == []
+    assert got["initial"] == ["v1", "v3"], "first and last side by side by default"
+    assert got["picked"] == ["v1", "v3"] and got["flip1"] == ["v3"] and got["flip2"] == ["v1"]
+    item = rn.parse_block(got["export"])["items"]["door"]
+    assert item["verdict"] == "fix" and item["note"] == "door too small"
+    assert item["compare"] == ["v1", "v3"], "the flip swapped the pair: left is v1 again"
+
+
+def test_compare_pair_survives_reload(tmp_path: Path) -> None:
+    _markdown_ok()
+    for name in ("1.png", "2.png", "3.png"):
+        (tmp_path / name).write_bytes(PNG)
+    vers = [{"label": f"v{n}", "src": f"{n}.png"} for n in (1, 2, 3)]
+    title = "It's a </script> title\nwith a newline"
+    out, _ = ps.build(_manifest(tmp_path, [{"id": "d", "kind": "image", "versions": vers}], title))
+    assert out.read_text(encoding="utf-8").count("</script>") == 3, "the title closed a script"
+    got = _browser(
+        "await p.selectOption('.cmp select >> nth=1','v1');"
+        "await p.selectOption('.cmp select >> nth=0','v3');await p.reload();"
+        "out.pair=await p.$$eval('.cmp select',e=>e.map(x=>x.value));",
+        out,
+        tmp_path,
+    )
+    assert got["errs"] == []
+    assert got["pair"] == ["v3", "v1"], "a stored pair whose right side is v1 was overwritten"
+
+
+def test_media_over_limit_links(tmp_path: Path) -> None:
+    _markdown_ok()
+    media = tmp_path / "media"
+    media.mkdir()
+    for n in (1, 2, 3):  # 3 x 7 MB = 21 MB, sparse so the test stays cheap
+        with (media / f"take{n}.wav").open("wb") as f:
+            f.truncate(7 * 1024 * 1024)
+    vers = [{"label": f"t{n}", "src": f"media/take{n}.wav"} for n in (1, 2, 3)]
+    out, linked = ps.build(
+        _manifest(tmp_path, [{"id": "take", "kind": "audio", "versions": vers}]),
+        tmp_path / "pages/review.html",
+    )
+    page = out.read_text(encoding="utf-8")
+    assert linked
+    assert "data:" not in page.split("<script>")[0]
+    assert 'src="../media/take1.wav"' in page, "linked media is relative to the page"
+    assert "Media is linked, not embedded (21.0 MB)" in page
+    # Forcing embed wins over the limit; a small page embeds by default.
+    (tmp_path / "s.png").write_bytes(PNG)
+    small = _manifest(tmp_path, [{"id": "s", "kind": "image", "versions": [{"src": "s.png"}]}])
+    assert ps.build(small)[1] is False
+    assert ps.build(small, link=True)[1] is True
+
+
+@pytest.mark.parametrize(
+    ("items", "msg"),
+    [
+        ([], "non-empty `items`"),
+        ([{"id": "1x", "kind": "text", "versions": [{"text": "a"}]}], "`id` must be"),
+        ([{"id": "a", "kind": "pdf", "versions": [{"text": "a"}]}], "kind must be"),
+        ([{"id": "a", "kind": "image", "versions": [{"src": "gone.png"}]}], "does not exist"),
+        ([{"id": "a", "kind": "text", "versions": [{"text": "x"}]}] * 2, "appears twice"),
+        ([{"id": "a", "kind": "image", "versions": [{"text": "x"}]}], "needs `src` (a string)"),
+        ([{"id": "a", "kind": "text", "versions": [{"text": "x", "label": 1}]}], "must be text"),
+        ([{"id": "a", "kind": "text", "label": 2, "versions": [{"text": "x"}]}], "must be text"),
+    ],
+)
+def test_build_refuses_bad_manifest(tmp_path: Path, items: list, msg: str) -> None:
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), "build", str(_manifest(tmp_path, items))],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 1 and msg in res.stderr
