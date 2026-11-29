@@ -350,24 +350,35 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 
 
 def milestone_manifest(rows: list[dict[str, Any]], root: Path) -> dict[str, Any]:
-    """One item per open item; picture evidence becomes its versions."""
+    """One item per open item; picture evidence becomes its versions.
+
+    Store text comes from any PR or agent, so it is HTML-escaped before it reaches
+    the Markdown: a tag in it shows as text and never runs on the page.
+    """
+
+    def t(value: Any) -> str:
+        return html.escape(str(value))
+
     items = []
-    for r in rows:
-        bits = [f"`{r.get('where', '')}`"] if r.get("where") else []
-        bits += [f"{k} {r[k]}" for k in ("kind", "severity", "confidence") if r.get(k)]
+    for n, r in enumerate(rows, 1):
+        if not isinstance(r.get("id"), str):
+            raise ManifestError(f"open item {n} in the store has no `id`")
+        bits = [t(r["where"])] if r.get("where") else []
+        bits += [f"{k} {t(r[k])}" for k in ("kind", "severity", "confidence") if r.get(k)]
         if r.get("pr"):
-            bits.append(f"PR #{r['pr']}")
-        bits.append(f"opened {r.get('opened', '?')}")
-        context = " · ".join(str(b) for b in bits)
+            bits.append(f"PR #{t(r['pr'])}")
+        bits.append(f"opened {t(r.get('opened', '?'))}")
+        context = " · ".join(bits)
         if r.get("fix"):
-            context += f"\n\nSuggested fix: {r['fix']}"
+            context += f"\n\nSuggested fix: {t(r['fix'])}"
         files = [str(f) for f in r.get("evidence") or []]
         pics = [f for f in files if f.lower().endswith(IMAGE_EXT) and (root / f).is_file()]
         rest = [f for f in files if f not in pics]
         if rest:
-            context += "\n\nOther evidence: " + ", ".join(f"`{f}`" for f in rest)
-        what = str(r.get("what") or r["id"])
-        item: dict[str, Any] = {"id": r["id"], "label": what[:80], "context": context}
+            context += "\n\nOther evidence: " + ", ".join(t(f) for f in rest)
+        label = str(r.get("what") or r["id"])
+        what = t(label)
+        item: dict[str, Any] = {"id": r["id"], "label": label[:80], "context": context}
         if pics:
             names = [Path(f).name for f in pics]
             labels = (

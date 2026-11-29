@@ -330,12 +330,15 @@ def test_milestone_export_closes_items(tmp_path: Path, monkeypatch: pytest.Monke
          "where": "scenes/tavern.png", "evidence": ["arsenal/evidence/files/door.png"], "pr": 42},
         {"id": "oi-00000002", "opened": "2026-11-21", "kind": "question", "what": "why now?",
          "where": "cli.py", "fix": "drop the flag"},
-        {"id": "oi-00000003", "opened": "2026-11-22", "kind": "question", "what": "later",
-         "where": "x"},
+        {"id": "oi-00000003", "opened": "2026-11-22", "kind": "question",
+         "what": "later <img src=x onerror=alert(1)>",
+         "where": "x`y"},
     ]  # fmt: skip
     (store / "open.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
     page, n = ps.milestone(tmp_path / "m.html")
-    assert n == 3 and page.read_text(encoding="utf-8").count('src="data:image/png') == 1
+    html = page.read_text(encoding="utf-8")
+    assert n == 3 and html.count('src="data:image/png') == 1
+    assert "<img src=x" not in html, "store text reached the page as raw HTML"
     got = _browser(
         "await p.check('input[name=v-oi-00000001][value=fix]');"
         "await p.check('input[name=v-oi-00000002][value=not-a-bug]');"
@@ -360,5 +363,10 @@ def test_milestone_export_closes_items(tmp_path: Path, monkeypatch: pytest.Monke
 def test_milestone_refuses_empty_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("ARSENAL_HOME", raising=False)
-    res = subprocess.run([sys.executable, str(SCRIPT), "milestone"], capture_output=True, text=True)
+    run = [sys.executable, str(SCRIPT), "milestone"]
+    res = subprocess.run(run, capture_output=True, text=True)
     assert res.returncode == 1 and "no open items" in res.stderr
+    (tmp_path / "arsenal/evidence").mkdir(parents=True)
+    (tmp_path / "arsenal/evidence/open.jsonl").write_text('{"what": "no id"}\n', "utf-8")
+    res = subprocess.run(run, capture_output=True, text=True)
+    assert res.returncode == 1 and "has no `id`" in res.stderr
