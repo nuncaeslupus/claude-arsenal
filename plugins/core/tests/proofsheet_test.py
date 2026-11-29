@@ -372,3 +372,28 @@ def test_milestone_refuses_empty_store(tmp_path: Path, monkeypatch: pytest.Monke
     (tmp_path / "arsenal/evidence/open.jsonl").write_text('{"what": "no id"}\n', "utf-8")
     res = subprocess.run(run, capture_output=True, text=True)
     assert res.returncode == 1 and "has no `id`" in res.stderr
+
+
+def test_build_refuses_output_over_an_input(tmp_path: Path) -> None:
+    _markdown_ok()
+    (tmp_path / "e.md").write_text("evidence\n", encoding="utf-8")
+    m = _manifest(tmp_path, [{"id": "t", "kind": "text", "versions": [{"src": "e.md"}]}])
+    with pytest.raises(ps.ManifestError, match="input file"):
+        ps.build(m, tmp_path / "e.md")
+    with pytest.raises(ps.ManifestError, match="input file"):
+        ps.build(m, m)
+    assert (tmp_path / "e.md").read_text(encoding="utf-8") == "evidence\n"
+
+
+def test_import_and_notes_read_zip_exports(tmp_path: Path) -> None:
+    import zipfile
+
+    obj = {"v": 1, "items": {"t": {"verdict": "fix", "note": "n", "blocks": []}}}
+    z = tmp_path / "x.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("x-notes.md", "# n\n\n" + rn.render_block(obj) + "\n")
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), "import", str(z), "--json"], capture_output=True, text=True
+    )
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["items"]["t"]["verdict"] == "fix"

@@ -165,7 +165,7 @@ echo "PASS: the reader's styles cover measure, hierarchy, note fields, dark mode
 # --- 4: Export clears the unsaved flag only on a confirmed copy ---
 grep -q "dirty=false;setState('✓ Backup saved" "${html}" \
     && fail "a requested download is still counted as a saved backup"
-grep -q "cp.then(function(){dirty=false;" "${html}" || fail "a confirmed clipboard copy does not clear the flag"
+grep -q "cp.then(function(){if(buildExport(base).text!==r.text)return;dirty=false;" "${html}" || fail "a confirmed clipboard copy does not clear the flag"
 grep -q "Download requested" "${html}" || fail "the export does not say the download was only requested"
 echo "PASS: a requested download is not reported as a saved backup"
 

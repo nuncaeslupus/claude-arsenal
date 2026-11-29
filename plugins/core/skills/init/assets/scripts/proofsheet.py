@@ -52,6 +52,7 @@ import re
 import shutil
 import sys
 import tomllib
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -304,6 +305,7 @@ def build(
     base = manifest.resolve().parent
     title = str(data.get("title") or manifest.stem)
     out = out or manifest.with_suffix(".html")
+    _not_a_source(out, manifest, data, base)
     total = media_bytes(data["items"], base)
     if link is None:
         link = total > link_mb * 1024 * 1024
@@ -344,6 +346,15 @@ def build(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page, encoding="utf-8")
     return out, link
+
+
+def _not_a_source(dest: Path, manifest: Path, data: dict[str, Any], base: Path) -> None:
+    """Refuse an output path that is the manifest or one of the items' evidence files."""
+    srcs = [manifest.resolve()] + [
+        (base / v["src"]).resolve() for it in data["items"] for v in it["versions"] if "src" in v
+    ]
+    if dest.resolve() in srcs:
+        raise ManifestError(f"{dest} is an input file; the output would overwrite it")
 
 
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
@@ -439,6 +450,7 @@ def repo_copy(
     md = page.with_suffix(".md")
     if md.resolve() == page.resolve() or (notes_path and md.resolve() == notes_path.resolve()):
         raise ManifestError(f"the repository copy {md} would overwrite the page or the notes")
+    _not_a_source(md, manifest, data, base)
     # Media is copied in under fixed names and nothing there is ever deleted: a
     # folder that already holds the manifest's own media is refused instead.
     root = media_dir.resolve()
@@ -493,6 +505,20 @@ def repo_copy(
     return md, keep or not total
 
 
+def _export_text(path: Path) -> str:
+    """An export's Markdown: the file, or the notes file inside a .zip export."""
+    if path.suffix.lower() != ".zip":
+        return path.read_text(encoding="utf-8")
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if n.lower().endswith(".md")]
+            if not names:
+                raise review_notes.NotesError(f"{path} holds no notes file (.md)")
+            return z.read(names[0]).decode("utf-8")
+    except zipfile.BadZipFile as exc:
+        raise review_notes.NotesError(f"{path} is not a readable .zip") from exc
+
+
 def _setting(key: str, default: Any) -> Any:
     try:
         import arsenal_config
@@ -528,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         if args.cmd == "import":
-            obj = review_notes.parse_block(args.export.read_text(encoding="utf-8"))
+            obj = review_notes.parse_block(_export_text(args.export))
             if args.json:
                 print(json.dumps(obj, ensure_ascii=False, indent=2))
             else:
@@ -540,9 +566,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.notes and not args.repo_copy:
             parser.error("--notes goes with --repo-copy")
-        notes = (
-            review_notes.parse_block(args.notes.read_text(encoding="utf-8")) if args.notes else None
-        )
+        notes = review_notes.parse_block(_export_text(args.notes)) if args.notes else None
         out, linked = build(
             args.manifest, args.out, args.link, float(_setting("proofsheet-link-mb", 20))
         )
