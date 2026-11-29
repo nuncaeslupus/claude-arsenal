@@ -18,6 +18,7 @@ one stylesheet stays one stylesheet.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -70,6 +71,15 @@ def js(slots: dict[str, str]) -> str:
     missing = [s for s in JS_SLOTS if s not in slots]
     if missing:
         raise ValueError(f"page_core.js: unfilled slots {', '.join(missing)}")
+
+    # The two text slots sit inside single-quoted JS strings in an inline
+    # <script>: a quote, a newline or `</script>` in a title would end the string
+    # or the script, and every note control on the page would stop working.
+    def js_str(s: str) -> str:
+        return json.dumps(s)[1:-1].replace("'", "\\'").replace("</", "<\\/")
+
     filled = {**slots, "__BUBBLE__": BUBBLE_SVG}
+    for k in ("__DOC_LABEL__", "__EXPORT_STEM__"):
+        filled[k] = js_str(filled[k])
     text = JS_FILE.read_text(encoding="utf-8")
     return re.sub("|".join(map(re.escape, filled)), lambda m: filled[m.group(0)], text)

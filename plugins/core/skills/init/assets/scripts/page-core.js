@@ -243,6 +243,31 @@
   }
   tas.forEach(wire);
 
+  // ---- Verdicts (fine / fix / not-a-bug) and compare pairs, on pages that have
+  // them: radios `.verdict input[data-key]`, selects `.cmp[data-key] select`.
+  // Stored under 'v:'+NS, outside the note keys, so they never open a block note.
+  var VNS='v:'+NS;
+  function store(k,v){if(BAKED)return;try{localStorage.setItem(VNS+k,v);dirty=true;setState('✓ Saved '+nowStamp(),'ok');}catch(e){}}
+  function stored(k){if(BAKED)return null;try{return localStorage.getItem(VNS+k);}catch(e){return null;}}
+  function radios(){return Array.prototype.filter.call(document.querySelectorAll('.verdict input[data-key]'),
+    function(r){return r.type==='radio';});}
+  function cmps(){return Array.prototype.filter.call(document.querySelectorAll('.cmp[data-key]'),
+    function(c){return c.classList.contains('cmp');});}
+  function setVerdict(k,v){radios().forEach(function(r){if(r.dataset.key===k)r.checked=(r.value===v);});}
+  function verdictOf(k){var v=null;radios().forEach(function(r){if(r.dataset.key===k&&r.checked)v=r.value;});return v;}
+  function pairOf(c){return Array.prototype.map.call(c.querySelectorAll('select'),function(s){return s.value;});}
+  function setPair(c,p){Array.prototype.forEach.call(c.querySelectorAll('select'),function(s,i){
+    if(p[i]!=null){s.value=p[i];s.dispatchEvent(new Event('change'));}});}
+  radios().forEach(function(r){
+    if(stored(r.dataset.key+'~v')===r.value)r.checked=true;
+    if(BAKED)r.disabled=true;
+    r.addEventListener('change',function(){if(r.checked)store(r.dataset.key+'~v',r.value);});
+  });
+  cmps().forEach(function(c){
+    var s=stored(c.dataset.key+'~c');if(s){try{setPair(c,JSON.parse(s));}catch(e){}}
+    c.addEventListener('change',function(){store(c.dataset.key+'~c',JSON.stringify(pairOf(c)));});
+  });
+
   // ---- Block notes: a comment button beside every paragraph, list item and table. The key is
   // the section id plus a hash of the block's text, so a note stays with its
   // paragraph when others are added around it; `<key>~q` carries the quoted text.
@@ -266,9 +291,12 @@
     return out;
   }
   Array.prototype.forEach.call(document.querySelectorAll('article.sec'),function(art){
-    var body=art.querySelector(':scope > .sec-body');if(!body)return;
-    var seen={};
-    hostsOf(body).forEach(function(el){
+    // Every body of the item (a proofsheet item can hold several text versions);
+    // the reader has one per section.
+    if(!art.querySelector('.sec-body'))return;
+    var seen={},bodies=Array.prototype.filter.call(art.querySelectorAll('.sec-body'),
+      function(b){return b.closest('article.sec')===art;});
+    bodies.forEach(function(body){hostsOf(body).forEach(function(el){
       var text=plain(el);if(text==='')return;
       var h=hash(text);seen[h]=(seen[h]||0)+1;
       var key=art.id+'~'+h+(seen[h]>1?'-'+seen[h]:'');
@@ -278,7 +306,7 @@
       b.title='Comment on this';b.setAttribute('aria-label','Comment on this');
       b.addEventListener('click',function(e){e.preventDefault();openBlock(key,true);});
       el.appendChild(b);hosts[key]=el;blockBtn[key]=b;
-    });
+    });});
   });
   // A key with no `~` is a section note whose section is gone; it goes to the
   // unplaced area, never into whatever element happens to share its id (#541).
@@ -421,6 +449,10 @@
       byPart[part].push({label:t.dataset.label,ref:t.dataset.ref||keyFromDom(t.dataset.key,t),
                          quote:t.closest('.bnote')?(t.dataset.quote||''):null,note:t.value,pics:refs});
     });
+    var verdicts=[];
+    radios().forEach(function(r){if(!r.checked)return;var k=r.dataset.key;
+      (items[k]||(items[k]={verdict:null,note:'',blocks:[]})).verdict=r.value;verdicts.push([r.dataset.label||k,k,r.value]);});
+    cmps().forEach(function(c){var k=c.dataset.key;if(items[k])items[k].compare=pairOf(c);});
     var lines=['# __DOC_LABEL__ notes','','_Exported '+today()+' · '+n+' note'+(n===1?'':'s')+'._','',
       '> Send this file back to continue the review. Notes are embedded as data at the bottom','> so importing this file restores them in the reader.',''];
     order.forEach(function(part){
@@ -435,6 +467,8 @@
         lines.push('');
       });
     });
+    if(verdicts.length){lines.push('## Verdicts','');
+      verdicts.forEach(function(v){lines.push('- **'+v[0]+'** `'+v[1]+'`: '+v[2]);});lines.push('');}
     // Which page wrote this, so an import into a different page can say so.
     lines.push('<!-- SPEC-NOTES-DOC __EXPORT_STEM__ -->');
     // Which picture files belong to which note. Its own block, so a reader or
@@ -444,7 +478,7 @@
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
-    return{text:lines.join('\n'),n:n,files:files};
+    return{text:lines.join('\n'),n:n+verdicts.length,files:files};
   }
   // The shared review-notes v1 block (scripts/review_notes.py parses it). `-->`
   // in a note is escaped so it cannot close the comment early.
@@ -702,6 +736,12 @@
          !confirm('That file holds notes for '+dm[1]+', not for this page (__EXPORT_STEM__). Import anyway?'))return;
       return Promise.all([picturesFrom(txt,got.bin,got.bad),picsReady]).then(function(all){var pf=all[0];
         var r=applyData(obj,pf.pics);
+        // Verdicts and compare pairs come back from the review-notes block.
+        var rv=/<!--\s*review-notes\s*(\{[\s\S]*?\})\s*-->/.exec(txt),v1=null;
+        try{v1=rv?JSON.parse(rv[1]):null;}catch(e){v1=null;}
+        if(v1&&v1.items){Object.keys(v1.items).forEach(function(k){var it=v1.items[k]||{};
+          if(it.verdict){setVerdict(k,it.verdict);store(k+'~v',it.verdict);}
+          if(Array.isArray(it.compare)){cmps().forEach(function(c){if(c.dataset.key===k){setPair(c,it.compare);}});}});}
         var msg='Imported '+r.applied+' note'+(r.applied===1?'':'s')+
           (r.pics?', '+r.pics+' picture'+(r.pics===1?'':'s'):'')+
           (r.skipped?' ('+r.skipped+' skipped — not text)':'')+

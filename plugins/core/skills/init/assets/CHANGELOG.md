@@ -18,7 +18,7 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.38.0] - 2026-11-29
+## [5.41.0] - 2026-11-29
 
 - **open_task_pr.sh:** new repeated `--file PATH` stages and commits only those paths
   (plus the archived task file) instead of `git add -A`, so several workers can share one
@@ -35,6 +35,34 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   reference-style images into `<stem>-img/` (#632).
 - **issue_import.py:** inline code spans may cross a line ending, and a closing fence in a
   list item must sit at the item's content indent + 0–3 spaces (#632, #673).
+
+## [5.40.0] - 2026-11-29
+
+- **proofsheet:** `proofsheet.py import EXPORT [--json]` reads a page's exported notes file
+  and prints its review-notes v1 object (or one line counting comments and verdicts).
+- **proofsheet:** `build --repo-copy [--notes EXPORT]` also writes `<page>.md` for
+  committing — the items as Markdown, the notes and verdicts of an export, and the media in
+  `<page>-media/` as the new `proofsheet-repo-media` setting allows: `auto` (default, up to
+  5 MB per page), `always` or `never`. Without media the copy keeps the file names.
+
+## [5.39.0] - 2026-11-29
+
+- **board:** `query_status.py` prints `open items: N (oldest Nd)` when
+  `arsenal/evidence/open.jsonl` holds unanswered items (`open_items.py add`), and nothing
+  when there are none. The review digest's header line carries the same count.
+
+## [5.38.0] - 2026-11-29
+
+- **proofsheet (new script):** `scripts/proofsheet.py build MANIFEST` writes one
+  self-contained review page for evidence — items of kind `text`, `image`, `audio`,
+  `video` and `diff`, each with a comment field and a verdict (fine / fix / not-a-bug);
+  two or more versions get a side-by-side compare of any pair, and images an A/B flip.
+  Media is embedded as data URIs until the total passes the new
+  `proofsheet-link-mb` setting (default 20), then linked beside the page;
+  `--embed-media` / `--link-media` force either way. The export is review-notes v1.
+- **page core:** verdict radios and compare pairs are saved, exported and imported by the
+  shared core, so any page that renders them gets them. Paragraph comments work in
+  every `.sec-body` of an item, not only the first.
 
 ## [5.37.0] - 2026-11-29
 
