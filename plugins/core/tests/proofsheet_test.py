@@ -444,3 +444,13 @@ def test_repo_copy_keeps_picture_only_note(tmp_path: Path) -> None:
              "pics": ["n-img/01.png"]}}}  # fmt: skip
     text = ps.repo_copy(m, page, notes=notes)[0].read_text(encoding="utf-8")
     assert "> **Pictures:** `n-img/01.png`" in text
+
+
+def test_evidence_digest_frames_each_version(tmp_path: Path) -> None:
+    (tmp_path / "a").write_bytes(b"A")
+    (tmp_path / "b").write_bytes(b"B\0C")
+    items = [{"versions": [{"src": "a"}, {"src": "b"}]}]
+    before = ps.evidence_digest(items, tmp_path)
+    (tmp_path / "a").write_bytes(b"A\0B")
+    (tmp_path / "b").write_bytes(b"C")
+    assert ps.evidence_digest(items, tmp_path) != before

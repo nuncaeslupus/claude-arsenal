@@ -592,7 +592,7 @@
     picsReady.then(idle).then(doExport);});
   function doExport(){
     var base=exportBase(),r=buildExport(base);
-    if(r.n===0){toast('No notes yet — add some first.');return;}
+    if(r.n===0){toast('No notes yet — add some first.');return;}if(picLost)toast('Stored pictures could not be read: this export may lack them.');
     lastExport=exportFile(r,base);
     var mp=document.getElementById('modal-p');
     if(mp){mp.textContent=r.files.length?

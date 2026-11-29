@@ -151,14 +151,17 @@ def evidence_digest(items: list[dict[str, Any]], base: Path) -> str:
     """
     per_item = []
     for item in items:
-        h = hashlib.sha256()
+        # One fixed-size digest per version, so no byte inside a file can shift
+        # the boundary between two versions and keep the same key.
+        versions = []
         for v in item["versions"]:
+            h = hashlib.sha256()
             if "src" in v:
                 with (base / v["src"]).open("rb") as f:
                     for chunk in iter(lambda: f.read(1 << 20), b""):
                         h.update(chunk)
-            h.update(b"\0")
-        per_item.append(h.hexdigest())
+            versions.append(h.hexdigest())
+        per_item.append(hashlib.sha256(",".join(versions).encode("ascii")).hexdigest())
     return hashlib.sha256("\n".join(per_item).encode("ascii")).hexdigest()[:8]
 
 

@@ -594,14 +594,15 @@ def remove_superseded(paths: list[Path], inputs: set[Path] | None = None) -> Non
             # committed reviewed copy of the same run still links them.
             stem = f.name.removesuffix("-reader.md")
             img = f.parent / f"{stem}-img"
-            if not img.is_dir() or (f.parent / f"{stem}-reviewed.md").exists():
-                continue
-            # A picture this run reads as a note input keeps its folder.
+            # A picture this run reads as a note input keeps its folder; the
+            # superseded Markdown itself still goes below.
             root = img.resolve()
-            if any(p.resolve().is_relative_to(root) for p in inputs or ()):
+            if not img.is_dir() or (f.parent / f"{stem}-reviewed.md").exists():
+                pass
+            elif any(p.resolve().is_relative_to(root) for p in inputs or ()):
                 print(f"ℹ  kept {img}: this run reads pictures from it", file=sys.stderr)
-                continue
-            shutil.rmtree(img)
+            else:
+                shutil.rmtree(img)
         elif f.suffix == ".md":
             text = f.read_text(encoding="utf-8", errors="replace")
             slots = len(NOTE_SLOT_RE.findall(text))
@@ -1794,6 +1795,10 @@ def image_dir_collision(html_file: Path, reviewed: bool) -> Path | None:
     mine = image_dir_for(html_file, reviewed)
     for other in sorted(html_file.parent.glob("*.html")):
         if other.name == html_file.name:
+            continue
+        # A baked `x.html` writes `x-reviewed-img/`, which its name doesn't say:
+        # an existing reviewed folder for it means it doesn't take `x-img/`.
+        if image_dir_for(other, True).is_dir() and not other.stem.endswith("-reader"):
             continue
         if image_dir_for(other, other.stem.endswith("-reviewed")) == mine:
             return other
