@@ -41,15 +41,24 @@ EOF
 # an ssh host alias, a port, a trailing slash or `.git`. Anything that does not
 # end in a plain owner/repo fails, so no API path is built from a garbage slug.
 repo_slug() {
-    local url slug
+    local url slug host
     url="$(git remote get-url "${ARSENAL_QUEUE_REMOTE:-origin}" 2>/dev/null)" || return 1
     url="${url%/}"
     url="${url%.git}"
     url="${url%/}"
     if [[ "${url}" == *://* ]]; then
         url="${url#*://}"; url="${url#*@}"; slug="${url#*/}"   # drop scheme, userinfo, host[:port]
+        host="${url%%/*}"; host="${host%%:*}"
     else
         url="${url#*@}"; slug="${url#*:}"                       # scp-like host:owner/repo
+        host="${url%%:*}"
+    fi
+    # Both branches of api() talk to github.com (REST hardcodes api.github.com,
+    # gh gets no host), so a remote elsewhere would hit a same-named repo there.
+    host="${host,,}"
+    if [[ "${host}" != github.com && "${host}" != ssh.github.com && "${host}" != www.github.com ]]; then
+        echo "github_channel: remote host '${host}' is not github.com; only github.com is supported" >&2
+        return 2
     fi
     [[ "${slug}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || return 1
     printf '%s' "${slug}"
@@ -183,7 +192,7 @@ api() {
 
 case "${1:-}" in
     --detect) detect ;;
-    --slug)   repo_slug || { echo "github_channel: no git remote" >&2; exit 4; } ;;
+    --slug)   repo_slug || { [[ $? -eq 2 ]] || echo "github_channel: no git remote" >&2; exit 4; } ;;
     --api)
         shift
         [[ $# -lt 2 ]] && { usage; exit 4; }

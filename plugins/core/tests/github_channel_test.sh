@@ -153,8 +153,12 @@ check_slug() {  # <remote-url> <expected slug, or FAIL>
 check_slug https://github.com/o/r.git o/r
 check_slug https://github.com/o/r/ o/r
 check_slug https://x-access-token:SECRET@github.com/o/r.git o/r
-check_slug git@gh-work:o/r.git o/r
-check_slug ssh://git@ghe.example.com:2222/o/r.git o/r
+check_slug ssh://git@ssh.github.com:443/o/r.git o/r
+check_slug git@github.com:o/r.git o/r
+# Any other host would be written to the same-named repo on github.com.
+check_slug git@gh-work:o/r.git FAIL
+check_slug ssh://git@ghe.example.com:2222/o/r.git FAIL
+check_slug https://ghe.example.com/o/r.git FAIL
 check_slug https://github.com/justowner FAIL
 
 # --- 8: only "already exists" is a lost claim; any other 422 is a fault ---

@@ -408,6 +408,15 @@ assert norm(deep).endswith("after \\_\\_x\\_\\_"), norm(deep)
 # heading under it is still normalised.
 assert norm("```foo`bar\n### H\ntext") == "```foo`bar\n\n## H\n\ntext"
 
+# A code span may cross a line ending: its content is left alone, prose is not.
+span = "Use `foo\n__name__` here and __x__\n"
+assert norm(span) == "Use `foo\n__name__` here and \\_\\_x\\_\\_\n", norm(span)
+assert norm(norm(span)) == norm(span)
+
+# A list item's fence closes only at its content indent + 0..3 spaces.
+far = "- ```\n  a\n      ```\n  still __code__\n  ```\n\nAfter __x__\n"
+assert norm(far) == far.replace("After __x__", "After \\_\\_x\\_\\_"), norm(far)
+
 # Normalising twice equals normalising once.
 messy = "# T\ntext __a__ `__b__`\n#### Deep\n~~~\n# x __y__\n~~~\n##### Deeper\nend"
 assert norm(norm(messy)) == norm(messy)
