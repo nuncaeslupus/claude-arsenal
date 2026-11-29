@@ -166,3 +166,16 @@ def test_digest_style_is_page_core() -> None:
     page = dg.render_html([], "2026-11-29 15:00", "yourproject")
     (style,) = re.findall(r"<style>(.*?)</style>", page, re.S)
     assert style.startswith(pc.css()), "the digest lost the shared stylesheet"
+
+
+def test_core_js_import_and_zoom_guards() -> None:
+    js = (SCRIPTS / "page-core.js").read_text(encoding="utf-8")
+    assert "new Event('change',{bubbles:true})" in js, "a restored pair must reach .cmp"
+    assert "closest('svg,button,.note')" in js, "zoom must not wrap a note's own icon"
+    assert "if(v.trim()===''&&!(pics[k]&&pics[k].length))return;" in js
+
+
+def test_core_js_never_overwrites_unread_pictures_or_clears_stale_copy() -> None:
+    js = (SCRIPTS / "page-core.js").read_text(encoding="utf-8")
+    assert "picLost=true" in js and "if(picLost)throw" in js
+    assert "if(buildExport(base).text!==r.text)return;dirty=false" in js

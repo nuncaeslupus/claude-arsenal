@@ -73,3 +73,18 @@ def test_cli_parse_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     bad = tmp_path / "bad.md"
     bad.write_text("nothing", encoding="utf-8")
     assert rn.main(["parse", str(bad)]) == 1
+
+
+def test_pics_roundtrip_and_stay_optional() -> None:
+    obj = json.loads(json.dumps(FULL))
+    obj["items"]["tavern"]["pics"] = ["notes-img/01.png", "02.jpg"]
+    assert rn.parse_block(rn.render_block(obj)) == obj
+    assert "pics" not in rn.parse_block(rn.render_block(FULL))["items"]["tavern"]
+
+
+@pytest.mark.parametrize("pics", ["01.png", [1], {"a": "b"}])
+def test_pics_must_be_a_list_of_text(pics) -> None:
+    obj = json.loads(json.dumps(FULL))
+    obj["items"]["tavern"]["pics"] = pics
+    with pytest.raises(rn.NotesError, match="pics"):
+        rn.validate(obj)

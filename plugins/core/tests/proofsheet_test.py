@@ -3,6 +3,7 @@
 import base64
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -372,3 +373,84 @@ def test_milestone_refuses_empty_store(tmp_path: Path, monkeypatch: pytest.Monke
     (tmp_path / "arsenal/evidence/open.jsonl").write_text('{"what": "no id"}\n', "utf-8")
     res = subprocess.run(run, capture_output=True, text=True)
     assert res.returncode == 1 and "has no `id`" in res.stderr
+
+
+def test_build_refuses_output_over_an_input(tmp_path: Path) -> None:
+    _markdown_ok()
+    (tmp_path / "e.md").write_text("evidence\n", encoding="utf-8")
+    m = _manifest(tmp_path, [{"id": "t", "kind": "text", "versions": [{"src": "e.md"}]}])
+    with pytest.raises(ps.ManifestError, match="input file"):
+        ps.build(m, tmp_path / "e.md")
+    with pytest.raises(ps.ManifestError, match="input file"):
+        ps.build(m, m)
+    assert (tmp_path / "e.md").read_text(encoding="utf-8") == "evidence\n"
+    os.link(tmp_path / "e.md", tmp_path / "out.html")
+    with pytest.raises(ps.ManifestError, match="input file"):
+        ps.build(m, tmp_path / "out.html")
+    assert (tmp_path / "e.md").read_text(encoding="utf-8") == "evidence\n"
+
+
+def test_export_text_refuses_oversized_zip_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import zipfile
+
+    z = tmp_path / "x.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("notes.md", "a" * 2048)
+    monkeypatch.setattr(ps, "NOTES_MAX_BYTES", 1024)
+    with pytest.raises(ps.review_notes.NotesError, match="larger than"):
+        ps._export_text(z)
+
+
+def test_import_and_notes_read_zip_exports(tmp_path: Path) -> None:
+    import zipfile
+
+    obj = {"v": 1, "items": {"t": {"verdict": "fix", "note": "n", "blocks": []}}}
+    z = tmp_path / "x.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("x-notes.md", "# n\n\n" + rn.render_block(obj) + "\n")
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), "import", str(z), "--json"], capture_output=True, text=True
+    )
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["items"]["t"]["verdict"] == "fix"
+
+
+def test_storage_key_binds_notes_to_evidence_bytes(tmp_path: Path) -> None:
+    """Changed media must not inherit the notes stored for the old bytes (#690)."""
+    _markdown_ok()
+    (tmp_path / "a.png").write_bytes(PNG)
+    m = _manifest(tmp_path, [{"id": "t", "kind": "image", "versions": [{"src": "a.png"}]}])
+
+    def ns() -> str:
+        page, _ = ps.build(m, tmp_path / "p.html")
+        found = re.search(r"var NS = '([^']*)'", page.read_text(encoding="utf-8"))
+        assert found
+        return found.group(1)
+
+    first = ns()
+    assert ns() == first, "the same bytes must keep the same key"
+    (tmp_path / "a.png").write_bytes(PNG + b"\x00")
+    assert ns() != first, "changed evidence bytes must change the storage key"
+
+
+def test_repo_copy_keeps_picture_only_note(tmp_path: Path) -> None:
+    """A note that is only a picture survives into the repo copy (#691)."""
+    _markdown_ok()
+    m = _all_kinds(tmp_path)
+    page, _ = ps.build(m, tmp_path / "p.html")
+    notes = {"v": 1, "items": {"tavern": {"verdict": None, "note": "", "blocks": [],
+             "pics": ["n-img/01.png"]}}}  # fmt: skip
+    text = ps.repo_copy(m, page, notes=notes)[0].read_text(encoding="utf-8")
+    assert "> **Pictures:** `n-img/01.png`" in text
+
+
+def test_evidence_digest_frames_each_version(tmp_path: Path) -> None:
+    (tmp_path / "a").write_bytes(b"A")
+    (tmp_path / "b").write_bytes(b"B\0C")
+    items = [{"versions": [{"src": "a"}, {"src": "b"}]}]
+    before = ps.evidence_digest(items, tmp_path)
+    (tmp_path / "a").write_bytes(b"A\0B")
+    (tmp_path / "b").write_bytes(b"C")
+    assert ps.evidence_digest(items, tmp_path) != before

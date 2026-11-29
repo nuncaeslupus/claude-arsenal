@@ -96,7 +96,28 @@ test_receipt_ignored_after_edit() {
     echo "PASS: test_receipt_ignored_after_edit"
 }
 
+test_selected_paths_with_other_edits_write_no_receipt() {
+    : > "${counter}"
+    printf 'sel\n' > "${repo}/sel.txt"; printf 'other\n' > "${repo}/other.txt"
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "first run: ${out}"
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "second run: ${out}"
+    [[ "${out}" != *reused* && "$(runs)" == 2 ]] \
+        || fail "an unselected edit the gate saw must not certify the selected tree: ${out}"
+    git -C "${repo}" add other.txt
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "staged run: ${out}"
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "staged rerun: ${out}"
+    [[ "${out}" != *reused* && "$(runs)" == 4 ]] \
+        || fail "a staged unselected edit is outside the commit too, so no receipt: ${out}"
+    git -C "${repo}" rm -q --cached other.txt; rm -f "${repo}/other.txt"
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "third run: ${out}"
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "fourth run: ${out}"
+    [[ "${out}" == *reused* && "$(runs)" == 5 ]] || fail "only selected edits: run once, then reuse: ${out}"
+    rm -f "${repo}/sel.txt"
+    echo "PASS: test_selected_paths_with_other_edits_write_no_receipt"
+}
+
 test_full_gate_twice_same_tree_runs_once
 test_receipt_ignored_after_edit
+test_selected_paths_with_other_edits_write_no_receipt
 
 echo "PASS: fast_gate_test"
