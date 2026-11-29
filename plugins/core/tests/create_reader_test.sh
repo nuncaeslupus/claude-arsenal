@@ -441,6 +441,44 @@ run_reader --input dup/d.md --output dup3/x.html >/dev/null || fail "plain x.htm
 out=$(run_reader --input dup/d.md --output dup3/x-reader.html); rc=$?
 [[ ${rc} -ne 0 ]] || fail "x-reader.html beside a plain x.html was accepted: ${out}"
 
+# A `.htm` output takes part in the collision check too.
+mkdir -p "${tmp}/dup4"
+run_reader --input dup/d.md --output dup4/x.htm >/dev/null || fail "plain x.htm failed"
+out=$(run_reader --input dup/d.md --output dup4/x-reader.html); rc=$?
+[[ ${rc} -ne 0 ]] || fail "x-reader.html beside x.htm (both x-img/) was accepted: ${out}"
+
+# --- 0b2: a picture the document reads is never overwritten by an output of the same name ---
+mkdir -p "${tmp}/keep/x-img"
+printf '<svg>mine</svg>\n' > "${tmp}/keep/x-img/01-1-shots.svg"
+printf '# K\n\n## 1. Shots\n\n![a](x-img/01-1-shots.svg)\n' > "${tmp}/keep/k.md"
+out=$(run_reader --input keep/k.md --output keep/x-reader.html) || fail "a document picture inside the output's image dir failed the run: ${out}"
+grep -q 'mine' "${tmp}/keep/x-img/01-1-shots.svg" || fail "the input picture was overwritten by an output"
+[[ -f "${tmp}/keep/x-img/02-1-shots.svg" ]] || fail "the copy did not take a free name beside the input picture"
+# Two document pictures: the first copy must not take the second input's name.
+mkdir -p "${tmp}/keep2/x-img"
+printf '<svg>one</svg>\n' > "${tmp}/keep2/x-img/01-1-shots.svg"
+printf '<svg>two</svg>\n' > "${tmp}/keep2/x-img/02-1-shots.svg"
+printf '# K\n\n## 1. Shots\n\n![a](x-img/01-1-shots.svg)\n![b](x-img/02-1-shots.svg)\n' > "${tmp}/keep2/k.md"
+out=$(run_reader --input keep2/k.md --output keep2/x-reader.html) || fail "two document pictures failed the run: ${out}"
+grep -q 'one' "${tmp}/keep2/x-img/01-1-shots.svg" || fail "the first input picture was overwritten"
+grep -q 'two' "${tmp}/keep2/x-img/02-1-shots.svg" || fail "the second input picture was overwritten by the first copy"
+# The second picture linked through a symlink alias: its target is still reserved.
+mkdir -p "${tmp}/keep3/x-img"
+printf '<svg>one</svg>\n' > "${tmp}/keep3/x-img/01-1-shots.svg"
+printf '<svg>two</svg>\n' > "${tmp}/keep3/x-img/02-1-shots.svg"
+ln -s x-img/02-1-shots.svg "${tmp}/keep3/alias.svg"
+printf '# K\n\n## 1. Shots\n\n![a](x-img/01-1-shots.svg)\n![b](alias.svg)\n' > "${tmp}/keep3/k.md"
+out=$(run_reader --input keep3/k.md --output keep3/x-reader.html) || fail "a symlinked document picture failed the run: ${out}"
+grep -q 'two' "${tmp}/keep3/x-img/02-1-shots.svg" || fail "a picture linked through a symlink was overwritten"
+# A later section reaching it through a reference-style definition.
+mkdir -p "${tmp}/keep4/x-img"
+printf '<svg>one</svg>\n' > "${tmp}/keep4/x-img/01-1-shots.svg"
+printf '<svg>two</svg>\n' > "${tmp}/keep4/x-img/02-1-shots.svg"
+ln -s x-img/02-1-shots.svg "${tmp}/keep4/alias.svg"
+printf '# K\n\n## 1. Shots\n\n![a](x-img/01-1-shots.svg)\n\n## 2. More\n\n![b][second]\n\n[second]: alias.svg\n' > "${tmp}/keep4/k.md"
+out=$(run_reader --input keep4/k.md --output keep4/x-reader.html) || fail "a reference-style document picture failed the run: ${out}"
+grep -q 'two' "${tmp}/keep4/x-img/02-1-shots.svg" || fail "a later section's reference-style picture was overwritten"
+
 # --- 0c: a rebake warns about legacy reviewed pictures in <stem>-img/, never deletes (#687) ---
 mkdir -p "${tmp}/leg/leg-img"
 printf '# Leg\n\n## 1. A\n\nbody\n' > "${tmp}/leg/l.md"

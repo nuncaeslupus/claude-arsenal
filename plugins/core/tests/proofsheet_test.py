@@ -454,3 +454,25 @@ def test_evidence_digest_frames_each_version(tmp_path: Path) -> None:
     (tmp_path / "a").write_bytes(b"A\0B")
     (tmp_path / "b").write_bytes(b"C")
     assert ps.evidence_digest(items, tmp_path) != before
+
+
+def test_build_refuses_output_over_the_notes_export(tmp_path: Path) -> None:
+    _markdown_ok()
+    (tmp_path / "e.md").write_text("evidence\n", encoding="utf-8")
+    m = _manifest(tmp_path, [{"id": "t", "kind": "text", "versions": [{"src": "e.md"}]}])
+    notes = tmp_path / "notes.md"
+    body = '<!-- review-notes {"v":1,"items":{}} -->\n'
+    notes.write_text(body, encoding="utf-8")
+    with pytest.raises(ps.ManifestError, match="notes export"):
+        ps.build(m, notes, notes_path=notes)
+    os.link(notes, tmp_path / "linked.html")
+    with pytest.raises(ps.ManifestError, match="notes export"):
+        ps.build(m, tmp_path / "linked.html", notes_path=notes)
+    assert notes.read_text(encoding="utf-8") == body
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), "build", str(m), "--out", str(notes),
+         "--repo-copy", "--notes", str(notes)],
+        capture_output=True, text=True, cwd=tmp_path,
+    )  # fmt: skip
+    assert res.returncode == 1 and notes.read_text(encoding="utf-8") == body
+    assert "notes export" in res.stderr
