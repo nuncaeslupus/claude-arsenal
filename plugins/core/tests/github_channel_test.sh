@@ -156,7 +156,20 @@ check_slug https://x-access-token:SECRET@github.com/o/r.git o/r
 check_slug ssh://git@ssh.github.com:443/o/r.git o/r
 check_slug git@github.com:o/r.git o/r
 # Any other host would be written to the same-named repo on github.com.
-check_slug git@gh-work:o/r.git FAIL
+# An ssh alias resolves through `ssh -G`; a stub stands in for ~/.ssh/config.
+SSHSTUB="$(mktemp -d)"
+cat > "${SSHSTUB}/ssh" <<'STUB'
+#!/bin/bash
+case "$2" in
+    gh-work) echo "hostname ssh.github.com" ;;
+    ghe-alias|ghe.example.com) echo "hostname ghe.example.com" ;;
+esac
+STUB
+chmod +x "${SSHSTUB}/ssh"
+PATH="${SSHSTUB}:${PATH}"
+check_slug git@gh-work:o/r.git o/r
+check_slug git@ghe-alias:o/r.git FAIL
+check_slug git@unknown-alias:o/r.git FAIL
 check_slug ssh://git@ghe.example.com:2222/o/r.git FAIL
 check_slug https://ghe.example.com/o/r.git FAIL
 check_slug https://github.com/justowner FAIL
