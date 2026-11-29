@@ -103,10 +103,15 @@ test_selected_paths_with_other_edits_write_no_receipt() {
     out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "second run: ${out}"
     [[ "${out}" != *reused* && "$(runs)" == 2 ]] \
         || fail "an unselected edit the gate saw must not certify the selected tree: ${out}"
-    rm -f "${repo}/other.txt"
+    git -C "${repo}" add other.txt
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "staged run: ${out}"
+    out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "staged rerun: ${out}"
+    [[ "${out}" != *reused* && "$(runs)" == 4 ]] \
+        || fail "a staged unselected edit is outside the commit too, so no receipt: ${out}"
+    git -C "${repo}" rm -q --cached other.txt; rm -f "${repo}/other.txt"
     out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "third run: ${out}"
     out=$(ARSENAL_GATE_PATHS=sel.txt run --full --as-committed) || fail "fourth run: ${out}"
-    [[ "${out}" == *reused* && "$(runs)" == 3 ]] || fail "only selected edits: run once, then reuse: ${out}"
+    [[ "${out}" == *reused* && "$(runs)" == 5 ]] || fail "only selected edits: run once, then reuse: ${out}"
     rm -f "${repo}/sel.txt"
     echo "PASS: test_selected_paths_with_other_edits_write_no_receipt"
 }

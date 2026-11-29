@@ -108,7 +108,9 @@ gate_tree() {
         # only when the two trees are the same, so an unselected edit can never
         # make the gate pass for a commit that lacks it (no receipt otherwise).
         if [[ -n "${ARSENAL_GATE_PATHS:-}" && -n "${full}" ]]; then
-            cp "$(git rev-parse --git-path index)" "${idx}" 2>/dev/null || rm -f "${idx}"
+            # The commit is `git commit -- <paths>`: HEAD plus those paths only,
+            # so a change staged outside them is not in it. Build from HEAD.
+            GIT_INDEX_FILE="${idx}" git read-tree HEAD 2>/dev/null || full=""
             local -a ps=()
             local p
             while IFS= read -r p; do [[ -n "${p}" ]] && ps+=("${p}"); done <<<"${ARSENAL_GATE_PATHS}"
