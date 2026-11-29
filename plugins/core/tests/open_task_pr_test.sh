@@ -326,7 +326,7 @@ JSON
 printf -- '---\nid: lo-x005\ntitle: "Files"\n---\n\n## Acceptance gate\n```bash\ntrue\n```\n' \
     > arsenal/tasks/lo-x005.md
 echo mine > mine.txt; echo other > other.txt
-ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR="Test Model <m@example.com>" \
+ARSENAL_ALLOW_SHARED_ADD=1 ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR="Test Model <m@example.com>" \
     ARSENAL_SESSION="session_01TEST" CLAUDE_CODE_SESSION_ID="ignored" \
     bash "${HELPER}" lo-x005 "Only mine" --file mine.txt >/dev/null 2>&1 \
     || { echo "FAIL: --file run failed" >&2; exit 1; }
@@ -342,7 +342,7 @@ grep -qx "Co-Authored-By: Test Model <m@example.com>" <<<"${msg5}" || { echo "FA
 git checkout -q -f -B main origin/main
 printf -- '---\nid: lo-x005\ntitle: "Files"\n---\n\n## Acceptance gate\n```bash\ntrue\n```\n' > arsenal/tasks/lo-x005.md
 echo mine > mine.txt
-ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR=$'Test Model <m@example.com>\nclaude-session: other' \
+ARSENAL_ALLOW_SHARED_ADD=1 ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR=$'Test Model <m@example.com>\nclaude-session: other' \
     ARSENAL_SESSION="session_01TEST" bash "${HELPER}" lo-x005 "Case" --file mine.txt >/dev/null 2>&1 \
     || { echo "FAIL: lowercase-trailer run failed" >&2; exit 1; }
 grep -qx 'Claude-Session: session_01TEST' <<<"$(git log -1 --format=%B)" \
@@ -353,6 +353,25 @@ if bash "${HELPER}" lo-x005 "x" --file >/dev/null 2>&1 || bash "${HELPER}" lo-x0
     echo "FAIL: --file with a missing or option-like value must be refused" >&2; exit 1
 fi
 echo "PASS: --file rejects a missing or option-like value"
+
+# --file on a shared checkout must not switch branches (the guard skip covered
+# `git add -A` only), and a glob-looking path is literal, not expanded.
+git checkout -q -f -B main origin/main
+printf -- '---\nid: lo-x005\ntitle: "Files"\n---\n\n## Acceptance gate\n```bash\ntrue\n```\n' > arsenal/tasks/lo-x005.md
+echo mine > 'g*.txt'; echo other > gx.txt
+rm -f "${tmpwork}/arsenal/session/worktree_isolation"
+if err=$(ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR="" bash "${HELPER}" lo-x005 "Shared" --file 'g*.txt' 2>&1); then
+    echo "FAIL: --file switched branches on a shared checkout: ${err}" >&2; exit 1
+fi
+grep -q "would switch branches on a shared checkout" <<<"${err}" || { echo "FAIL: wrong refusal: ${err}" >&2; exit 1; }
+[[ "$(git rev-parse --abbrev-ref HEAD)" == main ]] || { echo "FAIL: refusal left the branch switched" >&2; exit 1; }
+rm -f "${tmpwork}/arsenal/session/worktree_isolation"
+ARSENAL_ALLOW_SHARED_ADD=1 ARSENAL_ISSUES_JSON="${tmpwork}/issues5.json" ARSENAL_COAUTHOR="" bash "${HELPER}" lo-x005 "Glob" --file 'g*.txt' >/dev/null 2>&1 \
+    || { echo "FAIL: --file with a glob-char path failed" >&2; exit 1; }
+filesg=$(git show --name-only --format= HEAD)
+grep -qx 'g\*.txt' <<<"${filesg}" || { echo "FAIL: literal path not committed: ${filesg}" >&2; exit 1; }
+grep -q "gx.txt" <<<"${filesg}" && { echo "FAIL: glob path expanded to gx.txt" >&2; exit 1; }
+echo "PASS: --file refuses a branch switch on a shared checkout and treats paths literally"
 
 echo "PASS: open_task_pr_test — all gates passed"
 exit 0

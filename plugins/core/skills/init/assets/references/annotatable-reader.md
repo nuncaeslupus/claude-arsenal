@@ -114,7 +114,11 @@ when a note loses its meaning without one, ask the reviewer. `--bake` warns on
 emails and home paths it finds in the notes. It cannot see names, so the read is
 still yours. **Pictures too: open every one in `…-notes-img/` before committing it**,
 including those no note needed, since a screenshot can show any of the above; redact
-or crop it, or ask the reviewer when that would lose what the note points at. Left in Downloads it is gone by
+or crop it, or ask the reviewer when that would lose what the note points at.
+`--bake` copies those pictures into `…-reviewed-img/`, so redact the originals in
+`…-notes-img/` (unzip a `.zip` export first and pass the unzipped `.md` to `--notes`;
+the archive still holds the originals) **before** running `--bake`, or re-run
+`--bake` after redacting. Never commit a reviewed copy baked from un-redacted pictures. Left in Downloads it is gone by
 the next session; `query_status.py` names any export of this project's still
 sitting in a Downloads folder (`~/Downloads`, `~/Descargas`, the XDG download
 dir, …) that the repo does not track.

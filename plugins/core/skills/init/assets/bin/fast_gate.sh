@@ -102,7 +102,11 @@ gate_tree() {
         local idx
         idx="$(mktemp)"
         cp "$(git rev-parse --git-path index)" "${idx}" 2>/dev/null || rm -f "${idx}"
-        { GIT_INDEX_FILE="${idx}" git add -A && GIT_INDEX_FILE="${idx}" git write-tree; } 2>/dev/null || true
+        # ARSENAL_GATE_PATHS (open_task_pr.sh --file): the commit carries only
+        # these paths, so key the receipt by that tree, not by everything.
+        local -a ps=()
+        [[ -n "${ARSENAL_GATE_PATHS:-}" ]] && { mapfile -t ps <<<"${ARSENAL_GATE_PATHS}"; ps=(-- "${ps[@]}"); }
+        { GIT_INDEX_FILE="${idx}" git --literal-pathspecs add -A ${ps[@]+"${ps[@]}"} && GIT_INDEX_FILE="${idx}" git write-tree; } 2>/dev/null || true
         rm -f "${idx}"
         return 0
     fi

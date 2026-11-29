@@ -716,7 +716,9 @@ def notes_text(path: Path) -> str:
         raise ValueError(f"not a readable .zip — {exc}") from None
 
 
-def read_note_pictures(path: Path) -> tuple[dict[str, list[str]], list[str]]:
+def read_note_pictures(
+    path: Path, sources: set[Path] | None = None
+) -> tuple[dict[str, list[str]], list[str]]:
     """({note key: [data URL, …]}, [missing paths]) from an export's SPEC-NOTES-PICTURES block.
 
     A .zip export resolves each path inside the archive; an unzipped `.md`
@@ -749,7 +751,11 @@ def read_note_pictures(path: Path) -> tuple[dict[str, list[str]], list[str]]:
                 # is reported, the notes and the other pictures still seed.
                 return None
         f = (base / rel).resolve()
-        return f.read_bytes() if f.is_file() and f.is_relative_to(base) else None
+        if not (f.is_file() and f.is_relative_to(base)):
+            return None
+        if sources is not None:
+            sources.add(f)
+        return f.read_bytes()
 
     out: dict[str, list[str]] = {}
     missing: list[str] = []
@@ -1116,6 +1122,7 @@ class Pictures:
     def __init__(self, img_dir: Path, width: int, quality: int) -> None:
         self.dir, self.width, self.quality = img_dir, width, quality
         self.written: set[str] = set()
+        self.sources: set[Path] = set()  # inputs this run reads; prune must never delete them
         self.done: dict[Path, str] = {}
         self.count = 0
         self.warned = False
@@ -1138,7 +1145,12 @@ class Pictures:
         if not self.dir.is_dir():
             return
         for f in self.dir.iterdir():
-            if f.is_file() and f.name not in self.written and GENERATED_PICTURE_RE.match(f.name):
+            if (
+                f.is_file()
+                and f.name not in self.written
+                and f.resolve() not in self.sources
+                and GENERATED_PICTURE_RE.match(f.name)
+            ):
                 f.unlink()
         with contextlib.suppress(OSError):  # still holds something that is not ours
             self.dir.rmdir()
@@ -1165,6 +1177,7 @@ class Pictures:
 
     def file(self, src: Path, label: str) -> str:
         key = src.resolve()
+        self.sources.add(key)
         if key in self.done:
             return self.done[key]
         ext = src.suffix.lower()
@@ -1644,7 +1657,8 @@ def _main() -> int:
                 return 2
         else:
             seed_notes = loaded
-            seed_pictures, missing = read_note_pictures(notes_path)
+            args.note_picture_sources = set()
+            seed_pictures, missing = read_note_pictures(notes_path, args.note_picture_sources)
             for rel in missing:
                 print(
                     f"⚠  picture {rel} named by {notes_path} was not found or could not be read",
@@ -1764,6 +1778,9 @@ def write_copy(
     # 01, so a shared one let the later run overwrite pictures the other links.
     img_dir = html_file.parent / (f"{stem}-reviewed-img" if reviewed else f"{stem}-img")
     pics = Pictures(img_dir, args.picture_width, args.picture_quality)
+    # Seeded note pictures are read from beside the --notes export; one that
+    # sits in this directory is an input, not a stale output.
+    pics.sources.update(getattr(args, "note_picture_sources", ()))
     text, placed = build_github_markdown(
         parts, title, gen_date, notes, single_label, html_file.name, pics, reviewed, note_pictures
     )
