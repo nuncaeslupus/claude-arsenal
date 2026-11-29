@@ -18,7 +18,7 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.37.0] - 2026-11-29
+## [5.38.0] - 2026-11-29
 
 - **open_task_pr.sh:** new repeated `--file PATH` stages and commits only those paths
   (plus the archived task file) instead of `git add -A`, so several workers can share one
@@ -35,6 +35,13 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   reference-style images into `<stem>-img/` (#632).
 - **issue_import.py:** inline code spans may cross a line ending, and a closing fence in a
   list item must sit at the item's content indent + 0–3 spaces (#632, #673).
+
+## [5.37.0] - 2026-11-29
+
+- **digest:** Export decisions also writes the shared `<!-- review-notes {...} -->` v1
+  block: approve → `fine`, deny → `fix`, question → a note with no verdict, keyed by
+  PR number. `apply_decisions.py` keeps reading the existing `ARSENAL-DECISIONS` block.
+- **digest:** the page's stylesheet is the shared page core plus its own card rules.
 
 ## [5.36.0] - 2026-11-29
 
