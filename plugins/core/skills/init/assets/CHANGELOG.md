@@ -18,6 +18,19 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.38.0] - 2026-11-29
+
+- **proofsheet (new script):** `scripts/proofsheet.py build MANIFEST` writes one
+  self-contained review page for evidence — items of kind `text`, `image`, `audio`,
+  `video` and `diff`, each with a comment field and a verdict (fine / fix / not-a-bug);
+  two or more versions get a side-by-side compare of any pair, and images an A/B flip.
+  Media is embedded as data URIs until the total passes the new
+  `proofsheet-link-mb` setting (default 20), then linked beside the page;
+  `--embed-media` / `--link-media` force either way. The export is review-notes v1.
+- **page core:** verdict radios and compare pairs are saved, exported and imported by the
+  shared core, so any page that renders them gets them. Paragraph comments work in
+  every `.sec-body` of an item, not only the first.
+
 ## [5.37.0] - 2026-11-29
 
 - **digest:** Export decisions also writes the shared `<!-- review-notes {...} -->` v1
