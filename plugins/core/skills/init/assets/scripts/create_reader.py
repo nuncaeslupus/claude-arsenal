@@ -1204,9 +1204,9 @@ FENCE_RE = re.compile(
 )  # a backtick fence's info string has no backtick
 CODE_SPAN_RE = re.compile(
     r"(?<![`\\])(?:\\\\)*(`+)(?!`)"
-    r"(?:(?!\n[ \t]*\n)(?!\n[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]).)*?(?<!`)\1(?!`)",
+    r"(?:(?!\n[ \t]*\n)(?!\n[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t])(?!\n {0,3}(?:>|#{1,6}[ \t])).)*?(?<!`)\1(?!`)",
     re.S,
-)  # one paragraph or list item; opener not escaped (backslash parity)
+)  # one paragraph, list item, quote or heading; opener not escaped (backslash parity)
 REF_IMAGE_RE = re.compile(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()")
 REF_DEF_RE = re.compile(r"^( {0,3}\[)([^\]]+)(\]:[ \t]*)(<[^>]+>|\S+)", re.M)
 

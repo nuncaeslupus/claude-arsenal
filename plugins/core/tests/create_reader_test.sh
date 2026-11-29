@@ -110,6 +110,10 @@ last`
 - ![Item](shots/real.svg)
 - end`
 
+`quote
+> ![Quote](shots/real.svg)
+> end`
+
 ![Shot][shot]
 
 `example
@@ -120,7 +124,7 @@ end`
 MD
 run_reader --input pic2/doc.md --output-dir pic2/out >/dev/null || fail "edge-case picture run failed"
 e_md=$(ls "${tmp}"/pic2/out/*-reader.md)
-[[ $(grep -c '!\[\(Inl\|Para\|Esc\|Item\)\](.*-img/' "${e_md}") -eq 4 ]] || fail "an image after an escaped backtick, an inline fence or across paragraphs was not rewritten"
+[[ $(grep -c '!\[\(Inl\|Para\|Esc\|Item\|Quote\)\](.*-img/' "${e_md}") -eq 5 ]] || fail "an image after an escaped backtick, an inline fence or across paragraphs was not rewritten"
 grep -q '^\[shot\]: shots/example.svg$' "${e_md}" || fail "a reference definition inside a code span was rewritten"
 grep -q '^\[shot\]: .*-img/' "${e_md}" || fail "the real reference definition was not rewritten"
 out=$(run_reader --input pic/doc.md --output-dir pic/out) || fail "picture run failed: ${out}"
