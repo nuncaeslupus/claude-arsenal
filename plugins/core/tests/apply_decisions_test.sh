@@ -20,7 +20,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 # A private copy of the scripts, with GitHub and merge_ready stubbed: every call
 # the script makes lands in calls.log.
 mkdir -p "${tmp}/bin" "${tmp}/scripts" "${tmp}/repo/arsenal"
-cp "${ASSETS}"/scripts/{apply_decisions,digest,review_policy,arsenal_config}.py "${tmp}/scripts/"
+cp "${ASSETS}"/scripts/{apply_decisions,digest,review_policy,arsenal_config,page_core}.py "${ASSETS}"/scripts/page-core.{css,js} "${tmp}/scripts/"
 cat > "${tmp}/bin/github_channel.sh" <<'STUB'
 #!/usr/bin/env bash
 case "$1" in
