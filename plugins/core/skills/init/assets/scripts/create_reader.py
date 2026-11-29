@@ -1786,6 +1786,20 @@ def image_dir_for(html_file: Path, reviewed: bool) -> Path:
     return html_file.parent / (f"{stem}-reviewed-img" if reviewed else f"{stem}-img")
 
 
+def _is_reviewed_copy(html_file: Path) -> bool:
+    """Whether `html_file` was written by `--bake`, read from its own title.
+
+    Its name doesn't say (`--bake --output x.html` is a reviewed copy), and its
+    picture folder may not exist (a copy with no pictures), so the page is asked.
+    """
+    try:
+        with html_file.open(encoding="utf-8", errors="replace") as f:
+            head = f.read(65536)
+    except OSError:
+        return html_file.stem.endswith("-reviewed")
+    return "(reviewed)</title>" in head
+
+
 def image_dir_collision(html_file: Path, reviewed: bool) -> Path | None:
     """Another html output beside `html_file` that maps to the same picture folder.
 
@@ -1796,11 +1810,7 @@ def image_dir_collision(html_file: Path, reviewed: bool) -> Path | None:
     for other in sorted(html_file.parent.glob("*.html")):
         if other.name == html_file.name:
             continue
-        # A baked `x.html` writes `x-reviewed-img/`, which its name doesn't say:
-        # an existing reviewed folder for it means it doesn't take `x-img/`.
-        if image_dir_for(other, True).is_dir() and not other.stem.endswith("-reader"):
-            continue
-        if image_dir_for(other, other.stem.endswith("-reviewed")) == mine:
+        if image_dir_for(other, _is_reviewed_copy(other)) == mine:
             return other
     return None
 

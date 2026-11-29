@@ -430,6 +430,16 @@ run_reader --input dup/d.md --output dup/x-reader.html >/dev/null || fail "the f
 out=$(run_reader --input dup/d.md --output dup/x.html); rc=$?
 [[ ${rc} -ne 0 ]] || fail "x.html beside x-reader.html (both x-img/) was accepted: ${out}"
 grep -q "x-img/" <<<"${out}" || fail "the picture-folder collision was not explained: ${out}"
+# A baked x.html (title says reviewed, no pictures, so no x-reviewed-img/) is no clash.
+mkdir -p "${tmp}/dup2"
+printf '<!-- SPEC-NOTES-DATA\n{}\n-->\n' > "${tmp}/dup2/n.md"
+run_reader --input dup/d.md --output dup2/x.html --notes dup2/n.md --bake >/dev/null || fail "baking x.html failed"
+out=$(run_reader --input dup/d.md --output dup2/x-reader.html) || fail "x-reader.html beside a baked x.html was refused: ${out}"
+# An unrelated x-reviewed-img/ doesn't hide a plain x.html that does take x-img/.
+mkdir -p "${tmp}/dup3/x-reviewed-img"
+run_reader --input dup/d.md --output dup3/x.html >/dev/null || fail "plain x.html failed"
+out=$(run_reader --input dup/d.md --output dup3/x-reader.html); rc=$?
+[[ ${rc} -ne 0 ]] || fail "x-reader.html beside a plain x.html was accepted: ${out}"
 
 # --- 0c: a rebake warns about legacy reviewed pictures in <stem>-img/, never deletes (#687) ---
 mkdir -p "${tmp}/leg/leg-img"
