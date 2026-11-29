@@ -131,6 +131,25 @@ def test_compare_any_pair(tmp_path: Path) -> None:
     assert item["compare"] == ["v1", "v3"], "the flip swapped the pair: left is v1 again"
 
 
+def test_compare_pair_survives_reload(tmp_path: Path) -> None:
+    _markdown_ok()
+    for name in ("1.png", "2.png", "3.png"):
+        (tmp_path / name).write_bytes(PNG)
+    vers = [{"label": f"v{n}", "src": f"{n}.png"} for n in (1, 2, 3)]
+    title = "It's a </script> title\nwith a newline"
+    out, _ = ps.build(_manifest(tmp_path, [{"id": "d", "kind": "image", "versions": vers}], title))
+    assert out.read_text(encoding="utf-8").count("</script>") == 3, "the title closed a script"
+    got = _browser(
+        "await p.selectOption('.cmp select >> nth=1','v1');"
+        "await p.selectOption('.cmp select >> nth=0','v3');await p.reload();"
+        "out.pair=await p.$$eval('.cmp select',e=>e.map(x=>x.value));",
+        out,
+        tmp_path,
+    )
+    assert got["errs"] == []
+    assert got["pair"] == ["v3", "v1"], "a stored pair whose right side is v1 was overwritten"
+
+
 def test_media_over_limit_links(tmp_path: Path) -> None:
     _markdown_ok()
     media = tmp_path / "media"
@@ -163,6 +182,9 @@ def test_media_over_limit_links(tmp_path: Path) -> None:
         ([{"id": "a", "kind": "pdf", "versions": [{"text": "a"}]}], "kind must be"),
         ([{"id": "a", "kind": "image", "versions": [{"src": "gone.png"}]}], "does not exist"),
         ([{"id": "a", "kind": "text", "versions": [{"text": "x"}]}] * 2, "appears twice"),
+        ([{"id": "a", "kind": "image", "versions": [{"text": "x"}]}], "needs `src` (a string)"),
+        ([{"id": "a", "kind": "text", "versions": [{"text": "x", "label": 1}]}], "must be text"),
+        ([{"id": "a", "kind": "text", "label": 2, "versions": [{"text": "x"}]}], "must be text"),
     ],
 )
 def test_build_refuses_bad_manifest(tmp_path: Path, items: list, msg: str) -> None:

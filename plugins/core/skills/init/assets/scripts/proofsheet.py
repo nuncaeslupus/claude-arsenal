@@ -71,15 +71,23 @@ def load_manifest(path: Path) -> dict[str, Any]:
         if iid in seen:
             raise ManifestError(f"item {iid!r} appears twice")
         seen.add(iid)
+        if not isinstance(item.get("label", ""), str):
+            raise ManifestError(f"item {iid!r}: `label` must be text")
         if item.get("kind") not in KINDS:
             raise ManifestError(f"item {iid!r}: kind must be one of {', '.join(KINDS)}")
         versions = item.get("versions")
         if not isinstance(versions, list) or not versions:
             raise ManifestError(f"item {iid!r}: needs a non-empty `versions` list")
         for m, v in enumerate(versions, 1):
-            if not isinstance(v, dict) or not (isinstance(v.get("src"), str) or "text" in v):
-                raise ManifestError(f"item {iid!r} version {m}: needs `src` (or `text`)")
+            media = item["kind"] in MEDIA
+            if not isinstance(v, dict) or not (
+                isinstance(v.get("src"), str) or (not media and isinstance(v.get("text"), str))
+            ):
+                need = "`src`" if media else "`src` or `text`"
+                raise ManifestError(f"item {iid!r} version {m}: needs {need} (a string)")
             v.setdefault("label", f"v{m}" if len(versions) > 1 else "")
+            if not isinstance(v["label"], str):
+                raise ManifestError(f"item {iid!r} version {m}: `label` must be text")
         if len({v["label"] for v in versions}) != len(versions):
             raise ManifestError(f"item {iid!r}: version labels must differ")
     return data
@@ -166,6 +174,10 @@ def render_item(item: dict[str, Any], part: str, base: Path, out_dir: Path, link
     cmp = ""
     if len(versions) > 1:
         opts = "".join(f"<option>{e(v['label'])}</option>" for v in versions)
+        # Right side defaults to the newest version: in the markup, so a pair the
+        # core restores from storage is never overwritten by a script default.
+        last = f"<option>{e(versions[-1]['label'])}</option>"
+        right = opts[: -len(last)] + last.replace("<option>", "<option selected>")
         flip = (
             ' <button type="button" class="btn ps-flip">A/B flip</button>'
             if kind == "image"
@@ -173,7 +185,7 @@ def render_item(item: dict[str, Any], part: str, base: Path, out_dir: Path, link
         )
         cmp = (
             f'<div class="cmp" data-key="{iid}">Compare <select aria-label="Left version">{opts}'
-            f'</select> with <select aria-label="Right version">{opts}</select>{flip}</div>'
+            f'</select> with <select aria-label="Right version">{right}</select>{flip}</div>'
         )
     verdict = "".join(
         f'<label><input type="radio" name="v-{iid}" value="{v}" data-key="{iid}" '
@@ -215,7 +227,6 @@ PAGE_CSS = """
 PAGE_JS = """
 document.querySelectorAll('.cmp').forEach(function(c){
   var item=c.closest('.ps-item'),vers=item.querySelector('.ps-vers'),s=c.querySelectorAll('select');
-  if(s[1].selectedIndex===0&&s[1].options.length>1)s[1].selectedIndex=s[1].options.length-1;
   function show(){item.querySelectorAll('.ps-v').forEach(function(f){var v=f.dataset.ver;
     f.classList.toggle('on-a',v===s[0].value);f.classList.toggle('on-b',v===s[1].value&&v!==s[0].value);});}
   s[0].addEventListener('change',show);s[1].addEventListener('change',show);show();
@@ -303,7 +314,7 @@ def build(
         {
             "__LS_NS__": f"proofsheet:{page_slug}:{source[:12]}:",
             "__EXPORT_STEM__": page_slug,
-            "__DOC_LABEL__": title.replace("\\", "\\\\").replace("'", "\\'"),
+            "__DOC_LABEL__": title,
             "__BAKED__": "false",
             "__SOURCE_SHA__": source,
             "__BUILT__": now.strftime("%Y-%m-%dT%H:%MZ"),
