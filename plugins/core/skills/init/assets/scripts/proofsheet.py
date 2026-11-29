@@ -352,12 +352,14 @@ IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
 def milestone_manifest(rows: list[dict[str, Any]], root: Path) -> dict[str, Any]:
     """One item per open item; picture evidence becomes its versions.
 
-    Store text comes from any PR or agent, so it is HTML-escaped before it reaches
-    the Markdown: a tag in it shows as text and never runs on the page.
+    Store text comes from any PR or agent, so it reaches the Markdown as plain text:
+    one line, HTML-escaped, and every Markdown character backslash-escaped, so no tag,
+    link, image or emphasis in it is ever rendered.
     """
 
     def t(value: Any) -> str:
-        return html.escape(str(value))
+        text = html.escape(" ".join(str(value).split()), quote=False)
+        return re.sub(r"([\\`*_{}\[\]()#+\-.!])", r"\\\1", text)
 
     items = []
     for n, r in enumerate(rows, 1):

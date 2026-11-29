@@ -331,14 +331,16 @@ def test_milestone_export_closes_items(tmp_path: Path, monkeypatch: pytest.Monke
         {"id": "oi-00000002", "opened": "2026-11-21", "kind": "question", "what": "why now?",
          "where": "cli.py", "fix": "drop the flag"},
         {"id": "oi-00000003", "opened": "2026-11-22", "kind": "question",
-         "what": "later <img src=x onerror=alert(1)>",
-         "where": "x`y"},
+         "what": "later <img src=x onerror=alert(1)> [x](javascript:alert(1))",
+         "where": "pkg/__init__.py"},
     ]  # fmt: skip
     (store / "open.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
     page, n = ps.milestone(tmp_path / "m.html")
     html = page.read_text(encoding="utf-8")
     assert n == 3 and html.count('src="data:image/png') == 1
     assert "<img src=x" not in html, "store text reached the page as raw HTML"
+    assert 'href="javascript' not in html, "store text was rendered as a Markdown link"
+    assert "pkg/__init__.py" in html, "Markdown rewrote a path from the store"
     got = _browser(
         "await p.check('input[name=v-oi-00000001][value=fix]');"
         "await p.check('input[name=v-oi-00000002][value=not-a-bug]');"
