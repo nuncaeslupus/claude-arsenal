@@ -2,6 +2,8 @@
 """proofsheet.py — light review pages for evidence: pictures, sound, video, text, diffs.
 
     proofsheet.py build MANIFEST [--out FILE] [--embed-media | --link-media]
+                       [--repo-copy [--notes EXPORT]]
+    proofsheet.py import EXPORT [--json]
 
 `build` writes one self-contained HTML page from a manifest (JSON, or TOML):
 
@@ -21,6 +23,14 @@ Media is embedded as data URIs, so the page is one file, until the total passes
 `proofsheet-link-mb` (default 20) in arsenal/config.toml: then files are linked
 beside the page and the header says so. `--embed-media` / `--link-media` force it.
 
+`--repo-copy` also writes `<page>.md` for committing: the items as Markdown, the
+notes and verdicts of `--notes EXPORT` when given, and the media in
+`<page>-media/` as `proofsheet-repo-media` allows (auto: up to 5 MB per page;
+always; never). Without media the copy keeps the file names.
+
+`import` reads a page's exported notes file and prints its review-notes v1
+object (`--json`), or one line counting comments and verdicts.
+
 Exit 0 on success, 1 on a manifest that fails its checks, 2 on a usage error.
 """
 
@@ -34,6 +44,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import sys
 import tomllib
 from datetime import UTC, datetime
@@ -42,6 +53,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import page_core
+import review_notes
 
 KINDS = ("text", "image", "audio", "video", "diff")
 MEDIA = ("image", "audio", "video")
@@ -329,13 +341,86 @@ def build(
     return out, link
 
 
-def _link_mb() -> float:
+REPO_MEDIA_AUTO_MB = 5
+
+
+def repo_copy(
+    manifest: Path,
+    page: Path,
+    policy: str = "auto",
+    notes: dict[str, Any] | None = None,
+    notes_path: Path | None = None,
+) -> tuple[Path, bool]:
+    """Write `<page>.md` beside the page; returns its path and whether media was copied."""
+    data = load_manifest(manifest)
+    base = manifest.resolve().parent
+    total = media_bytes(data["items"], base)
+    keep = policy == "always" or (policy == "auto" and total <= REPO_MEDIA_AUTO_MB * 1048576)
+    media_dir = page.with_name(page.stem + "-media")
+    md = page.with_suffix(".md")
+    if md.resolve() == page.resolve() or (notes_path and md.resolve() == notes_path.resolve()):
+        raise ManifestError(f"the repository copy {md} would overwrite the page or the notes")
+    # Media is copied in under fixed names and nothing there is ever deleted: a
+    # folder that already holds the manifest's own media is refused instead.
+    root = media_dir.resolve()
+    for item in data["items"]:
+        for v in item["versions"]:
+            if "src" in v and (base / v["src"]).resolve().is_relative_to(root):
+                raise ManifestError(f"{v['src']} is inside {media_dir}, where the copy writes")
+    items = (notes or {}).get("items", {})
+    out = [f"# {data.get('title') or manifest.stem}", ""]
+    if total and not keep:
+        out += [f"_Media not committed ({total / 1048576:.1f} MB, `proofsheet-repo-media`)._", ""]
+    for item in data["items"]:
+        iid, kind = item["id"], item["kind"]
+        out += [f"## {item.get('label') or iid} · `{iid}` · {kind}", ""]
+        if item.get("context"):
+            out += [item["context"], ""]
+        for n, v in enumerate(item["versions"], 1):
+            label = v["label"] or f"v{n}"
+            if kind in MEDIA:
+                src = Path(v["src"])
+                if keep:
+                    media_dir.mkdir(parents=True, exist_ok=True)
+                    dest = media_dir / f"{iid}-{n}{src.suffix}"
+                    shutil.copyfile(base / src, dest)
+                    rel = f"{media_dir.name}/{dest.name}"
+                    out.append(
+                        f"- {label}: "
+                        + (f"![{label}](<{rel}>)" if kind == "image" else f"[{dest.name}](<{rel}>)")
+                    )
+                else:
+                    out.append(f"- {label}: `{src.name}`")
+            else:
+                text = v["text"] if "text" in v else (base / v["src"]).read_text(encoding="utf-8")
+                # One backtick longer than any run inside, so the text cannot close it.
+                runs = [len(r) for r in re.findall(r"`+", text)]
+                fence = "`" * max(3, *(n + 1 for n in runs)) if runs else "```"
+                lang = "diff" if kind == "diff" else "markdown"
+                out += [f"**{label}**", "", fence + lang, text.rstrip("\n"), fence, ""]
+        out.append("")
+        got = items.get(iid) or {}
+        if got.get("verdict") or got.get("note") or got.get("blocks"):
+            out.append(f"> **Verdict:** {got.get('verdict') or '—'}")
+            if got.get("compare"):
+                out.append(f"> **Compared:** {' vs '.join(got['compare'])}")
+            out += [f"> {ln}" for ln in str(got.get("note", "")).splitlines()]
+            for blk in got.get("blocks", []):
+                quote, note = (" ".join(str(blk.get(k, "")).split()) for k in ("quote", "note"))
+                out += [f"> ¶ “{quote}” — {note}"]
+            out.append("")
+    md.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
+    # "Kept" is true when there was no media to leave out.
+    return md, keep or not total
+
+
+def _setting(key: str, default: Any) -> Any:
     try:
         import arsenal_config
 
-        return float(arsenal_config.load(Path.cwd())[0].get("proofsheet-link-mb", 20))
+        return arsenal_config.load(Path.cwd())[0].get(key, default)
     except Exception:  # a broken config must not stop a review page
-        return 20.0
+        return default
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -347,13 +432,46 @@ def main(argv: list[str] | None = None) -> int:
     mode = b.add_mutually_exclusive_group()
     mode.add_argument("--embed-media", dest="link", action="store_false", default=None)
     mode.add_argument("--link-media", dest="link", action="store_true")
+    b.add_argument("--repo-copy", action="store_true", help="also write a Markdown copy")
+    b.add_argument("--notes", type=Path, help="an exported notes file for the copy")
+    i = sub.add_parser("import", help="print an export's review-notes v1 object")
+    i.add_argument("export", type=Path)
+    i.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
-        out, linked = build(args.manifest, args.out, args.link, _link_mb())
-    except ManifestError as exc:
+        if args.cmd == "import":
+            obj = review_notes.parse_block(args.export.read_text(encoding="utf-8"))
+            if args.json:
+                print(json.dumps(obj, ensure_ascii=False, indent=2))
+            else:
+                its = obj["items"].values()
+                print(
+                    f"proofsheet: {len(obj['items'])} item(s), "
+                    f"{sum(1 for x in its if x.get('verdict'))} verdict(s) in {args.export}"
+                )
+            return 0
+        if args.notes and not args.repo_copy:
+            parser.error("--notes goes with --repo-copy")
+        notes = (
+            review_notes.parse_block(args.notes.read_text(encoding="utf-8")) if args.notes else None
+        )
+        out, linked = build(
+            args.manifest, args.out, args.link, float(_setting("proofsheet-link-mb", 20))
+        )
+        msg = f"proofsheet: wrote {out}" + (" (media linked)" if linked else "")
+        if args.repo_copy:
+            md, kept = repo_copy(
+                args.manifest,
+                out,
+                str(_setting("proofsheet-repo-media", "auto")),
+                notes,
+                args.notes,
+            )
+            msg += f"; repo copy {md}" + ("" if kept else " (media not committed)")
+    except (ManifestError, review_notes.NotesError, OSError) as exc:
         print(f"proofsheet: {exc}", file=sys.stderr)
         return 1
-    print(f"proofsheet: wrote {out}" + (" (media linked)" if linked else ""))
+    print(msg)
     return 0
 
 

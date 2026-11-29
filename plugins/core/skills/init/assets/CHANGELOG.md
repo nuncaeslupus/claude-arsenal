@@ -18,6 +18,15 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.40.0] - 2026-11-29
+
+- **proofsheet:** `proofsheet.py import EXPORT [--json]` reads a page's exported notes file
+  and prints its review-notes v1 object (or one line counting comments and verdicts).
+- **proofsheet:** `build --repo-copy [--notes EXPORT]` also writes `<page>.md` for
+  committing — the items as Markdown, the notes and verdicts of an export, and the media in
+  `<page>-media/` as the new `proofsheet-repo-media` setting allows: `auto` (default, up to
+  5 MB per page), `always` or `never`. Without media the copy keeps the file names.
+
 ## [5.39.0] - 2026-11-29
 
 - **board:** `query_status.py` prints `open items: N (oldest Nd)` when
