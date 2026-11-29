@@ -353,7 +353,9 @@ def _not_a_source(dest: Path, manifest: Path, data: dict[str, Any], base: Path) 
     srcs = [manifest.resolve()] + [
         (base / v["src"]).resolve() for it in data["items"] for v in it["versions"] if "src" in v
     ]
-    if dest.resolve() in srcs:
+    if dest.resolve() in srcs or (
+        dest.exists() and any(s.exists() and dest.samefile(s) for s in srcs)
+    ):
         raise ManifestError(f"{dest} is an input file; the output would overwrite it")
 
 
@@ -505,6 +507,9 @@ def repo_copy(
     return md, keep or not total
 
 
+NOTES_MAX_BYTES = 16 * 1024 * 1024  # a notes .md; pictures are separate members
+
+
 def _export_text(path: Path) -> str:
     """An export's Markdown: the file, or the notes file inside a .zip export."""
     if path.suffix.lower() != ".zip":
@@ -514,7 +519,14 @@ def _export_text(path: Path) -> str:
             names = [n for n in z.namelist() if n.lower().endswith(".md")]
             if not names:
                 raise review_notes.NotesError(f"{path} holds no notes file (.md)")
-            return z.read(names[0]).decode("utf-8")
+            info = z.getinfo(names[0])
+            if info.file_size > NOTES_MAX_BYTES:
+                raise review_notes.NotesError(f"{path}: {names[0]} is larger than a notes file")
+            with z.open(info) as f:
+                data = f.read(NOTES_MAX_BYTES + 1)
+            if len(data) > NOTES_MAX_BYTES:
+                raise review_notes.NotesError(f"{path}: {names[0]} is larger than a notes file")
+            return data.decode("utf-8")
     except zipfile.BadZipFile as exc:
         raise review_notes.NotesError(f"{path} is not a readable .zip") from exc
 

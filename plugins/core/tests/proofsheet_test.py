@@ -3,6 +3,7 @@
 import base64
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -383,6 +384,23 @@ def test_build_refuses_output_over_an_input(tmp_path: Path) -> None:
     with pytest.raises(ps.ManifestError, match="input file"):
         ps.build(m, m)
     assert (tmp_path / "e.md").read_text(encoding="utf-8") == "evidence\n"
+    os.link(tmp_path / "e.md", tmp_path / "out.html")
+    with pytest.raises(ps.ManifestError, match="input file"):
+        ps.build(m, tmp_path / "out.html")
+    assert (tmp_path / "e.md").read_text(encoding="utf-8") == "evidence\n"
+
+
+def test_export_text_refuses_oversized_zip_member(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import zipfile
+
+    z = tmp_path / "x.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("notes.md", "a" * 2048)
+    monkeypatch.setattr(ps, "NOTES_MAX_BYTES", 1024)
+    with pytest.raises(ps.review_notes.NotesError, match="larger than"):
+        ps._export_text(z)
 
 
 def test_import_and_notes_read_zip_exports(tmp_path: Path) -> None:

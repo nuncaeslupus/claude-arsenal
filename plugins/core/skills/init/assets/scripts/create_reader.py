@@ -580,7 +580,7 @@ def superseded(out_dir: Path, prefix: str, legacy: str, keep: set[Path]) -> list
     return sorted(f for f in found if f.is_file() and f.resolve() not in kept)
 
 
-def remove_superseded(paths: list[Path]) -> None:
+def remove_superseded(paths: list[Path], inputs: set[Path] | None = None) -> None:
     """Delete earlier generated readers — but never an annotated file someone typed into.
 
     The HTML is pure output (its notes live in the browser, keyed by a namespace
@@ -594,8 +594,14 @@ def remove_superseded(paths: list[Path]) -> None:
             # committed reviewed copy of the same run still links them.
             stem = f.name.removesuffix("-reader.md")
             img = f.parent / f"{stem}-img"
-            if img.is_dir() and not (f.parent / f"{stem}-reviewed.md").exists():
-                shutil.rmtree(img)
+            if not img.is_dir() or (f.parent / f"{stem}-reviewed.md").exists():
+                continue
+            # A picture this run reads as a note input keeps its folder.
+            root = img.resolve()
+            if any(p.resolve().is_relative_to(root) for p in inputs or ()):
+                print(f"ℹ  kept {img}: this run reads pictures from it", file=sys.stderr)
+                continue
+            shutil.rmtree(img)
         elif f.suffix == ".md":
             text = f.read_text(encoding="utf-8", errors="replace")
             slots = len(NOTE_SLOT_RE.findall(text))
@@ -1734,7 +1740,10 @@ def _main() -> int:
     md_file.write_text(md_out, encoding="utf-8")
     if not args.output:
         keep = {html_file, md_file, notes_path, html_file.with_suffix(".md")}
-        remove_superseded(superseded(out_dir, f"{slug(repo)}-{slug(doc)}", doc, keep))
+        remove_superseded(
+            superseded(out_dir, f"{slug(repo)}-{slug(doc)}", doc, keep),
+            getattr(args, "note_picture_sources", None),
+        )
 
     n_parts = len(parts)
     n_secs = sum(len(p["items"]) for _, p in parts)

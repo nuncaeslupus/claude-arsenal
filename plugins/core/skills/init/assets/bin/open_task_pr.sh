@@ -100,9 +100,10 @@ Options:
   --file <path>        stage and commit ONLY this path (`git add -- <path>`) instead
                        of `git add -A`; repeat for each file. For several workers
                        sharing one checkout/branch, where `-A` would sweep in the
-                       others' edits. The task-file archive is still included. The
-                       shared-checkout guard does not apply, since nothing else is
-                       staged. Default (no --file): `git add -A`, unchanged.
+                       others' edits. The task-file archive is still included.
+                       Switching branches on a shared checkout is still refused
+                       unless it is already on the target branch or isolation is
+                       set (worktree, sentinel, ARSENAL_ALLOW_SHARED_ADD). Default (no --file): `git add -A`, unchanged.
   --preflight          run only the cheap half — the review receipt, the task
                        gate, the issue handle, the archive, and `preflight-gate`
                        if the repo declares one — then put the tree back and
