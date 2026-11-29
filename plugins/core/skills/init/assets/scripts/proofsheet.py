@@ -4,6 +4,7 @@
     proofsheet.py build MANIFEST [--out FILE] [--embed-media | --link-media]
                        [--repo-copy [--notes EXPORT]]
     proofsheet.py import EXPORT [--json]
+    proofsheet.py milestone [--out FILE]
 
 `build` writes one self-contained HTML page from a manifest (JSON, or TOML):
 
@@ -27,6 +28,10 @@ beside the page and the header says so. `--embed-media` / `--link-media` force i
 notes and verdicts of `--notes EXPORT` when given, and the media in
 `<page>-media/` as `proofsheet-repo-media` allows (auto: up to 5 MB per page;
 always; never). Without media the copy keeps the file names.
+
+`milestone` builds one page from the open items in arsenal/evidence/open.jsonl
+(`open_items.py`): each item with its context, its picture evidence, and a verdict.
+`open_items.py apply EXPORT` then closes every item the export decided.
 
 `import` reads a page's exported notes file and prints its review-notes v1
 object (`--json`), or one line counting comments and verdicts.
@@ -341,6 +346,67 @@ def build(
     return out, link
 
 
+IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
+
+
+def milestone_manifest(rows: list[dict[str, Any]], root: Path) -> dict[str, Any]:
+    """One item per open item; picture evidence becomes its versions."""
+    items = []
+    for r in rows:
+        bits = [f"`{r.get('where', '')}`"] if r.get("where") else []
+        bits += [f"{k} {r[k]}" for k in ("kind", "severity", "confidence") if r.get(k)]
+        if r.get("pr"):
+            bits.append(f"PR #{r['pr']}")
+        bits.append(f"opened {r.get('opened', '?')}")
+        context = " · ".join(str(b) for b in bits)
+        if r.get("fix"):
+            context += f"\n\nSuggested fix: {r['fix']}"
+        files = [str(f) for f in r.get("evidence") or []]
+        pics = [f for f in files if f.lower().endswith(IMAGE_EXT) and (root / f).is_file()]
+        rest = [f for f in files if f not in pics]
+        if rest:
+            context += "\n\nOther evidence: " + ", ".join(f"`{f}`" for f in rest)
+        what = str(r.get("what") or r["id"])
+        item: dict[str, Any] = {"id": r["id"], "label": what[:80], "context": context}
+        if pics:
+            names = [Path(f).name for f in pics]
+            labels = (
+                names
+                if len(set(names)) == len(names)
+                else [f"e{n}" for n in range(1, len(pics) + 1)]
+            )
+            item.update(kind="image", context=f"{what}\n\n{context}")
+            item["versions"] = [
+                {"label": lb, "src": str((root / f).resolve())}
+                for lb, f in zip(labels, pics, strict=True)
+            ]
+        else:
+            item.update(kind="text", versions=[{"text": what}])
+        items.append(item)
+    return {"title": f"Open items, {datetime.now(UTC).date().isoformat()}", "items": items}
+
+
+def milestone(out: Path | None = None, link_mb: float = 20) -> tuple[Path, int]:
+    """Write the milestone page from the open-items store; returns it and the item count."""
+    import tempfile
+
+    import open_items
+
+    try:
+        rows = open_items.open_rows(open_items.evidence_dir())
+    except open_items.ItemError as exc:
+        raise ManifestError(str(exc)) from exc
+    if not rows:
+        raise ManifestError(f"no open items in {open_items.evidence_dir() / 'open.jsonl'}")
+    data = milestone_manifest(rows, Path.cwd())
+    out = out or Path(f"milestone-{datetime.now(UTC).date().isoformat()}.html")
+    with tempfile.TemporaryDirectory() as tmp:
+        m = Path(tmp) / "milestone.json"
+        m.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        page, _ = build(m, out, None, link_mb)
+    return page, len(rows)
+
+
 REPO_MEDIA_AUTO_MB = 5
 
 
@@ -437,8 +503,17 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("import", help="print an export's review-notes v1 object")
     i.add_argument("export", type=Path)
     i.add_argument("--json", action="store_true")
+    ms = sub.add_parser("milestone", help="one page from the open items, to decide them")
+    ms.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     try:
+        if args.cmd == "milestone":
+            page, n = milestone(args.out, float(_setting("proofsheet-link-mb", 20)))
+            print(
+                f"proofsheet: wrote {page} ({n} open item(s)); "
+                "decide them, export, then `open_items.py apply EXPORT`"
+            )
+            return 0
         if args.cmd == "import":
             obj = review_notes.parse_block(args.export.read_text(encoding="utf-8"))
             if args.json:

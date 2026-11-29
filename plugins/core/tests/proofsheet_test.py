@@ -315,3 +315,50 @@ def test_repo_copy_carries_notes_and_verdicts(tmp_path: Path) -> None:
     text = (tmp_path / "p.md").read_text(encoding="utf-8")
     assert "> **Verdict:** fix" in text and "> **Compared:** v1 vs v2" in text
     assert "```diff" in text and "![v1](<p-media/tavern-1.png>)" in text
+
+
+def test_milestone_export_closes_items(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _markdown_ok()
+    oi = _load("open_items")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ARSENAL_HOME", raising=False)
+    store = tmp_path / "arsenal/evidence"
+    (store / "files").mkdir(parents=True)
+    (store / "files/door.png").write_bytes(PNG)
+    rows = [
+        {"id": "oi-00000001", "opened": "2026-11-20", "kind": "evidence", "what": "door small",
+         "where": "scenes/tavern.png", "evidence": ["arsenal/evidence/files/door.png"], "pr": 42},
+        {"id": "oi-00000002", "opened": "2026-11-21", "kind": "question", "what": "why now?",
+         "where": "cli.py", "fix": "drop the flag"},
+        {"id": "oi-00000003", "opened": "2026-11-22", "kind": "question", "what": "later",
+         "where": "x"},
+    ]  # fmt: skip
+    (store / "open.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), "utf-8")
+    page, n = ps.milestone(tmp_path / "m.html")
+    assert n == 3 and page.read_text(encoding="utf-8").count('src="data:image/png') == 1
+    got = _browser(
+        "await p.check('input[name=v-oi-00000001][value=fix]');"
+        "await p.check('input[name=v-oi-00000002][value=not-a-bug]');"
+        "await p.fill('#n-oi-00000002','by design');await p.locator('h1').click();"
+        "const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#btn-export')]);"
+        "out.export=require('fs').readFileSync(await dl.path(),'utf8');",
+        page,
+        tmp_path,
+    )
+    assert got["errs"] == []
+    export = tmp_path / "export.md"
+    export.write_text(got["export"], encoding="utf-8")
+    done = oi.apply_export(export, "reviewer")
+    assert sorted((d["id"], d["verdict"]) for d in done) == [
+        ("oi-00000001", "fix"),
+        ("oi-00000002", "not-a-bug"),
+    ]
+    assert [r["id"] for r in oi.open_rows(store)] == ["oi-00000003"]
+    assert "by design" in (store / "decisions.md").read_text(encoding="utf-8")
+
+
+def test_milestone_refuses_empty_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ARSENAL_HOME", raising=False)
+    res = subprocess.run([sys.executable, str(SCRIPT), "milestone"], capture_output=True, text=True)
+    assert res.returncode == 1 and "no open items" in res.stderr
