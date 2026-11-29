@@ -1135,11 +1135,17 @@ class Pictures:
         self.warned = False
 
     def _name(self, label: str, ext: str) -> Path:
-        self.count += 1
-        base = f"{self.count:02d}-{slug(label)[:48].rstrip('-')}"
         self.dir.mkdir(parents=True, exist_ok=True)
+        while True:
+            self.count += 1
+            base = f"{self.count:02d}-{slug(label)[:48].rstrip('-')}"
+            out = self.dir / f"{base}{ext}"
+            # An input picture (a --notes picture or a document picture already
+            # read) sitting under the name this output would take is never written over.
+            if out.resolve() not in self.sources:
+                break
         self.written.add(f"{base}{ext}")
-        return self.dir / f"{base}{ext}"
+        return out
 
     def prune(self) -> None:
         """Delete files this copy generated earlier and no longer links.
@@ -1807,7 +1813,8 @@ def image_dir_collision(html_file: Path, reviewed: bool) -> Path | None:
     and prune `x-img/`: one run deleting the other's pictures (#688).
     """
     mine = image_dir_for(html_file, reviewed)
-    for other in sorted(html_file.parent.glob("*.html")):
+    others = [*html_file.parent.glob("*.html"), *html_file.parent.glob("*.htm")]
+    for other in sorted(others):
         if other.name == html_file.name:
             continue
         if image_dir_for(other, _is_reviewed_copy(other)) == mine:

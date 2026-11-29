@@ -149,3 +149,15 @@ LINES
 echo "PASS: all $checked documented git add commands cover everything /init writes"
 
 echo "=== vendor_on_init_test: all passed ==="
+
+# A stray compiled file is a cache, not content: it must not make a tree differ.
+a="$tmp/ta"; b="$tmp/tb"; mkdir -p "$a" "$b"; echo x > "$a/f.py"; echo x > "$b/f.py"
+echo c > "$b/f.pyc"; echo c > "$b/g.pyo"
+python3 - "$init_py" "$a" "$b" <<'PY' || fail "_same_tree counts .pyc/.pyo files"
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("init_mod", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+sys.exit(0 if m._same_tree(Path(sys.argv[2]), Path(sys.argv[3])) else 1)
+PY
+echo "PASS: _same_tree ignores .pyc/.pyo"
