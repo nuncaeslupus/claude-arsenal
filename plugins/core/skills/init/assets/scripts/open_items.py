@@ -115,6 +115,22 @@ def open_rows(store: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def summary_line(store: Path | None = None, today: dt.date | None = None) -> str:
+    """`open items: N (oldest Nd)` for the board and the digest; "" when none are open."""
+    rows = open_rows(store or evidence_dir())
+    if not rows:
+        return ""
+    today = today or dt.date.today()
+    ages = []
+    for r in rows:
+        try:
+            ages.append((today - dt.date.fromisoformat(str(r.get("opened")))).days)
+        except ValueError:
+            continue
+    oldest = f" (oldest {max(ages)}d)" if ages else ""
+    return f"open items: {len(rows)}{oldest}"
+
+
 def add(args: argparse.Namespace) -> str:
     store = evidence_dir()
     item: dict[str, Any] = {

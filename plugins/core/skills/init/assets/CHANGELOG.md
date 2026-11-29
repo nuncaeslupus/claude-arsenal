@@ -18,6 +18,12 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.39.0] - 2026-11-29
+
+- **board:** `query_status.py` prints `open items: N (oldest Nd)` when
+  `arsenal/evidence/open.jsonl` holds unanswered items (`open_items.py add`), and nothing
+  when there are none. The review digest's header line carries the same count.
+
 ## [5.38.0] - 2026-11-29
 
 - **proofsheet (new script):** `scripts/proofsheet.py build MANIFEST` writes one

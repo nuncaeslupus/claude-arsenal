@@ -541,6 +541,14 @@ def cmd_render(args: argparse.Namespace, cfg: dict[str, Any]) -> int:
     import review_metrics  # lazily: it imports this module
 
     metrics = review_metrics.summary(30)
+    # The same open-items count the board prints, so a question waiting for an
+    # answer is seen at review time too.
+    try:
+        from open_items import summary_line
+
+        metrics = " · ".join(x for x in (metrics, summary_line()) if x)
+    except Exception:
+        pass
     audit = load_audit(args.audit) if args.audit else None
     now = datetime.now(UTC)
     stamp = now.strftime("%Y-%m-%d %H:%M")
