@@ -7,7 +7,7 @@ project three plugins:
   editing change to a skill, plus the validator/auditor/scaffolder
   scripts everything else is checked against.
 - **`core`** — generic engineering workflow skills (`explore-idea`, `specify`,
-  `design`, `execution`, `review`, `ship`, `github`, `gate-check`,
+  `design`, `execution`, `review`, `ship`, `github`, `gate-check`, `proofsheet`,
   `session-end`), the Python toolchain skills
   (`python-bootstrap`, `pypi-release`, `coverage-gaps`, `dep-upgrade`,
   `mutmut-report`), and the git-backed DAG task queue (`init`,
@@ -115,7 +115,7 @@ session from then on — whether or not it ever triggers.
 | Profile | Sections installed |
 |---|---|
 | `minimal` | `core` — `init`, `queue-next`, `queue-add`, `queue-status`, `github`, `session-end` |
-| `general` | `core` + `workflow` (`explore-idea`, `specify`, `design`, `execution`, `review`, `ship`, `gate-check`) |
+| `general` | `core` + `workflow` (`explore-idea`, `specify`, `design`, `execution`, `review`, `ship`, `gate-check`, `proofsheet`) |
 | `python` | `core` + `workflow` + `python` (`python-bootstrap`, `pypi-release`, `coverage-gaps`, `dep-upgrade`, `mutmut-report`, `pin-check`) |
 | `all` | every section, adding `extract` (`har`) `android` (`bugreport`) and `publish` (`public-ready`) |
 
@@ -180,7 +180,7 @@ updating one does not update the other.
 |---|---|
 | Type `Investigate why login is slow` | `specify` loads. |
 | Type `Set up the task queue in this repo` | `init` loads. |
-| `ls .claude/skills` | one folder per installed skill (14 for `general`, 20 for `python`, 23 for `all`), each with a `.arsenal-vendored` marker |
+| `ls .claude/skills` | one folder per installed skill (15 for `general`, 21 for `python`, 24 for `all`), each with a `.arsenal-vendored` marker |
 | Ask Claude to edit any `SKILL.md` without loading the meta-skill | **blocked** by the gate when `skill-workshop` is installed (plugin, `~/.claude/skills` or the repo); allowed where it is not, since the session could not load it |
 | (local checkout) `make audit` | Per-plugin listing-budget breakdown; `PASS — under cap.` |
 
