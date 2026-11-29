@@ -69,7 +69,9 @@ it is their call to make, not an assumption to act on while waiting.
 The export is named like the reader, `<repo>-<doc>-v<N>-<YYYY-MM-DD-HHMM>-notes.md`, N
 being the document's `**Revision**` header line and the stamp the export's. When one
 arrives — a path in `~/Downloads`, an upload, a paste — move it into the
-document's directory beside the reader.
+document's directory beside the reader. Besides its Markdown it carries one
+`<!-- review-notes {…} -->` block, the format proofsheet pages and the digest export
+too: `proofsheet.py import EXPORT --json` prints its notes per section.
 
 **An export with pictures is a `.zip`** (`…-notes.zip`): the reviewer pasted or
 dropped screenshots into notes. Unzip it there — it holds `…-notes.md` and
