@@ -18,7 +18,7 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.36.0] - 2026-11-29
+## [5.37.0] - 2026-11-29
 
 - **open_task_pr.sh:** new repeated `--file PATH` stages and commits only those paths
   (plus the archived task file) instead of `git add -A`, so several workers can share one
@@ -35,6 +35,20 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   reference-style images into `<stem>-img/` (#632).
 - **issue_import.py:** inline code spans may cross a line ending, and a closing fence in a
   list item must sit at the item's content indent + 0–3 spaces (#632, #673).
+
+## [5.36.0] - 2026-11-29
+
+- **reader:** the annotatable reader's stylesheet and note script now live in a shared
+  page core (`scripts/page-core.css`, `scripts/page-core.js`, `scripts/page_core.py`)
+  that the review digest and proofsheet pages will use too. No behaviour change in
+  autosave, block notes, pictures, import or `--bake`.
+- **reader:** the comment control beside each paragraph is a speech-bubble icon labelled
+  "Comment on this", replacing the ✎ pencil that read as "edit this text".
+- **reader:** note fields and buttons take the page's UI font everywhere; a paragraph
+  note inside the document body no longer turns serif.
+- **reader:** Save / Export also writes the shared `<!-- review-notes {...} -->` v1
+  block (`review_notes.py parse` reads it). The existing data block stays, so older
+  readers and seeding keep working.
 
 ## [5.35.1] - 2026-11-26
 

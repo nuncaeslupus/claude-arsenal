@@ -140,7 +140,7 @@ removes the earlier reader from its folder), then open the new reader and
 one whose section is gone goes to *Unplaced notes*, and the import says how many.
 
 A note under `> ¶ “…”` was taken on that exact paragraph, list item or table
-(the ✎ beside it), not on the section as a whole: act on the quoted text. One
+(the speech-bubble button beside it), not on the section as a whole: act on the quoted text. One
 reading `(text changed since this note)` was taken on a paragraph a later
 revision rewrote; it is shown at the end of its section.
 
@@ -170,7 +170,7 @@ One or two sentences: what this screen is for, and what to look at.
 - Optional numbered callouts, when the picture needs them.
 ```
 
-One `##` per screen, so each gets its own note field; the ✎ on the summary or a
+One `##` per screen, so each gets its own note field; the speech bubble on the summary or a
 callout notes that exact line. Mark the picture itself (arrows, numbered badges)
 when the project calls for it; a plain capture is enough when the summary says
 where to look.
