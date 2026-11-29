@@ -446,6 +446,7 @@
       var item=items[sec]||(items[sec]={verdict:null,note:'',blocks:[]});
       var txt=t.value.trim()===''?'':t.value;
       if(block){item.blocks.push({quote:t.dataset.quote||'',note:txt});}else{item.note=txt;}
+      if(refs.length)item.pics=(item.pics||[]).concat(refs);
       var part=t.dataset.part||'Other';
       if(!byPart[part]){byPart[part]=[];order.push(part);}
       byPart[part].push({label:t.dataset.label,ref:t.dataset.ref||keyFromDom(t.dataset.key,t),

@@ -140,6 +140,28 @@ def media_bytes(items: list[dict[str, Any]], base: Path) -> int:
     return total
 
 
+def evidence_digest(items: list[dict[str, Any]], base: Path) -> str:
+    """A short sha256 prefix over every item's version `src` bytes, one digest per item.
+
+    It goes into the page's storage namespace so notes saved against other
+    evidence are not restored onto this page (#690). The cost: each file is read
+    once more at build time (the embed already reads media, but `--link-media`
+    did not), and the key is page-wide because page-core.js has no room for a
+    per-item key, so changing any one file starts every note on the page afresh.
+    """
+    per_item = []
+    for item in items:
+        h = hashlib.sha256()
+        for v in item["versions"]:
+            if "src" in v:
+                with (base / v["src"]).open("rb") as f:
+                    for chunk in iter(lambda: f.read(1 << 20), b""):
+                        h.update(chunk)
+            h.update(b"\0")
+        per_item.append(h.hexdigest())
+    return hashlib.sha256("\n".join(per_item).encode("ascii")).hexdigest()[:8]
+
+
 def media_src(src: str, base: Path, out_dir: Path, link: bool) -> str:
     path = (base / src).resolve()
     if link:
@@ -318,6 +340,7 @@ def build(
         else ""
     )
     source = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    evidence = evidence_digest(data["items"], base)
     now = datetime.now(UTC)
     page = TEMPLATE
     for k, v in {
@@ -331,7 +354,7 @@ def build(
         page = page.replace(k, v)
     js = page_core.js(
         {
-            "__LS_NS__": f"proofsheet:{page_slug}:{source[:12]}:",
+            "__LS_NS__": f"proofsheet:{page_slug}:{source[:12]}:{evidence}:",
             "__EXPORT_STEM__": page_slug,
             "__DOC_LABEL__": title,
             "__BAKED__": "false",
@@ -493,7 +516,7 @@ def repo_copy(
                 out += [f"**{label}**", "", fence + lang, text.rstrip("\n"), fence, ""]
         out.append("")
         got = items.get(iid) or {}
-        if got.get("verdict") or got.get("note") or got.get("blocks"):
+        if got.get("verdict") or got.get("note") or got.get("blocks") or got.get("pics"):
             out.append(f"> **Verdict:** {got.get('verdict') or '—'}")
             if got.get("compare"):
                 out.append(f"> **Compared:** {' vs '.join(got['compare'])}")
@@ -501,6 +524,8 @@ def repo_copy(
             for blk in got.get("blocks", []):
                 quote, note = (" ".join(str(blk.get(k, "")).split()) for k in ("quote", "note"))
                 out += [f"> ¶ “{quote}” — {note}"]
+            if got.get("pics"):
+                out.append("> **Pictures:** " + ", ".join(f"`{p}`" for p in got["pics"]))
             out.append("")
     md.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
     # "Kept" is true when there was no media to leave out.

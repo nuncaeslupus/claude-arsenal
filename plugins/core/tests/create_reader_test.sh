@@ -423,6 +423,26 @@ run_reader --input screens/screens.md --output-dir screens --name Demo --no-mark
 grep -q 'class="fab"' "${SCR_HTML}" && fail "the floating buttons are back"
 grep -q 'id="btn-import"' "${SCR_HTML}" || fail "Import is missing from the top bar"
 
+# --- 0b: two html outputs sharing one picture folder are refused (#688) ---
+mkdir -p "${tmp}/dup"
+printf '# Dup\n\n## 1. A\n\nbody\n' > "${tmp}/dup/d.md"
+run_reader --input dup/d.md --output dup/x-reader.html >/dev/null || fail "the first reader of a stem failed"
+out=$(run_reader --input dup/d.md --output dup/x.html); rc=$?
+[[ ${rc} -ne 0 ]] || fail "x.html beside x-reader.html (both x-img/) was accepted: ${out}"
+grep -q "x-img/" <<<"${out}" || fail "the picture-folder collision was not explained: ${out}"
+
+# --- 0c: a rebake warns about legacy reviewed pictures in <stem>-img/, never deletes (#687) ---
+mkdir -p "${tmp}/leg/leg-img"
+printf '# Leg\n\n## 1. A\n\nbody\n' > "${tmp}/leg/l.md"
+printf 'x' > "${tmp}/leg/leg-img/01-old.png"
+printf 'x' > "${tmp}/leg/leg-img/02-kept.png"
+printf '![a](leg-img/01-old.png)\n![b](leg-img/02-kept.png)\n' > "${tmp}/leg/leg-reviewed.md"
+printf '![b](leg-img/02-kept.png)\n' > "${tmp}/leg/leg-reader.md"
+printf '<!-- SPEC-NOTES-DATA\n{}\n-->\n' > "${tmp}/leg/n.md"
+out=$(run_reader --input leg/l.md --output leg/leg-reviewed.html --notes leg/n.md --bake) || fail "legacy rebake failed: ${out}"
+grep -q "1 legacy reviewed picture.*leg-img" <<<"${out}" || fail "no legacy-picture warning: ${out}"
+[[ -f "${tmp}/leg/leg-img/01-old.png" ]] || fail "the legacy picture was deleted"
+
 # --- 9: ```drawspec fences render to inline SVG (#466) ---
 #     A fake drawspec via ARSENAL_DRAWSPEC, so none of this needs the network.
 #     It logs every call, fails `validate` on a document containing BROKEN, and

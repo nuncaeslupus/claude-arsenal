@@ -415,3 +415,32 @@ def test_import_and_notes_read_zip_exports(tmp_path: Path) -> None:
     )
     assert res.returncode == 0, res.stderr
     assert json.loads(res.stdout)["items"]["t"]["verdict"] == "fix"
+
+
+def test_storage_key_binds_notes_to_evidence_bytes(tmp_path: Path) -> None:
+    """Changed media must not inherit the notes stored for the old bytes (#690)."""
+    _markdown_ok()
+    (tmp_path / "a.png").write_bytes(PNG)
+    m = _manifest(tmp_path, [{"id": "t", "kind": "image", "versions": [{"src": "a.png"}]}])
+
+    def ns() -> str:
+        page, _ = ps.build(m, tmp_path / "p.html")
+        found = re.search(r"var NS = '([^']*)'", page.read_text(encoding="utf-8"))
+        assert found
+        return found.group(1)
+
+    first = ns()
+    assert ns() == first, "the same bytes must keep the same key"
+    (tmp_path / "a.png").write_bytes(PNG + b"\x00")
+    assert ns() != first, "changed evidence bytes must change the storage key"
+
+
+def test_repo_copy_keeps_picture_only_note(tmp_path: Path) -> None:
+    """A note that is only a picture survives into the repo copy (#691)."""
+    _markdown_ok()
+    m = _all_kinds(tmp_path)
+    page, _ = ps.build(m, tmp_path / "p.html")
+    notes = {"v": 1, "items": {"tavern": {"verdict": None, "note": "", "blocks": [],
+             "pics": ["n-img/01.png"]}}}  # fmt: skip
+    text = ps.repo_copy(m, page, notes=notes)[0].read_text(encoding="utf-8")
+    assert "> **Pictures:** `n-img/01.png`" in text

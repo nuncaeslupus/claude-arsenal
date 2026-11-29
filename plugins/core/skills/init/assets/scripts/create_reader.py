@@ -1640,6 +1640,16 @@ def _main() -> int:
                 file=sys.stderr,
             )
             return 2
+    if not args.no_markdown:
+        clash = image_dir_collision(html_file, args.bake)
+        if clash:
+            print(
+                f"✗ {html_file.name} and {clash.name} both map to "
+                f"{image_dir_for(html_file, args.bake).name}/, so one run would prune the "
+                "other's pictures. Name the output so the two stems differ, or pass --no-markdown.",
+                file=sys.stderr,
+            )
+            return 2
     seed_notes: dict = {}
     seed_pictures: dict[str, list[str]] = {}
 
@@ -1769,6 +1779,54 @@ def _print_paths(args: argparse.Namespace, html_file: Path, md_file: Path | None
         print(json.dumps({k: str(v) if v else None for k, v in paths.items()}))
 
 
+def image_dir_for(html_file: Path, reviewed: bool) -> Path:
+    """The picture folder of `html_file`'s GitHub copy: `<stem>-img`, or `<stem>-reviewed-img`."""
+    stem = re.sub(r"-(?:reader|reviewed)$", "", html_file.stem)
+    return html_file.parent / (f"{stem}-reviewed-img" if reviewed else f"{stem}-img")
+
+
+def image_dir_collision(html_file: Path, reviewed: bool) -> Path | None:
+    """Another html output beside `html_file` that maps to the same picture folder.
+
+    `x.html` and `x-reader.html` both strip to the stem `x`, so both would write
+    and prune `x-img/`: one run deleting the other's pictures (#688).
+    """
+    mine = image_dir_for(html_file, reviewed)
+    for other in sorted(html_file.parent.glob("*.html")):
+        if other.name == html_file.name:
+            continue
+        if image_dir_for(other, other.stem.endswith("-reviewed")) == mine:
+            return other
+    return None
+
+
+def warn_legacy_reviewed_pictures(out_dir: Path, stem: str, md_file: Path) -> None:
+    """Warn about pictures an older `-reviewed.md` linked in the shared `<stem>-img/`.
+
+    Older versions shared that folder between the reader and reviewed copies, so a
+    rebake leaves the old reviewed pictures behind. They may be committed, so this
+    only reports them and never deletes (#687).
+    """
+    img = out_dir / f"{stem}-img"
+    if not md_file.is_file() or not img.is_dir():
+        return
+    link = re.compile(re.escape(img.name) + r"/([^\s)\"'>]+)")
+    old = set(link.findall(md_file.read_text(encoding="utf-8", errors="replace")))
+    reader = out_dir / f"{stem}-reader.md"
+    keep = (
+        set(link.findall(reader.read_text(encoding="utf-8", errors="replace")))
+        if reader.is_file()
+        else set()
+    )
+    left = sorted(n for n in old - keep if (img / n).is_file())
+    if left:
+        print(
+            f"⚠  {len(left)} legacy reviewed picture(s) left in {img}/ "
+            f"({', '.join(left)}): not deleted, remove them if unwanted",
+            file=sys.stderr,
+        )
+
+
 def write_copy(
     parts: list[tuple[str, dict]],
     title: str,
@@ -1785,7 +1843,9 @@ def write_copy(
     stem = re.sub(r"-(?:reader|reviewed)$", "", html_file.stem)
     # The reviewed copy has its own directory: both copies number their files from
     # 01, so a shared one let the later run overwrite pictures the other links.
-    img_dir = html_file.parent / (f"{stem}-reviewed-img" if reviewed else f"{stem}-img")
+    img_dir = image_dir_for(html_file, reviewed)
+    if reviewed:
+        warn_legacy_reviewed_pictures(html_file.parent, stem, md_file)
     pics = Pictures(img_dir, args.picture_width, args.picture_quality)
     # Seeded note pictures are read from beside the --notes export; one that
     # sits in this directory is an input, not a stale output.
