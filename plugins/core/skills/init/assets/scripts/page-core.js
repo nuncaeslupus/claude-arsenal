@@ -414,7 +414,8 @@
       // review-notes v1: one item per section, its paragraph notes as blocks.
       var k=t.dataset.key,sec=k.split('~')[0],block=!!t.closest('.bnote');
       var item=items[sec]||(items[sec]={verdict:null,note:'',blocks:[]});
-      if(block){item.blocks.push({quote:t.dataset.quote||'',note:t.value});}else{item.note=t.value;}
+      var txt=t.value.trim()===''?'':t.value;
+      if(block){item.blocks.push({quote:t.dataset.quote||'',note:txt});}else{item.note=txt;}
       var part=t.dataset.part||'Other';
       if(!byPart[part]){byPart[part]=[];order.push(part);}
       byPart[part].push({label:t.dataset.label,ref:t.dataset.ref||keyFromDom(t.dataset.key,t),

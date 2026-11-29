@@ -156,3 +156,13 @@ def test_reader_export_parses_as_review_notes(browser: dict) -> None:
     assert "block note" in notes and "section note" in notes
     # The reader's own data block is still there, so older importers keep working.
     assert "<!-- SPEC-NOTES-DATA" in browser["export"]
+
+
+def test_digest_style_is_page_core() -> None:
+    _dg = importlib.util.spec_from_file_location("digest", SCRIPTS / "digest.py")
+    assert _dg and _dg.loader
+    dg = importlib.util.module_from_spec(_dg)
+    _dg.loader.exec_module(dg)
+    page = dg.render_html([], "2026-11-29 15:00", "yourproject")
+    (style,) = re.findall(r"<style>(.*?)</style>", page, re.S)
+    assert style.startswith(pc.css()), "the digest lost the shared stylesheet"

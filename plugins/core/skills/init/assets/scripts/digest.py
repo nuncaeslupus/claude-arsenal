@@ -49,6 +49,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import arsenal_config
+import page_core
 import review_policy
 
 CHANNEL = Path(__file__).resolve().parent.parent / "bin" / "github_channel.sh"
@@ -411,14 +412,8 @@ CARD_JS = r"""
 
 
 def reader_css() -> str:
-    """The annotatable reader's stylesheet, so the digest looks like the documents.
-
-    Read from create_reader.py's source rather than imported: that module exits
-    at import when the `markdown` package is missing, which the digest never needs.
-    """
-    src = (Path(__file__).resolve().parent / "create_reader.py").read_text(encoding="utf-8")
-    m = re.search(r'^CSS = r"""\n(.*?)\n"""', src, re.DOTALL | re.MULTILINE)
-    return m.group(1) if m else ""
+    """The shared page core's stylesheet, so the digest looks like the documents."""
+    return page_core.css()
 
 
 def render_html(
