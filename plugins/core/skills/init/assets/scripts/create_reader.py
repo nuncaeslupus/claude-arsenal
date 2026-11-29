@@ -1872,6 +1872,14 @@ def write_copy(
     # Seeded note pictures are read from beside the --notes export; one that
     # sits in this directory is an input, not a stale output.
     pics.sources.update(getattr(args, "note_picture_sources", ()))
+    # Document pictures already in this directory are inputs too. Reserve them all
+    # before the first name is handed out, or copying an early picture could take
+    # the name of one a later section still has to read.
+    if img_dir.is_dir():
+        bodies = "\n".join(it.get("raw_body", "") for _, p in parts for it in p["items"])
+        pics.sources.update(
+            f.resolve() for f in img_dir.iterdir() if f.is_file() and f.name in bodies
+        )
     text, placed = build_github_markdown(
         parts, title, gen_date, notes, single_label, html_file.name, pics, reviewed, note_pictures
     )

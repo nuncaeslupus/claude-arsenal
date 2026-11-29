@@ -461,16 +461,18 @@ def test_build_refuses_output_over_the_notes_export(tmp_path: Path) -> None:
     (tmp_path / "e.md").write_text("evidence\n", encoding="utf-8")
     m = _manifest(tmp_path, [{"id": "t", "kind": "text", "versions": [{"src": "e.md"}]}])
     notes = tmp_path / "notes.md"
-    notes.write_text("my notes\n", encoding="utf-8")
+    body = '<!-- review-notes {"v":1,"items":{}} -->\n'
+    notes.write_text(body, encoding="utf-8")
     with pytest.raises(ps.ManifestError, match="notes export"):
         ps.build(m, notes, notes_path=notes)
     os.link(notes, tmp_path / "linked.html")
     with pytest.raises(ps.ManifestError, match="notes export"):
         ps.build(m, tmp_path / "linked.html", notes_path=notes)
-    assert notes.read_text(encoding="utf-8") == "my notes\n"
+    assert notes.read_text(encoding="utf-8") == body
     res = subprocess.run(
         [sys.executable, str(SCRIPT), "build", str(m), "--out", str(notes),
          "--repo-copy", "--notes", str(notes)],
         capture_output=True, text=True, cwd=tmp_path,
     )  # fmt: skip
-    assert res.returncode == 1 and notes.read_text(encoding="utf-8") == "my notes\n"
+    assert res.returncode == 1 and notes.read_text(encoding="utf-8") == body
+    assert "notes export" in res.stderr

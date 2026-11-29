@@ -1442,7 +1442,7 @@ def _vendor_skills(
         if target.exists():
             shutil.rmtree(target)
         shutil.copytree(
-            source / name, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+            source / name, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
         )
         (target / _VENDOR_MARKER).write_text("", encoding="utf-8")
 
