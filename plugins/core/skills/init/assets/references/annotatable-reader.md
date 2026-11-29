@@ -155,6 +155,12 @@ the window (a wide screen shows more of it) and pushes the note field down, pinc
 picture only, a second tap fits it again. Local images are embedded, so the HTML
 works alone from a Downloads folder or a phone.
 
+**Known limits of notes kept in the browser.** A note on one of several identical
+paragraphs is keyed by its position among them, so reordering or deleting one of
+those copies can move the note onto another. Two tabs of the same page don't merge
+their pictures: the last one to save wins, the same as for the notes. Export before
+you restructure duplicated text or switch tabs.
+
 ## A screens review — optional, when pictures say it faster
 
 A project with a user interface can review screenshots or mockups before, or
