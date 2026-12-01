@@ -82,7 +82,7 @@
       "skills": [
         {
           "name": "coverage-gaps",
-          "description": "Ranks the most valuable missing tests from coverage.py's coverage.json. Use when the user asks which tests are missing. Not for non-Python code."
+          "description": "Ranks the most valuable missing tests from coverage.py's coverage.json. Use when the user asks which tests are missing. Not for non-Python code, or for surviving mutants (mutmut-report)."
         },
         {
           "name": "dep-upgrade",
@@ -118,7 +118,7 @@
         },
         {
           "name": "execution",
-          "description": "Implements a planned task test-first, through to a merge-ready PR. Use when the user is building what a plan describes. Not for one-off scripts."
+          "description": "Implements a planned task test-first, through to a merge-ready PR. Use when the user is building what a plan describes. Not for one-off scripts, or for picking the next queue task (queue-next)."
         },
         {
           "name": "explore-idea",

@@ -4,6 +4,7 @@ title: "github skill: fix stale and garbled references"
 label: "github: stale references"
 priority: 10
 tags: [skills]
+status: merged
 ---
 
 `github/SKILL.md:76-77` points at a "rubric in the loop command" that no longer exists, and

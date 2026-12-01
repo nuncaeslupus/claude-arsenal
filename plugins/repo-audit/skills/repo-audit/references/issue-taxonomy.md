@@ -44,7 +44,7 @@ as a bug.
 8. **Conventions and documentation.** Where does the repo disagree with
    itself? Its own `CLAUDE.md`, a linter config nothing enforces, a documented
    count that has drifted. Architecture and mechanism questions belong to the
-   understand pass instead — the research-categories reference covers that.
+   Understand step instead — the research-categories reference covers that.
 9. **Simplicity and instruction economy.** What costs more to read than it
    earns? Instructions are paid by every session that loads them, so a
    procedure stated three times, a checklist whose items restate the step

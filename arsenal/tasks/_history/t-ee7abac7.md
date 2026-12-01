@@ -4,6 +4,7 @@ title: "pypi-release: verify the install, not the checkout"
 label: "pypi-release: verify step"
 priority: 10
 tags: [skills]
+status: merged
 ---
 
 The description promises a version-bump step that the body never gives. The verify import at

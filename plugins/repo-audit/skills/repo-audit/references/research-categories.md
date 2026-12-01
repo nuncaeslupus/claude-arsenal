@@ -1,8 +1,9 @@
 # Research categories
 
-Load before the fan-out pass, to scope what each parallel research agent
-investigates. One agent per category below that's actually present in the
-target repo — skip a category that doesn't apply rather than forcing a
+Load before the Understand step, to scope what each subsystem read
+investigates (inline on a small repo, one worker per major subsystem above the
+size threshold in SKILL.md). Cover each category below that's actually present
+in the target repo — skip a category that doesn't apply rather than forcing a
 finding.
 
 ## The checklist

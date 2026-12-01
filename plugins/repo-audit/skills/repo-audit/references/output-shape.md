@@ -7,7 +7,7 @@
 - [The fix / queue / issue / ledger decision](#the-fix--queue--issue--ledger-decision)
 - [What never goes into the target repo](#what-never-goes-into-the-target-repo)
 
-Load before the act pass — the fix/queue/issue/ledger decision, the
+Load before the Report and Queue steps — the fix/queue/issue/ledger decision, the
 write-up's destination, and the validator/task-creation scripts' exact
 contracts.
 
@@ -79,7 +79,7 @@ order:
    --tag <category> --body "<failure scenario + suggested direction>"
    --tasks-dir <target-repo>/arsenal/tasks`. The task's acceptance gate can
    name a test that doesn't exist yet — writing it is the executing
-   session's own RED step, per this repo's own test-first discipline. Print
+   session's own RED step, per the test-first discipline. Print
    the created task id and file path; queuing the GitHub issue handle for it
    needs whatever GitHub access the session has, same as `queue-add`.
 3. **File as a GitHub issue** — needs real work, but the target repo has no
