@@ -18,6 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.44.3] - 2026-12-01
+
+- **Fixed**: `create_reader.py` no longer lets an unclosed backtick swallow a picture
+  that sits after an HTML block, a setext heading, a table or a fence. A code span now
+  ends at the block it started in, so the picture is copied into `<name>-img/` and its
+  link rewritten.
+
 ## [5.44.2] - 2026-12-01
 
 - **Fixed**: skill documentation corrections across `github`, `queue-add`, `init`, `har`, `design`, `execution`, `ship`, `specify`, `review`, `pypi-release`, `bugreport`, `repo-audit`, `explain-repo` and `skill-workshop`: stale references, wrong quoted report strings, undocumented `queue-add` flags and the `arsenal-id:` label, runnable `create_reader.py` commands, workspace paths in `ship`, and a `pypi-release` verify step that now runs from a temporary directory so it tests the installed wheel.
