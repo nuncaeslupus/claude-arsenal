@@ -1229,10 +1229,16 @@ FENCE_RE = re.compile(
     r"^ {0,3}(`{3,}(?!.*`)|~{3,})"
 )  # a backtick fence's info string has no backtick
 CODE_SPAN_RE = re.compile(
-    r"(?<![`\\])(?:\\\\)*(`+)(?!`)"
-    r"(?:(?!\n[ \t]*\n)(?!\n[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t])(?!\n {0,3}(?:>|#{1,6}[ \t])).)*?(?<!`)\1(?!`)",
-    re.S,
-)  # one paragraph, list item, quote or heading; opener not escaped (backslash parity)
+    r"(?<![`\\])(?:\\\\)*(`+)(?!`).*?(?<!`)\1(?!`)", re.S
+)  # opener not escaped (backslash parity)
+BLOCK_START_RE = re.compile(
+    r"^(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]|[ \t]{0,3}(?:>|#{1,6}(?:[ \t]|$)|\||~{3,}|`{3,}"
+    r"|<(?:!--|[?!]|/?(?:address|article|aside|blockquote|body|center|dd|details|div|dl|dt"
+    r"|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|html|li|main|nav|ol|p|pre"
+    r"|script|section|style|summary|table|tbody|td|textarea|th|thead|tr|ul)(?:[ \t/>]|$))))"
+)  # lines that interrupt a paragraph: list item, quote, ATX heading, table row, fence, HTML block
+SETEXT_RE = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")  # underline: the heading ends here
+TABLE_DELIM_RE = re.compile(r"^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
 REF_IMAGE_RE = re.compile(r"!\[([^\]]*)\](?:\[([^\]]*)\])?(?!\()")
 REF_DEF_RE = re.compile(r"^( {0,3}\[)([^\]]+)(\]:[ \t]*)(<[^>]+>|\S+)", re.M)
 
@@ -1265,12 +1271,44 @@ def _prose_chunks(text: str) -> list[tuple[str, bool]]:
     return out
 
 
+def _blocks(text: str) -> list[str]:
+    """Split a prose chunk into blocks a code span cannot cross: blank lines, setext
+    underlines and every line that starts a list item, quote, heading, table row,
+    fence or HTML block end the block before it (a table's header row, found only at
+    its delimiter row, is moved into a block of its own)."""
+    out: list[list[str]] = [[]]
+    table = False
+    for line in text.splitlines(keepends=True):
+        bare = line.strip()
+        if not bare:
+            out[-1].append(line)
+            out.append([])
+            table = False
+            continue
+        if "|" in line and TABLE_DELIM_RE.match(line) and not table and out[-1]:
+            head = out[-1].pop()
+            out += [[head], []]
+            table = True
+        elif table and "|" not in line:
+            table = False
+        if BLOCK_START_RE.match(line) or table:
+            out.append([])
+        out[-1].append(line)
+        if SETEXT_RE.match(line):
+            out.append([])
+    return ["".join(b) for b in out]
+
+
 def _outside_code_spans(text: str, fn: Callable[[str], str]) -> str:
-    """`fn` over the parts of a prose chunk that are not inline code spans."""
+    """`fn` over the parts of a prose chunk that are not inline code spans (found per block)."""
+    spans, off = [], 0
+    for block in _blocks(text):
+        spans += [(off + m.start(), off + m.end()) for m in CODE_SPAN_RE.finditer(block)]
+        off += len(block)
     parts, pos = [], 0
-    for m in CODE_SPAN_RE.finditer(text):
-        parts += [fn(text[pos : m.start()]), m.group(0)]
-        pos = m.end()
+    for lo, hi in spans:
+        parts += [fn(text[pos:lo]), text[lo:hi]]
+        pos = hi
     return "".join(parts) + fn(text[pos:])
 
 

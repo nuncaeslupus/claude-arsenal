@@ -18,6 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.44.3] - 2026-12-01
+
+- **Fixed**: `create_reader.py` no longer lets an unclosed backtick swallow a picture
+  that sits after an HTML block, a setext heading, a table or a fence. A code span now
+  ends at the block it started in, so the picture is copied into `<name>-img/` and its
+  link rewritten.
+
 ## [5.44.1] - 2026-11-29
 
 - **Fixed**: `create_reader.py` no longer overwrites a picture it reads. A `--notes`
