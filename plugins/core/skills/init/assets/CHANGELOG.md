@@ -25,6 +25,12 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   ends at the block it started in, so the picture is copied into `<name>-img/` and its
   link rewritten.
 
+## [5.44.2] - 2026-12-01
+
+- **Fixed**: skill documentation corrections across `github`, `queue-add`, `init`, `har`, `design`, `execution`, `ship`, `specify`, `review`, `pypi-release`, `bugreport`, `repo-audit`, `explain-repo` and `skill-workshop`: stale references, wrong quoted report strings, undocumented `queue-add` flags and the `arsenal-id:` label, runnable `create_reader.py` commands, workspace paths in `ship`, and a `pypi-release` verify step that now runs from a temporary directory so it tests the installed wheel.
+- **Changed**: the abbreviated forms of `design`, `specify`, `execution`, `review` and `ship` apply when the user asks for them; `ship` names its decision Ready / Ready with cautions / Not ready.
+- **Changed**: skill loading evals now carry real negative controls.
+
 ## [5.44.1] - 2026-11-29
 
 - **Fixed**: `create_reader.py` no longer overwrites a picture it reads. A `--notes`

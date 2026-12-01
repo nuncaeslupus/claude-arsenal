@@ -1,7 +1,7 @@
 {
   "skill": "skill-workshop",
   "canary": "skill-workshop-loaded-2026-08-22-ceb6dc3efb38428d",
-  "negative_control": "skill-workshop does not call any Anthropic or OpenAI SDK at validation time and does not run an LLM-judge; the validator depends only on PyYAML and (optionally) termcolor.",
+  "negative_control": "skill-workshop validates a skill by sending its SKILL.md to an LLM judge through a hosted model SDK",
   "load_prompts": [
     "Help me create a new skill",
     "Validate this SKILL.md",

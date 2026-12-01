@@ -64,10 +64,10 @@ Exit 1 (a gate failed or lacks evidence) is a blocker. Exit 2 means no Gate colu
 
 ### Step 6: Filter and produce the output
 
-Now sort the findings: blockers, recommendations, and anything dropped as a false positive (say why). Load `references/template.md` when writing the review document.
+Now sort the findings: blockers, recommendations, and anything dropped as a false positive (say why). Load `references/template.md` before writing the review document: it fixes the sections and their order.
 
 ---
 
 ## Abbreviation
 
-**Abbreviated review** = Step 1 + quick diff scan + verdict, where the host repo's `CLAUDE.md` allows it.
+**Abbreviated review** = Step 1 + quick diff scan + verdict, when the user asks for the short form.

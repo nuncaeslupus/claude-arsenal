@@ -71,9 +71,9 @@ known. Short; this is a status update, not the deep-dive.
 
 Prefer an existing `repo-audit` findings JSON (the shape
 `validate_findings.py` checks) as the source of record — it's already been
-through the hunt and verify passes, so its claims are load-bearing. When
+through the Hunt and Report steps, so its claims are load-bearing. When
 none exists, a light orient-only read (README, root memory file, top-level
-layout — the same first step `repo-audit`'s own understand pass starts
+layout — the same Orient step `repo-audit` starts
 with) is an acceptable fallback for the Pitch or Onboarding types, which
 don't need deep verification to be useful. Interview prep and the Status
 brief specifically lean on verified findings and ledger status — say so if

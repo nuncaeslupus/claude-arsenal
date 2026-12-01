@@ -41,8 +41,9 @@ value is building on verified findings rather than fresh guesses.
    facts. Keep every claim traceable to something the source material
    actually established.
 4. **Render and publish, as the user's document.** Build the page with
-   `${CLAUDE_SKILL_DIR}/scripts/create_artifact.py` (see its module
-   docstring for the input JSON shape) and publish it as an Artifact when
+   `python3 "${CLAUDE_SKILL_DIR}/scripts/create_artifact.py" --input
+   content.json --output report.html` (see its module docstring for the
+   input JSON shape) and publish it as an Artifact when
    the tool is available, otherwise a local file. State plainly when handing
    it over: this is for the user, not committed to the repo. *Check: the
    handoff message says who the document is for, not just what it
