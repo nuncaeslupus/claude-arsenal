@@ -4,6 +4,7 @@ title: "repo-audit/skill-workshop: fix doc drift"
 label: "audit skills: doc drift"
 priority: 10
 tags: [skills]
+status: merged
 ---
 
 - explain-repo: `references/document-types.md:74-76` uses the wrong pass names, and no runnable

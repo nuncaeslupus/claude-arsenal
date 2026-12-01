@@ -88,7 +88,7 @@ Output: a clear **recommendation with action item**.
 
 ## Abbreviation
 
-**Abbreviated specify** = Steps 1 + 2 (one paragraph each), where the host repo's `CLAUDE.md` allows it.
+**Abbreviated specify** = Steps 1 + 2 (one paragraph each), when the user asks for the short form.
 
 ## Write and check the file
 
@@ -117,7 +117,7 @@ reply, so their notes attach to the section they are about. Proceeding without
 annotations needs the reviewer to say so.
 
 ```bash
-create_reader.py   # in claude-arsenal/scripts/; run via `uv run --with markdown python3`
+uv run --with markdown python3 claude-arsenal/scripts/create_reader.py
 ```
 
 It finds the spec (`arsenal/project/*/spec.md` or `status/specification.md`), writes

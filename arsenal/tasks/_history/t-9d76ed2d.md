@@ -4,6 +4,7 @@ title: "queue-add: document every flag and the id label"
 label: "queue-add: flags and label"
 priority: 10
 tags: [skills]
+status: merged
 ---
 
 - The `argument-hint` omits `--size` and `--body`, and the example uses the raw `--priority`

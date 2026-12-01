@@ -71,6 +71,8 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/audit_library.py" .claude/skills      # ove
 python3 "${CLAUDE_SKILL_DIR}/scripts/sync_duplicates.py" --check           # sibling copies whose SHAs differ
 python3 "${CLAUDE_SKILL_DIR}/scripts/sync_duplicates.py" --apply <path>    # copy the canonical onto its siblings
 python3 "${CLAUDE_SKILL_DIR}/scripts/validate_memory.py" --root .          # CLAUDE.md / AGENTS.md checks
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_rule_drift.py" --strict         # rubric rule ids vs the research sources; --strict also blocks research-only ids
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_alignment.py" .claude/skills    # one semantic-review prompt per skill, for a session to walk (no LLM call)
 ```
 
 ## References

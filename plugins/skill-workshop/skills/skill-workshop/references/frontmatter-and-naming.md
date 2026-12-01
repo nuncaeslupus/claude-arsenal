@@ -39,8 +39,8 @@ Anything else fails validation. Keep it minimal.
 - Third person, present tense. "Use when …" / "Triggered when …".
   Never "I will" / "we should".
 - Must contain at least one trigger phrase. The validator looks for
-  one of: `Use when`, `When the user`, `Triggered`, `Trigger`,
-  `For when`. Case-insensitive.
+  one of: `When the user`, `Triggered by`, `whenever`. Case-insensitive.
+  A bare "Use when …" does not satisfy it; write "Use when the user …".
 - No `<` or `>` characters (HTML safety; some clients drop them).
 - Distinct from siblings. Pairwise cosine ≥0.85 warns; ≥0.95 fails.
   If two skills' descriptions collide, **the skills should merge or be
