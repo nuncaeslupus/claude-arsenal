@@ -96,8 +96,8 @@ case, a model upgrade), keep the eval set honest:
 - **Version and lock the set.** Bump a `version` field in
   `evals/<topic>.json` whenever cases change, and compare runs only within
   one version.
-- **Hold some out.** Keep a slice (about 40 %, the split the description-drift check uses for
-  descriptions) that is never read while editing, and run it only to
+- **Hold some out.** Keep a slice (about 40 %, the description-drift
+  check's split) that is never read while editing, and run it only to
   confirm a change did not overfit the visible cases.
 - **Several trials per case.** Output varies run to run; one pass is an
   anecdote. Report a pass rate.
