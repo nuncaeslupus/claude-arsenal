@@ -18,6 +18,16 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.45.0] - 2026-12-09
+
+- **Added**: `specify` now checks the cheapest shape before listing options: could
+  configuration, plain code, one API call or an existing tool solve it? When an option
+  uses an LLM or agent, it says which steps are scripted and which need model judgment.
+- **Added**: `skill-workshop`'s validation reference gains a "Behavioural evals" section
+  for tuning what a skill does, not just whether it loads: real frozen cases, every
+  correction becomes a case, a rationale per label, versioned and held-out sets, several
+  trials per case, failure clustering, and a budget with a stop rule.
+
 ## [5.44.3] - 2026-12-01
 
 - **Fixed**: `create_reader.py` no longer lets an unclosed backtick swallow a picture

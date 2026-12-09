@@ -60,7 +60,12 @@ Output: an **impact assessment** with severity (Low / Medium / High) per dimensi
 
 ### Step 4: Propose options
 
-Present 2-3 viable approaches. For each:
+Present 2-3 viable approaches. Before listing them, check the cheapest shape: could
+configuration, plain code, one API call or an existing tool solve it? When an option uses
+an LLM or agent, script the deterministic steps and keep model judgment for the steps
+that need it; say which are which.
+
+For each:
 
 - **Description**: what the approach does in plain language
 - **Scope**: which services and files are touched

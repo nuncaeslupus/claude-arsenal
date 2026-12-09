@@ -86,7 +86,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/audit_alignment.py" .claude/skills    # one
 - [Scripts and CLI conventions](references/scripts-and-cli-conventions.md) — load before adding or reviewing a script.
 - [Workspace and composition](references/workspace-and-composition.md) — load when deciding where a skill lives.
 - [Inter-document boundary](references/inter-document-boundary.md) — load when choosing between a skill, `CLAUDE.md` and `docs/`.
-- [Validation and evals](references/validation-and-evals.md) — load when extending the validator, writing an eval or reading an audit report.
+- [Validation and evals](references/validation-and-evals.md) — load when extending the validator, writing an eval, iterating on a skill's behaviour or reading an audit report.
 - [Refactor cookbook](references/refactor-cookbook.md) — load when splitting, merging, retiring or redirecting skills.
 - [Improvements log](references/improvements-log.md) — load when recording a new gotcha or planning a refactor pass.
 - [Research coverage](references/research-coverage.md) — load when the validator misses a real failure or a deferred rule is questioned.
