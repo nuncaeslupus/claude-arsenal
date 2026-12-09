@@ -5,6 +5,7 @@
 - [The validator's check list](#the-validators-check-list)
 - [Severity policy](#severity-policy)
 - [Evals format](#evals-format)
+- [Behavioural evals — iterating on a skill](#behavioural-evals--iterating-on-a-skill)
 - [Loading verification — canary + negative control](#loading-verification--canary--negative-control)
 - [The audit report](#the-audit-report)
 - [Smoke tests](#smoke-tests)
@@ -76,6 +77,39 @@ will run live-session probes:
 3. Rename the skill folder, repeat step 1, and assert the canary
    is now absent (negative control — guards against the model having
    memorised the canary from another source).
+
+## Behavioural evals — iterating on a skill
+
+Load-and-route evals prove a skill triggers; they do not prove it does the
+job well. When a skill's *behaviour* is being tuned (a wrong step, a missed
+case, a model upgrade), keep the eval set honest:
+
+- **Real cases, frozen as seen.** Build cases from real sessions — the
+  prompt and files exactly as the model got them, not cleaned up or
+  hand-picked. Match the real mix: common paths, edge cases, hard variants.
+- **Every correction becomes a case.** When a reviewer or the user fixes a
+  skill's output, add that input with the corrected expectation before
+  fixing the skill, so the fix is tested and stays fixed.
+- **Store why, not only pass/fail.** Each expected outcome carries one line
+  of rationale; a label without a reason cannot be re-judged when the rule
+  behind it changes. Fix the label, not the skill, when the rule changed.
+- **Version and lock the set.** Bump a `version` field in
+  `evals/<topic>.json` whenever cases change, and compare runs only within
+  one version.
+- **Hold some out.** Keep a slice (about 40 %, the split the description-drift check uses for
+  descriptions) that is never read while editing, and run it only to
+  confirm a change did not overfit the visible cases.
+- **Several trials per case.** Output varies run to run; one pass is an
+  anecdote. Report a pass rate.
+- **Read traces, cluster failures, fix the biggest cluster first.** Read
+  the full transcript of failing runs (tool calls included), group them by
+  cause, fix the largest group, then rerun the whole set to catch
+  regressions.
+- **Set a budget and a stop rule up front** — a target pass rate or a
+  number of rounds — and use a small subset only for quick checks between
+  full runs.
+- **Weight by cost of the miss.** A missed must-do usually costs more than
+  a false alarm; grade it that way.
 
 ## Loading verification — canary + negative control
 
