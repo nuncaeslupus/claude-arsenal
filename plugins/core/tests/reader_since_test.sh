@@ -14,7 +14,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script="${here}/../skills/init/assets/scripts/create_reader.py"
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp}"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
-run() { uv run -q --with markdown python3 "${script}" "$@"; }
+if python3 -c "import markdown" 2>/dev/null; then PY=(python3); else PY=(uv run --quiet --with markdown python3); fi
+run() { "${PY[@]}" "${script}" "$@"; }
 
 cat > "${tmp}/prev.md" <<'MD'
 # Yourproject — Screens, draft 1
@@ -43,7 +44,7 @@ sed -e 's/draft 1/draft 2/' -e 's/Four marks can appear./Five marks can appear./
 printf '\n## 3. Wishes\n\nNotes with a To do.\n' >> "${tmp}/cur.md"
 
 run --input "${tmp}/cur.md" --output-dir "${tmp}/o" --since "${tmp}/prev.md" --no-markdown \
-    --name Yourproject >/dev/null 2>&1 || fail "--since <file> did not build"
+    --name Yourproject >"${tmp}/log" 2>&1 || { cat "${tmp}/log" >&2; fail "--since <file> did not build"; }
 html="$(ls "${tmp}"/o/*-reader.html)"
 grep -q '<title>Yourproject — Screens, draft 2 (annotatable)</title>' "${html}" \
     || fail "the title does not name the document by its heading"
