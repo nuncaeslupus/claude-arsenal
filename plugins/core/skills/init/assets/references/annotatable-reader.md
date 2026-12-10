@@ -131,6 +131,13 @@ committed, and with `--require-approved` on a missing or unbacked approval —
 `design` runs that on the spec before planning, and seeding or `execution` runs
 it on the plan.
 
+When the document has an earlier version, pass `--since <its file or a git
+revision>` (`--since HEAD` before committing the new one, or the previous draft's
+file). The reader then marks each new or changed paragraph, item or table with a
+dot in the margin, tags its heading *new* or *updated*, and dots it in the
+contents, so a reviewer of a long revision finds what moved. Removed text has no
+mark; say what was dropped in the document itself.
+
 To re-seed a rebuilt reader with previous notes, pass `--notes <the returned
 file>`; the export carries its own note data, so hand back the file the reviewer
 sent, unrenamed. It also names the document it came from: `--notes` refuses an
