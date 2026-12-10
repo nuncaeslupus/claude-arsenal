@@ -3,7 +3,7 @@
   --card:#ffffff;--accent:#0f766e;--accent2:#9a4a0b;--chip:#e8efed;
   --note:#fffaf0;--note-line:#d9a441;--note-fg:#7a3b06;--code:#f1eee8;--link:#0f766e;
   --measure:70ch;
-  --serif:Charter,"Bitstream Charter","Iowan Old Style","Sitka Text",Cambria,Georgia,serif;
+  --serif:"Source Serif 4",Charter,"Bitstream Charter","Iowan Old Style","Sitka Text",Cambria,Georgia,serif;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
 *{box-sizing:border-box}

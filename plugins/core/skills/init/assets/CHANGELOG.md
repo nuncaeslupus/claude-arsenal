@@ -24,6 +24,9 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   against an earlier version: a quiet dot beside each changed paragraph, list item or
   table, a *new* / *updated* tag on the heading, a dot in the contents and a count in
   the status bar. One colour; no marks without the flag.
+- **Changed**: the reader's document text is set in Source Serif 4 (SIL OFL, Latin
+  subset, weight 360), embedded in every reader (about 140 KB), so it looks the same on
+  every device. Notes, headings and buttons stay in the system sans.
 - **Changed**: the reader's title names the document by its own `#` heading
   ("Project — Screens, draft 9"), not only "Project — Specification".
 - **Changed**: reading type is a step larger on desktop screens (phones unchanged);

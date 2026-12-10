@@ -981,7 +981,7 @@ def build_html(
     page = page.replace("__TOC__", toc_html)
     page = page.replace("__BODY__", body_html)
     page = page.replace("__SINCE_JS__", SINCE_JS)
-    page = page.replace("__CSS__", page_core.css(SINCE_CSS))
+    page = page.replace("__CSS__", page_core.css(font_css() + SINCE_CSS))
     page = page.replace("__DOC_LABEL__", esc(display_label(parts, title, single_label)))
     # The export lands in the reviewer's Downloads beside everything else they saved
     # that week, so its name says what it annotates the way the reader's does:
@@ -1630,6 +1630,27 @@ def build_github_markdown(
 
 # ---------------------------------------------------------------- HTML template
 # The CSS and the note script are the shared page core (page-core.css / .js).
+
+# The document face, embedded: the reader is one offline file, so a face that is not
+# on the reader's device must travel inside it. Source Serif 4 (SIL OFL, fonts/OFL.md),
+# Latin subset, variable weight 300-700, about 140 KB as data URLs; anything outside
+# the subset falls back to the next face in --serif.
+FONT_DIR = Path(__file__).resolve().parent / "fonts"
+BODY_WEIGHT = 360  # a shade under regular: 400 read heavy at desktop size
+
+
+def font_css() -> str:
+    faces = []
+    for style, name in (("normal", "roman"), ("italic", "italic")):
+        f = FONT_DIR / f"source-serif-4-{name}.woff2"
+        if f.is_file():
+            data = base64.b64encode(f.read_bytes()).decode("ascii")
+            faces.append(
+                f'@font-face{{font-family:"Source Serif 4";font-style:{style};font-weight:300 700;'
+                f"font-display:swap;src:url(data:font/woff2;base64,{data}) format('woff2')}}"
+            )
+    return "\n".join(faces) + f"\n.sec-body{{font-weight:{BODY_WEIGHT}}}\n"
+
 
 # Changed since an earlier version (`--since`): a quiet dot in the left margin of each
 # new or changed paragraph, item or table, a word on its heading, a dot in the
