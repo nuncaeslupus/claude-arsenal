@@ -136,6 +136,64 @@ def audit(root: Path) -> list[Result]:
         "no workflow runs github/codeql-action (Scorecard's SAST check scores 0)",
     )
 
+    # Every repo-keyed badge (image or link) must name this repo, not a sibling's.
+    keyed = re.findall(
+        r"(?:scorecard\.dev/projects/github\.com|scorecard\.dev/viewer/\?uri=github\.com"
+        r"|deepwiki\.com|context7\.com|glama\.ai/mcp/servers|img\.shields\.io/github/[\w-]+"
+        r"|github\.com(?=/[\w.-]+/[\w.-]+/actions/workflows/))/([\w.-]+/[\w.-]+)"
+        r"/?(actions/workflows/|badges?\b|[)?\s])",
+        " ".join(re.findall(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)", readme)) + " ",
+    )
+    named = [k for k, tail in keyed if not k.endswith((".svg", ".png"))]
+    own = git_remote_repo(root) or (max(set(named), key=named.count) if named else None)
+    wrong = sorted({k for k in named if own and k.lower() != own.lower()})
+    add(
+        not wrong,
+        "badge targets",
+        f"every repo-keyed badge names {own}" if own else "no repo-keyed badges",
+        f"badge names {', '.join(wrong)} instead of {own}",
+    )
+    add(
+        "securityscorecards.dev" not in readme,
+        "scorecard domain",
+        "api.scorecard.dev",
+        "README uses the retired securityscorecards.dev domain; use api.scorecard.dev and"
+        " scorecard.dev/viewer",
+    )
+    no_top = [n for n, t in wfs.items() if not re.search(r"^permissions:", t, re.M)]
+    top_write = [
+        n
+        for n, t in wfs.items()
+        if re.search(
+            r"^permissions:\s*write-all|^permissions:\s*\n(?:  .*\n)*?  [\w-]+: write", t, re.M
+        )
+    ]
+    add(
+        not (no_top or top_write),
+        "token permissions",
+        "every workflow sets read-only top-level permissions",
+        f"top-level permissions missing in {no_top[:3]} or write in {top_write[:3]};"
+        " set `permissions: {}` and grant writes per job",
+    )
+    fuzz = re.compile(
+        r"^import atheris|from ['\"](fast-check|@fast-check/\w+)['\"]"
+        r"|func\s+Fuzz\w+\s*\(\w+\s+\*testing\.F\)|LLVMFuzzerTestOneInput",
+        re.M,
+    )
+    fuzzed = (root / ".clusterfuzzlite").is_dir() or any(
+        fuzz.search(read(root, str(p.relative_to(root))))
+        for p in root.rglob("*")
+        if p.suffix in {".py", ".js", ".ts", ".tsx", ".go", ".c", ".cc", ".cpp"}
+        and p.is_file()
+        and not any(part in {"node_modules", ".venv", ".git", "claude-arsenal"} for part in p.parts)
+    )
+    add(
+        fuzzed,
+        "fuzz harness",
+        "Scorecard-detectable fuzzer present",
+        "no fuzzer Scorecard detects (Python: a fuzz/*.py with `import atheris`;"
+        " JS/TS: a fast-check import; Go: native Fuzz tests); hypothesis is not detected",
+    )
     bad = unpinned(action_files(root, wfs))
     if not wfs:
         res.append(("NOTE", "actions pinned", "no workflows"))
@@ -173,13 +231,14 @@ def audit(root: Path) -> list[Result]:
         )
     else:
         res.append(("PASS", "glama.json", "not needed, no server.json"))
-    llms = first_existing(root, ["llms.txt", "docs/llms.txt"])
+    llms = first_existing(root, ["llms.txt", "docs/llms.txt", "public/llms.txt", "static/llms.txt"])
     add(bool(llms), "llms.txt", llms or "", "no llms.txt")
     agents = first_existing(root, ["AGENTS.md", "CLAUDE.md"])
     add(bool(agents), "AGENTS.md/CLAUDE.md", agents or "", "neither AGENTS.md nor CLAUDE.md")
 
     alt = re.search(
-        r"^#{1,6}\s.*(why\b.*\bnot\b|alternatives?|compared? (to|with)|\bvs\.?\s|comparison)",
+        r"^#{1,6}\s.*(why\b.*\bnot\b|alternatives?|compared? (to|with)|\bvs\.?\s|comparison"
+        r"|por qu[eé]|alternativas)",
         readme,
         re.I | re.M,
     )
@@ -201,8 +260,11 @@ def audit(root: Path) -> list[Result]:
     rel = [
         n
         for n, t in wfs.items()
-        if re.search(r"release|publish", n, re.I)
-        or re.search(r"^\s*release:|tags:|gh release|pypi-publish|npm publish", t, re.M)
+        if "sigstore" not in t
+        and (
+            re.search(r"release|publish", n, re.I)
+            or re.search(r"^\s*release:|tags:|gh release|pypi-publish|npm publish", t, re.M)
+        )
     ]
     if not rel:
         res.append(("NOTE", "provenance", "no release workflow found"))
@@ -217,6 +279,21 @@ def audit(root: Path) -> list[Result]:
             "provenance",
             att[0] if att else "",
             f"release workflow {rel[0]} has no actions/attest-build-provenance step",
+        )
+        signed = [
+            n
+            for n, t in wfs.items()
+            if re.search(
+                r"sigstore|cosign|\.intoto\.jsonl|minisign|gpg --detach-sign|TAURI_SIGNING", t
+            )
+        ]
+        add(
+            bool(signed),
+            "signed releases",
+            signed[0] if signed else "",
+            "no workflow attaches signatures to release assets (Scorecard's Signed-Releases"
+            " reads assets: *.sigstore.json, *.intoto.jsonl, *.sig, *.asc); the attestations"
+            " API alone does not count. Scaffold writes sign-release.yml",
         )
 
     tdir = root / ".github" / "ISSUE_TEMPLATE"
@@ -286,6 +363,21 @@ def scaffold(root: Path, repo: str | None, description: str, license_id: str) ->
         ),
         ("CITATION.cff", first_existing(root, ["CITATION.cff"]), "CITATION.cff", "CITATION.cff"),
     ]
+    releases = any(
+        re.search(r"release|publish", n, re.I)
+        or re.search(r"^\s*release:|tags:|gh release|pypi-publish|npm publish", t, re.M)
+        for n, t in wfs.items()
+    )
+    if releases:
+        signed = [n for n, t in wfs.items() if re.search(r"sigstore|cosign|\.intoto\.jsonl", t)]
+        plan.append(
+            (
+                ".github/workflows/sign-release.yml",
+                signed[0] if signed else None,
+                "sign-release.yml",
+                ".github/workflows/sign-release.yml",
+            )
+        )
     if (root / "server.json").is_file():
         plan.append(
             ("glama.json", first_existing(root, ["glama.json"]), "glama.json", "glama.json")

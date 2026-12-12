@@ -55,11 +55,14 @@ Do these by hand; the audit only checks they exist.
   render through GitHub's image proxy), OpenSSF Best Practices
   (`bestpractices.dev/projects/<id>/badge`), Context7 (a shields.io link badge to
   `context7.com/OWNER/REPO`; Context7 has no badge of its own), licence, release.
-  Live badges only.
+  Live badges only, each naming this repo: `audit`'s `badge targets` flags one
+  copied from a sibling repo.
 - **Security lint and fuzzing**, which the Best Practices criteria ask for:
   ruff `S` rules (or `eslint-plugin-security` / Biome's security group) in the
   lint gate, every `noqa` with a true reason, and one property-based fuzz test
-  (hypothesis / fast-check) on the code that parses untrusted input. Parsers of
+  (hypothesis / fast-check) on the code that parses untrusted input. Scorecard's
+  Fuzzing check does not see hypothesis: add a `fuzz/fuzz_<target>.py` Atheris
+  harness (`import atheris`) over the same entry point. Parsers of
   XML from users refuse `<!DOCTYPE`/`<!ENTITY` before ElementTree runs.
 - **CodeQL** (`github/codeql-action`, pinned, `build-mode: none`) on push and
   pull request: Scorecard's SAST check scores 0 without it.
@@ -71,6 +74,12 @@ Do these by hand; the audit only checks they exist.
 - **Demo image or GIF** near the top, showing the result, not the install.
 - **Provenance**: add `actions/attest-build-provenance` (pinned) to the release
   workflow, with `id-token: write` and `attestations: write` on that job.
+  Scorecard's Signed-Releases reads release *assets* only, so also keep the
+  scaffolded `sign-release.yml` (Sigstore bundles next to each asset; run it once
+  by hand to sign the last five releases).
+- **Token permissions**: `permissions: {}` at the top of every workflow, writes
+  granted per job. Pin Docker base images by digest (`FROM image:tag@sha256:…`)
+  and CI `pip install`s with `--require-hashes`.
 - **CHANGELOG** from the releases, newest first; one line a user would care
   about per version. `llms.txt` at the root: a title, one summary line and links
   to the README and docs a model should read first. Keep `AGENTS.md` short.
@@ -97,7 +106,13 @@ session can do the first two after the owner signs up once; otherwise list them.
 
 - **Scorecard checks only the owner can raise**: Code-Review (every merge needs
   an approval by someone other than the author), Branch-Protection (settings),
-  Contributors. Report them; no file fixes them.
+  Contributors, Maintained (0 until the repo is 90 days old). Report them; no
+  file fixes them. With them, a solo repo tops out around 7.5–8.5. A branch
+  ruleset blocking force pushes and deletion lifts Branch-Protection to 3; more
+  needs required reviews by someone else.
+- **Scorecard reads `workflow_run` + `ref: …head_sha` as Dangerous-Workflow**,
+  even when the job is guarded to same-repo pushes: check out the default
+  branch and verify the commit instead.
 
 - **A badge for a workflow that does not exist is dead.** `audit` checks the
   README badge points at a workflow file that is present.

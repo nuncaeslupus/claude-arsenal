@@ -6,6 +6,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/nuncaeslupus/claude-arsenal/badge)](https://scorecard.dev/viewer/?uri=github.com/nuncaeslupus/claude-arsenal)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18048/badge)](https://www.bestpractices.dev/projects/18048)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/nuncaeslupus/claude-arsenal)
+[![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/nuncaeslupus/claude-arsenal)
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/main/docs/hero.png" width="100%" alt="claude-arsenal: an engineering sheet with the wordmark, a terminal installing the marketplace and running a RED, GREEN, RECORD gate check, the plugins, and the spec-driven pipeline from explore-idea to ship">
@@ -25,7 +26,7 @@ so every session, local or cloud, loads the same skills.
 Inside a Claude Code session:
 
 ```text
-/plugin marketplace add https://github.com/nuncaeslupus/claude-arsenal.git#v5.50.2
+/plugin marketplace add https://github.com/nuncaeslupus/claude-arsenal.git#v5.51.0
 /plugin install core@claude-arsenal
 ```
 
@@ -50,7 +51,7 @@ Without Claude Code on the machine (CI, a fresh container), run the same install
 from a clone pinned to a release tag:
 
 ```bash
-git clone --depth 1 --branch v5.50.2 https://github.com/nuncaeslupus/claude-arsenal.git /tmp/arsenal
+git clone --depth 1 --branch v5.51.0 https://github.com/nuncaeslupus/claude-arsenal.git /tmp/arsenal
 python3 /tmp/arsenal/plugins/core/skills/init/scripts/init.py --repo-path . --profile general
 ```
 

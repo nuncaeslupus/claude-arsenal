@@ -119,7 +119,7 @@ jobs:
 
       - name: Install reader dependency and git identity
         run: |
-          python3 -m pip install markdown
+          python3 -m pip install --require-hashes -r .github/requirements-ci.txt
           git config --global user.email "ci@arsenal.example"
           git config --global user.name "Arsenal CI"
 
@@ -146,7 +146,7 @@ jobs:
       # The reader tests need `markdown`; without it they would skip, and a
       # skipped reader test reads as green. They fail instead when CI is set.
       - name: Install reader dependency
-        run: python3 -m pip install markdown
+        run: python3 -m pip install --require-hashes -r .github/requirements-ci.txt
 
       - name: Configure git identity (tests create temp repos)
         run: |

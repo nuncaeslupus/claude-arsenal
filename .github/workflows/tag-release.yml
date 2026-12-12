@@ -48,12 +48,13 @@ jobs:
       actions: write  # read ci.yml's conclusion, and start it on the recovery path
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        # Main's current head, not workflow_run.head_sha: checking out the
+        # triggering run's commit is what OpenSSF Scorecard's Dangerous-Workflow
+        # check flags. The version is read from, the guard checks CI on, and the
+        # tag lands on this same HEAD, so the three cannot disagree; if main has
+        # moved on, the newer commit's own CI completion fires this run again.
         with:
           fetch-depth: 0
-          # The commit CI actually validated, not whatever main's head is by the
-          # time this runs — otherwise the version read below and the commit
-          # tagged can be two different changes.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # A tag that already exists is not a release decision: the commit was
       # published (by this workflow or `make tag`). Gating it on CI anyway made

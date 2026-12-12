@@ -1,7 +1,20 @@
 # Changelog
 
 All notable **user-visible** changes to claude-arsenal are recorded here, one
-`## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
+`## [5.51.0] - 2026-12-12
+
+- `showcase` audit adds five checks: `badge targets` (a repo-keyed badge naming
+  a sibling repo), `scorecard domain` (the retired securityscorecards.dev),
+  `token permissions` (no or write top-level `permissions:`), `fuzz harness`
+  (a fuzzer Scorecard detects; hypothesis is not one) and `signed releases`.
+- `showcase scaffold` writes `sign-release.yml` for a repo with a release
+  workflow: Sigstore bundles attached to the last five releases' assets, which
+  is what Scorecard's Signed-Releases reads.
+- `showcase` SKILL.md: realistic Scorecard ceiling for a solo maintainer, image
+  digests and hash-pinned pip, and the `workflow_run` head_sha checkout that
+  Dangerous-Workflow flags.
+
+## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
 "User-visible" means what a downstream consumer would want to know about
 before or after updating — a new skill, a new flag, a new option, a breaking
 change — not an internal refactor, a doc fix, or a test.
