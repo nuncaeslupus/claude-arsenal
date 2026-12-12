@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# showcase_test.sh — audit_showcase.py against a temp repo, offline.
+#
+# What must hold:
+#   * a bare repo reports each gap; an unpinned action is a GAP, a local one is not
+#   * scaffold writes the missing files, substitutes the repo, never overwrites
+#   * a second audit passes the checks scaffold covers; --fail-on-gaps and --json work
+#
+# Exit: 0 on PASS, 1 on FAIL.
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SC="${SCRIPT_DIR}/../skills/showcase/scripts/audit_showcase.py"
+
+fail() { echo "FAIL: $1" >&2; exit 1; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp}"' EXIT
+r="${tmp}/repo"
+mkdir -p "${r}/.github/workflows"
+printf '# demo\n\nNo badges here.\n' > "${r}/README.md"
+printf 'on: push\njobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: ./local\n' > "${r}/.github/workflows/ci.yml"
+printf 'on:\n  release:\njobs:\n  x:\n    steps:\n      - run: echo hi\n' > "${r}/.github/workflows/release.yml"
+printf '{"name":"x"}\n' > "${r}/server.json"
+
+# --- 1: gaps ------------------------------------------------------------------
+out=$(python3 "${SC}" audit --repo-path "${r}") || fail "audit exit non-zero: ${out}"
+for want in "GAP  ci badge" "GAP  scorecard workflow" "GAP  scorecard badge" "GAP  deepwiki badge" \
+    "GAP  actions pinned: 1 not pinned" "GAP  CODE_OF_CONDUCT" "GAP  CONTRIBUTING" "GAP  SECURITY" \
+    "GAP  CHANGELOG" "GAP  CITATION.cff" "GAP  context7.json" "GAP  glama.json" "GAP  llms.txt" \
+    "GAP  AGENTS.md/CLAUDE.md" "GAP  why this, not X" "GAP  demo image" "GAP  provenance" "GAP  issue templates"; do
+    [[ "${out}" == *"${want}"* ]] || fail "audit missing '${want}': ${out}"
+done
+[[ "${out}" == *"./local"* ]] && fail "local action reported: ${out}"
+python3 "${SC}" audit --repo-path "${r}" --fail-on-gaps >/dev/null && fail "--fail-on-gaps should exit 1"
+python3 "${SC}" audit --repo-path "${r}" --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[0]["level"]' \
+    || fail "--json not parseable"
+
+# --- 2: scaffold --------------------------------------------------------------
+echo "keep me" > "${r}/context7.json"
+out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --description 'A "quoted" thing.') || fail "scaffold exit non-zero: ${out}"
+for f in CODE_OF_CONDUCT.md .github/workflows/scorecard.yml CITATION.cff glama.json; do
+    [[ -f "${r}/${f}" ]] || fail "scaffold did not write ${f}: ${out}"
+done
+[[ "$(cat "${r}/context7.json")" == "keep me" ]] || fail "scaffold overwrote context7.json"
+cmp -s "${r}/CODE_OF_CONDUCT.md" "${SCRIPT_DIR}/../skills/showcase/assets/CODE_OF_CONDUCT.md" || fail "CoC not verbatim"
+grep -q 'github.com/o/r' "${r}/CITATION.cff" || fail "repo not substituted"
+grep -q '"o"' "${r}/glama.json" || fail "owner not substituted in glama.json"
+grep -q '{{' "${r}/CITATION.cff" "${r}/glama.json" && fail "placeholder left behind"
+python3 "${SC}" scaffold --repo-path "${r}" --repo o/r | grep -q '^wrote' && fail "second scaffold wrote again"
+
+# --- 3: second audit ----------------------------------------------------------
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "PASS CODE_OF_CONDUCT" "PASS scorecard workflow" "PASS CITATION.cff" "PASS context7.json" "PASS glama.json"; do
+    [[ "${out}" == *"${want}"* ]] || fail "second audit missing '${want}': ${out}"
+done
+
+# --- 4: a fully pinned, badged repo passes those checks ------------------------
+printf 'on: push\njobs:\n  x:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n' > "${r}/.github/workflows/ci.yml"
+cat > "${r}/README.md" <<'MD'
+[![CI](https://github.com/o/r/actions/workflows/ci.yml/badge.svg)](x)
+[![Scorecard](https://api.scorecard.dev/projects/github.com/o/r/badge)](x)
+[![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/o/r)
+![demo](docs/demo.gif)
+## Why this, not X
+MD
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
+    "PASS why this, not X" "PASS demo image"; do
+    [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"
+done
+
+echo "PASS: showcase_test"

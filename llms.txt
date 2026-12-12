@@ -1,0 +1,10 @@
+# claude-arsenal
+
+> A Claude Code plugin marketplace that makes the agent work like an engineer: specs before code, tests before implementations, and a gated task queue several agents can work in parallel.
+
+- [README](README.md): what it is, quick start, an example task file
+- [Install](docs/INSTALL.md): profiles, sections and pinning to a release tag
+- [Task queue](docs/queue.md): task files, gates and the GitHub board
+- [Update and uninstall](docs/UPDATE.md)
+- [Contributing](docs/CONTRIBUTING.md): issues are welcome, pull requests are not accepted for now
+- [Changelog](plugins/core/skills/init/assets/CHANGELOG.md)

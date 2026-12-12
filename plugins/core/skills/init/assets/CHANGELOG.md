@@ -18,6 +18,17 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.47.0] - 2026-12-12
+
+- **Added**: `showcase` skill (`publish` section, off by default) makes a public repo visibly
+  well built for people and AI tools. `audit_showcase.py audit --repo-path .` works offline
+  on a checkout and reports one PASS/GAP/NOTE line each for a live CI badge, an OpenSSF
+  Scorecard workflow and badge, a DeepWiki badge, SHA-pinned actions, CODE_OF_CONDUCT,
+  CONTRIBUTING, SECURITY, CHANGELOG, CITATION.cff, context7.json, glama.json, llms.txt,
+  AGENTS.md or CLAUDE.md, a "Why this, not X" section, a demo image, build provenance and
+  issue templates (`--json`, `--fail-on-gaps`). `scaffold` writes the missing files and
+  never overwrites. Complements `public-ready` (security settings) and `repo_health.py`.
+
 ## [5.46.0] - 2026-12-10
 
 - **Added**: `create_reader.py --since <file|git revision>` marks what is new or changed
