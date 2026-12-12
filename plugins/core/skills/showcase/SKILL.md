@@ -1,6 +1,7 @@
 ---
 name: showcase
-description: Audits a public repo's visible craft for people and AI tools — live badges, Scorecard, pinned actions, community files, llms.txt, context7.json, CITATION.cff, a why-this-not-X README section, a demo image — and scaffolds the missing files. Use when the user wants a repo to look well built or be found. Not for security settings or topics.
+description: Audits a public repo's visible craft for people and AI tools — live badges, Scorecard, pinned actions, community files, llms.txt, context7.json, CITATION.cff, a why-this-not-X README section, a demo image — and scaffolds the missing files. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready) or topics (repo_health.py).
+allowed-tools: Bash(python3 *audit_showcase.py *)
 argument-hint: "audit|scaffold --repo-path ."
 user-invocable: true
 effort: low
@@ -40,7 +41,8 @@ Writes the missing `CODE_OF_CONDUCT.md`, `.github/workflows/scorecard.yml`
 `glama.json`. It never overwrites. `--repo` defaults to the `origin` remote;
 `--license` to `MIT`. Read each file before committing: edit the context7
 `folders` to the docs that matter, and add `version` and `date-released` to the
-citation once a release exists.
+citation once a release exists. Then re-run the audit from Step 1: each
+scaffolded check must turn `PASS`.
 
 ## Step 3 — The judgement items
 

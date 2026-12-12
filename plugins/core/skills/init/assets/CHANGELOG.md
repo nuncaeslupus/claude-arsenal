@@ -18,6 +18,12 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.47.1] - 2026-12-12
+
+- **Fixed**: `showcase` skill tightened after its rubric review. The description now names
+  the sibling checks it leaves alone (`public-ready`, `repo_health.py`), `allowed-tools`
+  pre-approves the audit script, and the scaffold step ends by re-running the audit.
+
 ## [5.47.0] - 2026-12-12
 
 - **Added**: `showcase` skill (`publish` section, off by default) makes a public repo visibly
