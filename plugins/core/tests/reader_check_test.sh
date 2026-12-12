@@ -263,6 +263,8 @@ out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.m
 echo r > "$d/app-spec-v1-2026-01-05-0900-reviewed.md"
 printf '`round/app-spec-v1-2026-01-05-0900-reviewed.md` [x](round/myapp-spec-v1-2026-01-05-0900-reviewed.md)\n' >> "$rv/docs/design/reviews.md"
 out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" && fail "reviewed --index took a code span or a longer name for a link: $out"
+printf '`[r](round/app-spec-v1-2026-01-05-0900-reviewed.md)`\n```\n[r](round/app-spec-v1-2026-01-05-0900-reviewed.md)\n```\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" && fail "reviewed --index took link syntax inside code for a link: $out"
 rm "$d/app-spec-v1-2026-01-05-0900-reviewed.md"
 # A non-ASCII folder is still seen (git quotes such paths without -z).
 mkdir -p "$rv/docs/diseño"; echo n > "$rv/docs/diseño/yourproject-spec-v1-2026-01-05-0900-notes.md"

@@ -315,6 +315,9 @@ def unbaked_exports(root: Path, files: list[str]) -> list[str]:
 
 
 LINK_RE = re.compile(r"\]\(<?([^)>\s]+)")
+# Fenced blocks and code spans render as code, so a link inside them is not one.
+FENCE_RE = re.compile(r"^(```|~~~).*?^\1", re.S | re.M)
+SPAN_RE = re.compile(r"(`+)[^`\n].*?\1")
 
 
 def unindexed_reviewed(root: Path, files: list[str], index: str) -> list[str]:
@@ -326,6 +329,7 @@ def unindexed_reviewed(root: Path, files: list[str], index: str) -> list[str]:
     """
     path = root / index
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    text = SPAN_RE.sub("", FENCE_RE.sub("", text))
     linked = {
         os.path.normpath(path.parent / unquote(m.group(1).split("#")[0]))
         for m in LINK_RE.finditer(text)
