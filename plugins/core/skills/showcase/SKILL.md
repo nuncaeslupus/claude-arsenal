@@ -67,7 +67,8 @@ Do these by hand; the audit only checks they exist.
 
 None of these has an API a session can use; list them for the owner.
 
-- OpenSSF Best Practices badge: register at bestpractices.dev, add the badge.
+- OpenSSF Best Practices badge: register at bestpractices.dev, add the badge;
+  `claude-arsenal/references/secure-development.md` covers the security criteria.
 - Request indexing at context7.com and deepwiki.com.
 - Upload the social preview image (Settings → General).
 - PyPI trusted publishing, if the project ships a package.
