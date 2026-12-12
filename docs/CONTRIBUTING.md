@@ -197,6 +197,20 @@ to consumers.
 
 ---
 
+## Secure development
+
+- Ruff runs the bandit rules (`S`) in `make lint`. `S603`/`S607` are off repo-wide (every call
+  passes an argument list, never `shell=True`); any other `# noqa: S###` states the reason for
+  that exact line. Tests are exempt from `S101`/`S603`/`S607`/`S108`/`S311`.
+- `plugins/core/tests/task_front_matter_fuzz_test.py` (hypothesis, ~200 cases per test) throws
+  garbled text at the task front-matter parser and the issue-JSON reader; it must return a value
+  or `None`, never raise. Run it with `make test-units`.
+- OpenSSF Scorecard runs in CI (`.github/workflows/scorecard.yml`); report vulnerabilities
+  privately as described in [SECURITY.md](../SECURITY.md).
+- Generic guidance: `claude-arsenal/references/secure-development.md`.
+
+---
+
 ## Branch + commit policy
 
 - Feature work goes on short-lived `feat/*` branches off `main`. Open
