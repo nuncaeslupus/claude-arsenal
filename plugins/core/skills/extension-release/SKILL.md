@@ -61,8 +61,10 @@ few minutes; offer it rather than stalling.
 
 - **Browser automation cannot drive the CWS dashboard.** Chrome refuses to
   script `chrome.google.com/webstore` and `chromewebstore.google.com` ("the
-  extensions gallery cannot be scripted"), screenshots included. Use the API
-  or hand the user the zip.
+  extensions gallery cannot be scripted"), screenshots included, and a
+  desktop app's built-in browser pane will not load it. This holds on the
+  user's own machine too. Use the API, desktop-level computer use, or hand
+  the user the zip and the exact listing text.
 - **Automation cannot hand a local zip to a store's upload form.** A browser
   driven from a remote sandbox has no access to the sandbox's files, the AMO
   developer hub's CSP blocks fetching the zip from another origin, and
