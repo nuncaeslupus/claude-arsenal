@@ -110,6 +110,10 @@ session can do the first two after the owner signs up once; otherwise list them.
   file fixes them. With them, a solo repo tops out around 7.5–8.5. A branch
   ruleset blocking force pushes and deletion lifts Branch-Protection to 3; more
   needs required reviews by someone else.
+- **Pin actions to the commit, not the annotated tag object.** `git ls-remote
+  --tags` lists both; use the `^{}` line. A tag-object SHA still runs, but
+  Scorecard's publish step rejects it as an "imposter commit", so the API has no
+  result and the badge reads "invalid repo path".
 - **Scorecard reads `workflow_run` + `ref: …head_sha` as Dangerous-Workflow**,
   even when the job is guarded to same-repo pushes: check out the default
   branch and verify the commit instead.
