@@ -261,6 +261,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"query_status: {line}", file=sys.stderr)
     except Exception:  # noqa: S110  # optional board line; a failure must not break the board
         pass
+    # Exports the repo holds but never baked: a review nobody can read at a link,
+    # and once the document moves on, only rebuildable from history.
+    try:
+        from reader_check import _changed_files, bake_command, unbaked_exports
+
+        here = Path.cwd()
+        for rel in unbaked_exports(here, _changed_files(here, None, True)):
+            print(
+                f"query_status: {rel} has no reviewed copy — {bake_command(rel)}", file=sys.stderr
+            )
+    except Exception:  # noqa: S110  # optional unbaked-export hint; a failure must not break the board
+        pass
 
     # Resolved once, for the whole board. Both sites below used to rescan
     # every issue per task.

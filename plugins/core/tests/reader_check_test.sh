@@ -229,6 +229,53 @@ out="$(cd "$repo" && HOME="$fake_home" XDG_DOWNLOAD_DIR= python3 "$CHECK" downlo
 case "$out" in *"2026-01-12-0900-notes.zip"*) ;; *) fail "downloads accepted pictures tracked outside the Markdown's folder: $out" ;; esac
 echo "PASS: an uncommitted export left in a Downloads folder is named"
 
+# --- 4b: every notes export, at any path, has its baked reviewed copy (#703) ---
+rv="$tmp/rv/yourproject"; mkdir -p "$rv/docs/design/round"
+git -C "$rv" init -q -b main
+git -C "$rv" config user.email t@example.com; git -C "$rv" config user.name t; git -C "$rv" config commit.gpgsign false
+d="$rv/docs/design/round"
+echo n > "$d/yourproject-screens-v1-2026-01-05-0900-notes.md"
+echo n > "$d/yourproject-screens-v2-2026-01-06-notes.zip"
+git -C "$rv" add -A && git -C "$rv" commit -qm exports
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all)" && fail "reviewed passed two unbaked exports: $out"
+case "$out" in *"v1-2026-01-05-0900-notes.md"*"--bake"*) ;; *) fail "reviewed did not name the .md export with its bake command: $out" ;; esac
+case "$out" in *"v2-2026-01-06-notes.zip"*) ;; *) fail "reviewed missed a .zip export: $out" ;; esac
+out="$(cd "$rv" && python3 "$CHECK" branch --all)" && fail "branch passed an unbaked export: $out"
+# A reviewed copy stamped later (the bake time, not the export's) satisfies the same v<N>.
+echo r > "$d/yourproject-screens-v1-2026-01-09-1200-reviewed.md"
+echo r > "$d/yourproject-screens-v2-2026-01-06-0000-reviewed.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all)" || fail "reviewed refused exports with their reviewed copies: $out"
+# Another revision's reviewed copy does not count.
+echo n > "$d/yourproject-screens-v3-2026-01-10-notes.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all)" && fail "reviewed took v1/v2 copies for a v3 export: $out"
+rm "$d/yourproject-screens-v3-2026-01-10-notes.md"
+# --index: every -reviewed.md must be linked from the host's index of rounds.
+printf '| r1 | [x](round/yourproject-screens-v1-2026-01-09-1200-reviewed.md) |\n' > "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" && fail "reviewed --index passed an unlinked copy: $out"
+case "$out" in *"v2-2026-01-06-0000-reviewed.md: not linked"*) ;; *) fail "reviewed --index did not name the unlinked copy: $out" ;; esac
+printf '| r2 | [x](round/yourproject-screens-v2-2026-01-06-0000-reviewed.md) |\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" || fail "reviewed --index refused a fully linked index: $out"
+# Same stamp on export and reviewed copy.
+echo n > "$d/yourproject-other-v1-2026-01-05-0900-notes.md"; echo r > "$d/yourproject-other-v1-2026-01-05-0900-reviewed.md"
+printf '[o](round/yourproject-other-v1-2026-01-05-0900-reviewed.md)\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" || fail "reviewed refused a same-stamp pair: $out"
+# A mention in code, or a link to a longer name ending the same way, is not a link.
+echo r > "$d/app-spec-v1-2026-01-05-0900-reviewed.md"
+printf '`round/app-spec-v1-2026-01-05-0900-reviewed.md` [x](round/myapp-spec-v1-2026-01-05-0900-reviewed.md)\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" && fail "reviewed --index took a code span or a longer name for a link: $out"
+printf '`[r](round/app-spec-v1-2026-01-05-0900-reviewed.md)`\n```\n[r](round/app-spec-v1-2026-01-05-0900-reviewed.md)\n```\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" && fail "reviewed --index took link syntax inside code for a link: $out"
+rm "$d/app-spec-v1-2026-01-05-0900-reviewed.md"
+# A non-ASCII folder is still seen (git quotes such paths without -z).
+mkdir -p "$rv/docs/diseño"; echo n > "$rv/docs/diseño/yourproject-spec-v1-2026-01-05-0900-notes.md"
+git -C "$rv" add -A && git -C "$rv" commit -qm more
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all)" && fail "reviewed missed an export in a non-ASCII folder: $out"
+case "$out" in *"diseño/yourproject-spec-v1"*) ;; *) fail "reviewed did not name the non-ASCII export: $out" ;; esac
+# A base git cannot resolve is an error, not a clean pass.
+(cd "$rv" && python3 "$CHECK" reviewed --base no-such-ref >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || fail "reviewed --base on a missing ref exited $rc, not 2"
+echo "PASS: a notes export without its reviewed copy, or a copy the index does not link, fails"
+
 # --- 5: init registers the hook and scaffolds no unused specs/ plans/ ---
 target="$tmp/consumer"; mkdir -p "$target"; git -C "$target" init -q
 ARSENAL_UPSTREAM_CHECK=0 python3 "$init_py" --repo-path "$target" >/dev/null 2>&1 || fail "init exited non-zero"
