@@ -4,6 +4,7 @@
 [![Release](https://img.shields.io/github/v/tag/nuncaeslupus/claude-arsenal?label=release&sort=semver)](https://github.com/nuncaeslupus/claude-arsenal/tags)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/nuncaeslupus/claude-arsenal/badge)](https://scorecard.dev/viewer/?uri=github.com/nuncaeslupus/claude-arsenal)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18048/badge)](https://www.bestpractices.dev/projects/18048)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/nuncaeslupus/claude-arsenal)
 
 <p align="center">
