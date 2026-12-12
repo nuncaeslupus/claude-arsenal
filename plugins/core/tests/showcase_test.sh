@@ -29,7 +29,8 @@ out=$(python3 "${SC}" audit --repo-path "${r}") || fail "audit exit non-zero: ${
 for want in "GAP  ci badge" "GAP  scorecard workflow" "GAP  scorecard badge" "GAP  deepwiki badge" \
     "GAP  actions pinned: 1 not pinned" "GAP  CODE_OF_CONDUCT" "GAP  CONTRIBUTING" "GAP  SECURITY" \
     "GAP  CHANGELOG" "GAP  CITATION.cff" "GAP  context7.json" "GAP  glama.json" "GAP  llms.txt" \
-    "GAP  AGENTS.md/CLAUDE.md" "GAP  why this, not X" "GAP  demo image" "GAP  provenance" "GAP  issue templates"; do
+    "GAP  AGENTS.md/CLAUDE.md" "GAP  why this, not X" "GAP  demo image" "GAP  provenance" "GAP  issue templates" \
+    "GAP  token permissions" "GAP  fuzz harness" "GAP  signed releases"; do
     [[ "${out}" == *"${want}"* ]] || fail "audit missing '${want}': ${out}"
 done
 [[ "${out}" == *"./local"* ]] && fail "local action reported: ${out}"
@@ -40,7 +41,7 @@ python3 "${SC}" audit --repo-path "${r}" --json | python3 -c 'import json,sys; d
 # --- 2: scaffold --------------------------------------------------------------
 echo "keep me" > "${r}/context7.json"
 out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --description 'A "quoted" thing.') || fail "scaffold exit non-zero: ${out}"
-for f in CODE_OF_CONDUCT.md .github/workflows/scorecard.yml CITATION.cff glama.json; do
+for f in CODE_OF_CONDUCT.md .github/workflows/scorecard.yml .github/workflows/sign-release.yml CITATION.cff glama.json; do
     [[ -f "${r}/${f}" ]] || fail "scaffold did not write ${f}: ${out}"
 done
 [[ "$(cat "${r}/context7.json")" == "keep me" ]] || fail "scaffold overwrote context7.json"
@@ -52,21 +53,26 @@ python3 "${SC}" scaffold --repo-path "${r}" --repo o/r | grep -q '^wrote' && fai
 
 # --- 3: second audit ----------------------------------------------------------
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS CODE_OF_CONDUCT" "PASS scorecard workflow" "PASS CITATION.cff" "PASS context7.json" "PASS glama.json"; do
+for want in "PASS CODE_OF_CONDUCT" "PASS scorecard workflow" "PASS signed releases" "PASS CITATION.cff" "PASS context7.json" "PASS glama.json"; do
     [[ "${out}" == *"${want}"* ]] || fail "second audit missing '${want}': ${out}"
 done
 
 # --- 4: a fully pinned, badged repo passes those checks ------------------------
-printf 'on: push\njobs:\n  x:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4\n' > "${r}/.github/workflows/ci.yml"
+printf 'on: push\npermissions: {}\njobs:\n  x:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4\n' > "${r}/.github/workflows/ci.yml"
 cat > "${r}/README.md" <<'MD'
 [![CI](https://github.com/o/r/actions/workflows/ci.yml/badge.svg)](x)
-[![Scorecard](https://api.scorecard.dev/projects/github.com/o/r/badge)](x)
+[![Scorecard](https://api.scorecard.dev/projects/github.com/o/r/badge)](https://scorecard.dev/viewer/?uri=github.com/o/r)
+[![Built with](https://img.shields.io/badge/built-x-blue)](https://github.com/o/other)
 [![DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/o/r)
 ![demo](docs/demo.gif)
 ## Why this, not X
 MD
+rm "${r}/.github/workflows/release.yml"
+printf 'permissions: {}\n' >> "${r}/.github/workflows/scorecard.yml"
+printf 'import atheris\n' > "${r}/fuzz.py"
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
+for want in "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
+    "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
     "PASS why this, not X" "PASS demo image" "PASS codeql workflow"; do
     [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"
 done
@@ -75,5 +81,14 @@ done
 sed -i.bak 's#https://img.shields.io/badge/Ask-DeepWiki-blue#https://deepwiki.com/badge.svg#' "${r}/README.md"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"GAP  deepwiki badge"* ]] || fail "deepwiki.com/badge.svg not flagged: ${out}"
+
+# --- 6: a badge naming a sibling repo, the old domain, a top-level write ------
+printf '[![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/o/sibling)\n' >> "${r}/README.md"
+printf '[![S](https://api.securityscorecards.dev/projects/github.com/o/r/badge)](x)\n' >> "${r}/README.md"
+printf 'on: push\npermissions:\n  contents: write\njobs:\n  y:\n    steps:\n      - run: echo\n' > "${r}/.github/workflows/w.yml"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "GAP  badge targets: badge names o/sibling instead of o/r" "GAP  scorecard domain" "GAP  token permissions"; do
+    [[ "${out}" == *"${want}"* ]] || fail "audit missing '${want}': ${out}"
+done
 
 echo "PASS: showcase_test"
