@@ -18,6 +18,16 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.50.2] - 2026-12-12
+
+- `arsenal-queue.yml`: the `pr-closed` job no longer passes `ref:` to checkout.
+  The default checkout under `pull_request_target` is already the base branch,
+  and the explicit `pull_request.base.ref` made OpenSSF Scorecard score
+  Dangerous-Workflow 0. The workflow also declares `permissions: {}` at the top
+  (each job keeps its own), for Scorecard Token-Permissions. Re-run `/init`.
+- `showcase`: the audit flags `deepwiki.com/badge.svg` (it does not render on
+  GitHub; use a shields.io badge) and a missing CodeQL workflow (Scorecard SAST).
+
 ## [5.50.1] - 2026-12-12
 
 - `showcase`: the badges row now lists OpenSSF Best Practices and Context7; Step 3

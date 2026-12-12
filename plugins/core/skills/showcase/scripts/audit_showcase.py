@@ -121,10 +121,18 @@ def audit(root: Path) -> list[Result]:
         "no OpenSSF Scorecard badge in the README",
     )
     add(
-        "deepwiki.com" in readme.lower(),
+        "deepwiki.com" in readme.lower() and "deepwiki.com/badge.svg" not in readme.lower(),
         "deepwiki badge",
         "in README",
-        "no DeepWiki badge in the README (deepwiki.com/badge.svg)",
+        "no working DeepWiki badge in the README: deepwiki.com/badge.svg does not render"
+        " through GitHub's image proxy; use img.shields.io/badge/Ask-DeepWiki-blue linking"
+        " to deepwiki.com/OWNER/REPO",
+    )
+    add(
+        any("github/codeql-action" in t for t in wfs.values()),
+        "codeql workflow",
+        "present",
+        "no workflow runs github/codeql-action (Scorecard's SAST check scores 0)",
     )
 
     bad = unpinned(action_files(root, wfs))
