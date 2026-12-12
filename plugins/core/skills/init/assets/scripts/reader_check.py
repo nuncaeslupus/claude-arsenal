@@ -55,6 +55,7 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
+from urllib.parse import unquote
 
 META_RE = re.compile(r'<meta name="arsenal-source-sha256" content="([0-9a-f ]*)">')
 # `<project>-<spec|plan>-notes-<date>-r<N>.md` (older readers), or the reader's own
@@ -240,14 +241,18 @@ def branch(root: Path, base: str | None, all_docs: bool, index: str | None = Non
     root = Path(top.strip())
     if base is None and not all_docs:
         base = _default_base(root)
-    unbaked = reviewed(root, base, all_docs, index)
+    try:
+        unbaked = reviewed(root, base, all_docs, index)
+        docs = _changed_docs(root, base, all_docs)
+    except RuntimeError as exc:
+        print(f"reader_check: cannot list the changed files: {exc}", file=sys.stderr)
+        return 2
     if unbaked:
         print(
             f"reader_check: {unbaked} review record(s) incomplete; bake each export before "
             "the document moves on and commit it with the export"
             + (f", linked from {index}" if index else "")
         )
-    docs = _changed_docs(root, base, all_docs)
     stale = []
     for rel in docs:
         ok, why = reader_status(root, rel)
@@ -268,15 +273,27 @@ def branch(root: Path, base: str | None, all_docs: bool, index: str | None = Non
 # ---------------------------------------------------------------- reviewed copies
 
 
+def _git_names(root: Path, *args: str) -> list[str]:
+    """Paths from a git listing, NUL-split so non-ASCII names come back unquoted.
+
+    Raises RuntimeError when git fails: an empty list there would certify a
+    tree the check never saw (a mistyped --base, say).
+    """
+    out = _git(root, *args, "-z")
+    if out is None:
+        raise RuntimeError(f"git {' '.join(args)} failed")
+    return [n for n in out.split("\0") if n]
+
+
 def _changed_files(root: Path, base: str | None, all_files: bool) -> list[str]:
     names: set[str] = set()
     if all_files or base is None:
-        names.update((_git(root, "ls-files") or "").splitlines())
+        names.update(_git_names(root, "ls-files"))
     else:
-        names.update((_git(root, "diff", "--name-only", f"{base}...HEAD") or "").splitlines())
-        names.update((_git(root, "diff", "--name-only", "HEAD") or "").splitlines())
-    names.update((_git(root, "ls-files", "--others", "--exclude-standard") or "").splitlines())
-    return sorted(n for n in names if n and (root / n).is_file())
+        names.update(_git_names(root, "diff", "--name-only", f"{base}...HEAD"))
+        names.update(_git_names(root, "diff", "--name-only", "HEAD"))
+    names.update(_git_names(root, "ls-files", "--others", "--exclude-standard"))
+    return sorted(n for n in names if (root / n).is_file())
 
 
 def unbaked_exports(root: Path, files: list[str]) -> list[str]:
@@ -297,12 +314,26 @@ def unbaked_exports(root: Path, files: list[str]) -> list[str]:
     return missing
 
 
+LINK_RE = re.compile(r"\]\(<?([^)>\s]+)")
+
+
 def unindexed_reviewed(root: Path, files: list[str], index: str) -> list[str]:
-    """`-reviewed.md` copies the host's index of review rounds does not link."""
+    """`-reviewed.md` copies the host's index of review rounds does not link to.
+
+    Compares link destinations, resolved from the index's folder, with the
+    file itself: a mention in prose or code, or a link to a longer name that
+    ends the same way, does not count.
+    """
     path = root / index
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    linked = {
+        os.path.normpath(path.parent / unquote(m.group(1).split("#")[0]))
+        for m in LINK_RE.finditer(text)
+    }
     return [
-        rel for rel in files if rel.endswith("-reviewed.md") and PurePosixPath(rel).name not in text
+        rel
+        for rel in files
+        if rel.endswith("-reviewed.md") and os.path.normpath(root / rel) not in linked
     ]
 
 
@@ -459,7 +490,11 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         root = Path(top.strip())
         base = args.base or (None if args.all else _default_base(root))
-        n = reviewed(root, base, args.all, args.index)
+        try:
+            n = reviewed(root, base, args.all, args.index)
+        except RuntimeError as exc:
+            print(f"reader_check: cannot list the changed files: {exc}", file=sys.stderr)
+            return 2
         ok = "every notes export has its reviewed copy"
         print(f"reader_check: {n} review record(s) incomplete" if n else f"reader_check: {ok}")
         return 1 if n else 0

@@ -255,6 +255,23 @@ out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.m
 case "$out" in *"v2-2026-01-06-0000-reviewed.md: not linked"*) ;; *) fail "reviewed --index did not name the unlinked copy: $out" ;; esac
 printf '| r2 | [x](round/yourproject-screens-v2-2026-01-06-0000-reviewed.md) |\n' >> "$rv/docs/design/reviews.md"
 out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" || fail "reviewed --index refused a fully linked index: $out"
+# Same stamp on export and reviewed copy.
+echo n > "$d/yourproject-other-v1-2026-01-05-0900-notes.md"; echo r > "$d/yourproject-other-v1-2026-01-05-0900-reviewed.md"
+printf '[o](round/yourproject-other-v1-2026-01-05-0900-reviewed.md)\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" || fail "reviewed refused a same-stamp pair: $out"
+# A mention in code, or a link to a longer name ending the same way, is not a link.
+echo r > "$d/app-spec-v1-2026-01-05-0900-reviewed.md"
+printf '`round/app-spec-v1-2026-01-05-0900-reviewed.md` [x](round/myapp-spec-v1-2026-01-05-0900-reviewed.md)\n' >> "$rv/docs/design/reviews.md"
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all --index docs/design/reviews.md)" && fail "reviewed --index took a code span or a longer name for a link: $out"
+rm "$d/app-spec-v1-2026-01-05-0900-reviewed.md"
+# A non-ASCII folder is still seen (git quotes such paths without -z).
+mkdir -p "$rv/docs/diseño"; echo n > "$rv/docs/diseño/yourproject-spec-v1-2026-01-05-0900-notes.md"
+git -C "$rv" add -A && git -C "$rv" commit -qm more
+out="$(cd "$rv" && python3 "$CHECK" reviewed --all)" && fail "reviewed missed an export in a non-ASCII folder: $out"
+case "$out" in *"diseño/yourproject-spec-v1"*) ;; *) fail "reviewed did not name the non-ASCII export: $out" ;; esac
+# A base git cannot resolve is an error, not a clean pass.
+(cd "$rv" && python3 "$CHECK" reviewed --base no-such-ref >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || fail "reviewed --base on a missing ref exited $rc, not 2"
 echo "PASS: a notes export without its reviewed copy, or a copy the index does not link, fails"
 
 # --- 5: init registers the hook and scaffolds no unused specs/ plans/ ---
