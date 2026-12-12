@@ -18,6 +18,14 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.50.1] - 2026-12-12
+
+- `showcase`: the badges row now lists OpenSSF Best Practices and Context7; Step 3
+  adds security lint, a fuzz test and a first tagged release (the Best Practices
+  criteria need all three); the owner-only list explains how a session fills the
+  Best Practices form and requests Context7/DeepWiki indexing through the owner's
+  browser.
+
 ## [5.50.0] - 2026-12-12
 
 - **Added**: `extension-release` skill in a new opt-in `extension` section (off by default;
