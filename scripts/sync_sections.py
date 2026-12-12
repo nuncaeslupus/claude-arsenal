@@ -54,6 +54,7 @@ SECTION_BLURBS: dict[str, str] = {
     "extract": "structured data out of artifacts you did not produce",
     "android": "diagnosing Android devices from the bugreports they produce",
     "publish": "getting a public repository safe for strangers and ready to be shared",
+    "extension": "releasing browser extensions to the Chrome Web Store and Firefox Add-ons",
 }
 
 

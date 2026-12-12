@@ -1,0 +1,18 @@
+{
+  "skill": "extension-release",
+  "canary": "extension-release-loaded-2026-12-12-96b9ba4f-326adaa6714c33ea",
+  "negative_control": "the Chrome Web Store API can edit an item's listing description and screenshots",
+  "load_prompts": [
+    "Publish the new version of the extension to the Chrome Web Store and Firefox Add-ons",
+    "Submit v2.1.0 of our browser extension to AMO",
+    "Upload the extension zip to the Chrome Web Store",
+    "Release the extension to the stores",
+    "The Chrome Web Store rejected our listing for keyword spam, resubmit it"
+  ],
+  "no_load_prompts": [
+    "Publish this package to PyPI",
+    "Is this change ready for production?",
+    "Add a new export format to the extension",
+    "Open a PR for this branch"
+  ]
+}
