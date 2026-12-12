@@ -57,18 +57,23 @@ for want in "PASS CODE_OF_CONDUCT" "PASS scorecard workflow" "PASS CITATION.cff"
 done
 
 # --- 4: a fully pinned, badged repo passes those checks ------------------------
-printf 'on: push\njobs:\n  x:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n' > "${r}/.github/workflows/ci.yml"
+printf 'on: push\njobs:\n  x:\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4\n' > "${r}/.github/workflows/ci.yml"
 cat > "${r}/README.md" <<'MD'
 [![CI](https://github.com/o/r/actions/workflows/ci.yml/badge.svg)](x)
 [![Scorecard](https://api.scorecard.dev/projects/github.com/o/r/badge)](x)
-[![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/o/r)
+[![DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/o/r)
 ![demo](docs/demo.gif)
 ## Why this, not X
 MD
 out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
-    "PASS why this, not X" "PASS demo image"; do
+    "PASS why this, not X" "PASS demo image" "PASS codeql workflow"; do
     [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"
 done
+
+# --- 5: deepwiki.com/badge.svg does not render through GitHub's proxy ---------
+sed -i.bak 's#https://img.shields.io/badge/Ask-DeepWiki-blue#https://deepwiki.com/badge.svg#' "${r}/README.md"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"GAP  deepwiki badge"* ]] || fail "deepwiki.com/badge.svg not flagged: ${out}"
 
 echo "PASS: showcase_test"

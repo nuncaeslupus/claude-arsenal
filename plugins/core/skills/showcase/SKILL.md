@@ -51,7 +51,8 @@ Do these by hand; the audit only checks they exist.
 - **Badges row** at the top of the README: CI (the workflow's own
   `badge.svg`, so it turns red when the build does), Scorecard
   (`api.scorecard.dev/projects/github.com/OWNER/REPO/badge`), DeepWiki
-  (`deepwiki.com/badge.svg`), OpenSSF Best Practices
+  (`img.shields.io/badge/Ask-DeepWiki-blue`; `deepwiki.com/badge.svg` does not
+  render through GitHub's image proxy), OpenSSF Best Practices
   (`bestpractices.dev/projects/<id>/badge`), Context7 (a shields.io link badge to
   `context7.com/OWNER/REPO`; Context7 has no badge of its own), licence, release.
   Live badges only.
@@ -60,6 +61,8 @@ Do these by hand; the audit only checks they exist.
   lint gate, every `noqa` with a true reason, and one property-based fuzz test
   (hypothesis / fast-check) on the code that parses untrusted input. Parsers of
   XML from users refuse `<!DOCTYPE`/`<!ENTITY` before ElementTree runs.
+- **CodeQL** (`github/codeql-action`, pinned, `build-mode: none`) on push and
+  pull request: Scorecard's SAST check scores 0 without it.
 - **A first tagged release**: Best Practices `version_tags` stays unmet until one
   exists.
 - **"Why this, not X"** section: a table of the real alternatives, what each
@@ -91,6 +94,10 @@ session can do the first two after the owner signs up once; otherwise list them.
 - PyPI trusted publishing, if the project ships a package.
 
 ## Gotchas
+
+- **Scorecard checks only the owner can raise**: Code-Review (every merge needs
+  an approval by someone other than the author), Branch-Protection (settings),
+  Contributors. Report them; no file fixes them.
 
 - **A badge for a workflow that does not exist is dead.** `audit` checks the
   README badge points at a workflow file that is present.

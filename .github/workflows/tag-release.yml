@@ -27,9 +27,7 @@ on:
     - cron: "17 6 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  actions: write  # read ci.yml's conclusion, and start it on the recovery path
+permissions: {}
 
 # Serialize tag creation so two quick pushes to main can't race the same ref.
 concurrency:
@@ -45,6 +43,9 @@ jobs:
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: write  # read ci.yml's conclusion, and start it on the recovery path
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
