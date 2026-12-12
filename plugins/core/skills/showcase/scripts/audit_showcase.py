@@ -121,7 +121,8 @@ def audit(root: Path) -> list[Result]:
         "no OpenSSF Scorecard badge in the README",
     )
     add(
-        "deepwiki.com" in readme.lower() and "deepwiki.com/badge.svg" not in readme.lower(),
+        bool(re.search(r"https://deepwiki\.com/", readme, re.I))
+        and not re.search(r"deepwiki\.com/badge\.svg", readme, re.I),
         "deepwiki badge",
         "in README",
         "no working DeepWiki badge in the README: deepwiki.com/badge.svg does not render"
