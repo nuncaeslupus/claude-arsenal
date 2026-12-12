@@ -51,7 +51,17 @@ Do these by hand; the audit only checks they exist.
 - **Badges row** at the top of the README: CI (the workflow's own
   `badge.svg`, so it turns red when the build does), Scorecard
   (`api.scorecard.dev/projects/github.com/OWNER/REPO/badge`), DeepWiki
-  (`deepwiki.com/badge.svg`), licence, release. Live badges only.
+  (`deepwiki.com/badge.svg`), OpenSSF Best Practices
+  (`bestpractices.dev/projects/<id>/badge`), Context7 (a shields.io link badge to
+  `context7.com/OWNER/REPO`; Context7 has no badge of its own), licence, release.
+  Live badges only.
+- **Security lint and fuzzing**, which the Best Practices criteria ask for:
+  ruff `S` rules (or `eslint-plugin-security` / Biome's security group) in the
+  lint gate, every `noqa` with a true reason, and one property-based fuzz test
+  (hypothesis / fast-check) on the code that parses untrusted input. Parsers of
+  XML from users refuse `<!DOCTYPE`/`<!ENTITY` before ElementTree runs.
+- **A first tagged release**: Best Practices `version_tags` stays unmet until one
+  exists.
 - **"Why this, not X"** section: a table of the real alternatives, what each
   does better, and an honest *pick X instead when* row for each. A table that
   never recommends a rival reads as marketing and is ignored.
@@ -63,13 +73,20 @@ Do these by hand; the audit only checks they exist.
   to the README and docs a model should read first. Keep `AGENTS.md` short.
 - **Pin every action** to a 40-character SHA with the tag in a trailing comment.
 
-## Manual, owner-only
+## Through the owner's browser, or owner-only
 
-None of these has an API a session can use; list them for the owner.
+None of these has an API. With a browser extension signed in as the owner, a
+session can do the first two after the owner signs up once; otherwise list them.
 
-- OpenSSF Best Practices badge: register at bestpractices.dev, add the badge;
-  `claude-arsenal/references/secure-development.md` covers the security criteria.
-- Request indexing at context7.com and deepwiki.com.
+- OpenSSF Best Practices: on bestpractices.dev, POST `project[repo_url]` to
+  `/en/projects`, then fill the passing form (`project[<criterion>_status]` and
+  `_justification` fields, `commit=Submit (and exit)`) with `fetch` and
+  `FormData` from the page, one project per script call; read the result from
+  `/en/projects/<id>.json` (`badge_percentage_0`). Cite
+  `claude-arsenal/references/secure-development.md` for `know_secure_design` and
+  `know_common_errors`.
+- Request indexing at context7.com and deepwiki.com. DeepWiki's notify field
+  wants an email: use the owner's only with their consent.
 - Upload the social preview image (Settings → General).
 - PyPI trusted publishing, if the project ships a package.
 
