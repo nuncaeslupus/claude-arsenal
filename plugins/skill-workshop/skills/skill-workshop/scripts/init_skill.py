@@ -44,7 +44,7 @@ NAME_REGEX = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 def _generate_canary(skill_name: str) -> str:
     today = datetime.now(UTC).strftime("%Y-%m-%d")
     # 64-bit random suffix + 32-bit cwd hash for cross-machine uniqueness.
-    cwd_hash = hashlib.md5(str(Path.cwd()).encode("utf-8")).hexdigest()[:8]
+    cwd_hash = hashlib.md5(str(Path.cwd()).encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
     suffix = secrets.token_hex(8)
     return f"{skill_name}-loaded-{today}-{cwd_hash}-{suffix}"
 

@@ -311,7 +311,9 @@ def slug(text: str) -> str:
     text_slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     if text_slug:
         return text_slug
-    return "doc-" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]  # a name, not a signature
+    return (
+        "doc-" + hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
+    )  # a name, not a signature
 
 
 def parse_doc(raw: str) -> tuple[str, str, list[dict]]:
@@ -672,7 +674,7 @@ def infer_title(cwd: Path) -> str:
         name = match.group(1) if match else ""
         if name:
             return name.replace("-", " ").replace("_", " ").title()
-    except Exception:
+    except Exception:  # noqa: S110  # the git remote is only a nicer title; fall back to the dir name
         pass
     return cwd.name.replace("-", " ").replace("_", " ").title()
 
