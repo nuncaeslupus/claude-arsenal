@@ -259,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
 
         for line in downloads_warnings(Path.cwd()):
             print(f"query_status: {line}", file=sys.stderr)
-    except Exception:
+    except Exception:  # noqa: S110  # optional board line; a failure must not break the board
         pass
 
     # Resolved once, for the whole board. Both sites below used to rescan
@@ -440,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
         ideas = summary_line(Path.cwd() / "status" / "ideas.md")
         if ideas:
             print(ideas)
-    except Exception:
+    except Exception:  # noqa: S110  # optional board line; a failure must not break the board
         pass
 
     # Open items waiting for an answer (arsenal/evidence/open.jsonl), as one line;
@@ -451,7 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         line = open_items_line()
         if line:
             print(line)
-    except Exception:
+    except Exception:  # noqa: S110  # optional board line; a failure must not break the board
         pass
 
     if _report(notes, warnings, problems, fail_on_problems=args.fail_on_problems):

@@ -18,7 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.48.0] - 2026-12-12
+## [5.48.1] - 2026-12-12
+
+- **Fixed**: the issue-board scripts no longer crash on an issue whose `labels` field is
+  missing, not a list, or holds a label object without a `name`; such labels are ignored.
+  Suppression comments and `usedforsecurity=False` on non-security hashes only, from enabling
+  ruff's bandit rules in this repo.
+ - 2026-12-12
 
 - **Added**: `claude-arsenal/references/secure-development.md`, generic secure-development
   guidance: the Saltzer and Schroeder design principles, a checklist of common error classes

@@ -73,7 +73,7 @@ HOME_PATH_REGEX = re.compile(
 SCRIPT_PATH_REGEX = re.compile(r"(?<![\w/.\-])([\w][\w./-]+\.(?:py|sh))(?!\w)")
 CONTAINER_PATH_PREFIXES = (
     "/app/",
-    "/tmp/",
+    "/tmp/",  # noqa: S108  # a path prefix to recognise in prose, never opened
     "/usr/",
     "/bin/",
     "/var/",
