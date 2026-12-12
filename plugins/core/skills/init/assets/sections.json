@@ -51,6 +51,18 @@
       ]
     },
     {
+      "name": "extension",
+      "default": false,
+      "core": false,
+      "blurb": "releasing browser extensions to the Chrome Web Store and Firefox Add-ons",
+      "skills": [
+        {
+          "name": "extension-release",
+          "description": "Publishes a browser extension version to the Chrome Web Store and Firefox Add-ons (AMO) via their APIs. Use when the user wants an extension released to the stores. Not for PyPI or building the extension."
+        }
+      ]
+    },
+    {
       "name": "extract",
       "default": false,
       "core": false,
