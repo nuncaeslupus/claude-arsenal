@@ -18,6 +18,10 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.49.0] - 2026-12-12
+
+- **Every returned notes export now has to be baked.** `reader_check.py reviewed` exits 1 when a notes export (`<repo>-<doc>-v<N>-<stamp>-notes.md|zip`, at any path, not only spec/plan folders) has no `<repo>-<doc>-v<N>-*-reviewed.md` beside it, and prints the `create_reader.py --notes … --bake` command. `reader_check.py branch` runs the same check, so a `host-gate` or `ship` that already calls it gets it for free. `--index <file>` also fails on a `-reviewed.md` your page of review rounds does not link. The session-start board names each unbaked export. Until now the bake was a rule in `annotatable-reader.md` that nothing checked, and a review whose document moved on without one could only be rebuilt from history.
+
 ## [5.48.0] - 2026-12-12
 
 - **Added**: `claude-arsenal/references/secure-development.md`, generic secure-development

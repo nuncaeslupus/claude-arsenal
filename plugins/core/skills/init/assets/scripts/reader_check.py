@@ -16,6 +16,13 @@ the check keys on the path, not on who wrote it.
                                          changed since REF (default: the remote
                                          default branch) has no reader generated
                                          from its current content.
+    reader_check.py reviewed [--base REF] [--all] [--index FILE]
+                                         Exit 1 when a notes export (any path,
+                                         `<repo>-<doc>-v<N>-<stamp>-notes.md|zip`)
+                                         has no `<repo>-<doc>-v<N>-*-reviewed.md`
+                                         beside it, or, with --index, a
+                                         -reviewed.md that FILE does not link.
+                                         `branch` runs this check too.
     reader_check.py downloads [--all]    Reviewer exports sitting in a Downloads
                                          folder that this repo does not track.
                                          Exit 0 always.
@@ -55,6 +62,10 @@ META_RE = re.compile(r'<meta name="arsenal-source-sha256" content="([0-9a-f ]*)"
 # carry pictures.
 EXPORT_RE = re.compile(r"^(?P<prefix>.+)-(?:spec|plan)-notes-.+\.md$")
 DATED_EXPORT_RE = re.compile(r"^(?P<stem>.+)-v\d+-\d{4}-\d{2}-\d{2}(?:-\d{4})?-notes\.(?:md|zip)$")
+# The same name split at the stamp: `<repo>-<doc>-v<N>` is what an export and its
+# `--bake`d copy share — the export is stamped when it was exported, the reviewed
+# copy when it was baked.
+EXPORT_DOC_RE = re.compile(r"^(?P<doc>.+-v\d+)-\d{4}-\d{2}-\d{2}(?:-\d{4})?-notes\.(?:md|zip)$")
 # Localized names a desktop gives the Downloads folder, beside whatever
 # `xdg-user-dir DOWNLOAD` and XDG_DOWNLOAD_DIR report.
 DOWNLOAD_NAMES = ("Downloads", "Download", "Descargas", "Téléchargements", "Scaricati")
@@ -184,14 +195,7 @@ def _default_base(root: Path) -> str | None:
 
 
 def _changed_docs(root: Path, base: str | None, all_docs: bool) -> list[str]:
-    names: set[str] = set()
-    if all_docs or base is None:
-        names.update((_git(root, "ls-files") or "").splitlines())
-    else:
-        names.update((_git(root, "diff", "--name-only", f"{base}...HEAD") or "").splitlines())
-        names.update((_git(root, "diff", "--name-only", "HEAD") or "").splitlines())
-    names.update((_git(root, "ls-files", "--others", "--exclude-standard") or "").splitlines())
-    return sorted(n for n in names if n and is_doc(n) and (root / n).is_file())
+    return [n for n in _changed_files(root, base, all_docs) if is_doc(n)]
 
 
 def _changed_at(root: Path, rel: str) -> float:
@@ -228,7 +232,7 @@ def reader_status(root: Path, rel: str) -> tuple[bool, str]:
     return False, f"{', '.join(existing)} built from an older version"
 
 
-def branch(root: Path, base: str | None, all_docs: bool) -> int:
+def branch(root: Path, base: str | None, all_docs: bool, index: str | None = None) -> int:
     top = _git(root, "rev-parse", "--show-toplevel")
     if top is None:
         print("reader_check: not a git repository", file=sys.stderr)
@@ -236,6 +240,13 @@ def branch(root: Path, base: str | None, all_docs: bool) -> int:
     root = Path(top.strip())
     if base is None and not all_docs:
         base = _default_base(root)
+    unbaked = reviewed(root, base, all_docs, index)
+    if unbaked:
+        print(
+            f"reader_check: {unbaked} review record(s) incomplete; bake each export before "
+            "the document moves on and commit it with the export"
+            + (f", linked from {index}" if index else "")
+        )
     docs = _changed_docs(root, base, all_docs)
     stale = []
     for rel in docs:
@@ -244,7 +255,7 @@ def branch(root: Path, base: str | None, all_docs: bool) -> int:
             stale.append((rel, why))
     if not stale:
         print(f"reader_check: {len(docs)} spec/plan document(s) checked, every reader current")
-        return 0
+        return 1 if unbaked else 0
     for rel, why in stale:
         print(f"  ✗ {rel}: {why} — regenerate: {regenerate_command(rel)}")
     print(
@@ -252,6 +263,68 @@ def branch(root: Path, base: str | None, all_docs: bool) -> int:
         "regenerate, hand the HTML over, and commit it with the document"
     )
     return 1
+
+
+# ---------------------------------------------------------------- reviewed copies
+
+
+def _changed_files(root: Path, base: str | None, all_files: bool) -> list[str]:
+    names: set[str] = set()
+    if all_files or base is None:
+        names.update((_git(root, "ls-files") or "").splitlines())
+    else:
+        names.update((_git(root, "diff", "--name-only", f"{base}...HEAD") or "").splitlines())
+        names.update((_git(root, "diff", "--name-only", "HEAD") or "").splitlines())
+    names.update((_git(root, "ls-files", "--others", "--exclude-standard") or "").splitlines())
+    return sorted(n for n in names if n and (root / n).is_file())
+
+
+def unbaked_exports(root: Path, files: list[str]) -> list[str]:
+    """Notes exports, at any path, with no `--bake`d `-reviewed.md` beside them.
+
+    The export is the review; the reviewed copy is how anyone reads it later. A
+    document bumped without one can only be rebuilt from history, so the bake
+    is due the moment the export lands, whatever folder the document lives in.
+    """
+    missing = []
+    for rel in files:
+        m = EXPORT_DOC_RE.match(PurePosixPath(rel).name)
+        if m is None:
+            continue
+        folder = (root / rel).parent
+        if not any(folder.glob(f"{glob.escape(m.group('doc'))}-*-reviewed.md")):
+            missing.append(rel)
+    return missing
+
+
+def unindexed_reviewed(root: Path, files: list[str], index: str) -> list[str]:
+    """`-reviewed.md` copies the host's index of review rounds does not link."""
+    path = root / index
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return [
+        rel for rel in files if rel.endswith("-reviewed.md") and PurePosixPath(rel).name not in text
+    ]
+
+
+def bake_command(rel: str) -> str:
+    return (
+        "python3 claude-arsenal/scripts/create_reader.py --input <the document as reviewed> "
+        f"--notes {rel} --bake --output-dir {PurePosixPath(rel).parent}"
+    )
+
+
+def reviewed(root: Path, base: str | None, all_files: bool, index: str | None) -> int:
+    """Print what is missing; return the number of problems (0 clean)."""
+    files = _changed_files(root, base, all_files)
+    problems = 0
+    for rel in unbaked_exports(root, files):
+        problems += 1
+        print(f"  ✗ {rel}: no reviewed copy — bake it: {bake_command(rel)}")
+    if index:
+        for rel in unindexed_reviewed(root, files, index):
+            problems += 1
+            print(f"  ✗ {rel}: not linked from {index}")
+    return problems
 
 
 # ---------------------------------------------------------------- downloads
@@ -366,6 +439,11 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("branch", help="fail on a spec/plan changed without a current reader")
     b.add_argument("--base", help="ref to diff against (default: the remote default branch)")
     b.add_argument("--all", action="store_true", help="check every spec/plan, changed or not")
+    b.add_argument("--index", help="file that must link every -reviewed.md (e.g. a reviews page)")
+    r = sub.add_parser("reviewed", help="fail on a notes export with no reviewed copy")
+    r.add_argument("--base", help="ref to diff against (default: the remote default branch)")
+    r.add_argument("--all", action="store_true", help="check every export, changed or not")
+    r.add_argument("--index", help="file that must link every -reviewed.md (e.g. a reviews page)")
     d = sub.add_parser("downloads", help="reviewer exports left in a Downloads folder")
     d.add_argument("--all", action="store_true", help="any project's exports, not only this one's")
     args = parser.parse_args(argv)
@@ -373,7 +451,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "hook":
         return hook(sys.stdin.read())
     if args.cmd == "branch":
-        return branch(root, args.base, args.all)
+        return branch(root, args.base, args.all, args.index)
+    if args.cmd == "reviewed":
+        top = _git(root, "rev-parse", "--show-toplevel")
+        if top is None:
+            print("reader_check: not a git repository", file=sys.stderr)
+            return 2
+        root = Path(top.strip())
+        base = args.base or (None if args.all else _default_base(root))
+        n = reviewed(root, base, args.all, args.index)
+        ok = "every notes export has its reviewed copy"
+        print(f"reader_check: {n} review record(s) incomplete" if n else f"reader_check: {ok}")
+        return 1 if n else 0
     for line in downloads_warnings(root, args.all):
         print(f"  ⚠ {line}")
     return 0
