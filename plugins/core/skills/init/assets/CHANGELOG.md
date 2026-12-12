@@ -18,6 +18,16 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.48.0] - 2026-12-12
+
+- **Added**: `claude-arsenal/references/secure-development.md`, generic secure-development
+  guidance: the Saltzer and Schroeder design principles, a checklist of common error classes
+  (injection, path traversal, deserialisation, SSRF, access control, secrets, randomness, TLS,
+  dependencies) with the check for each, tooling (security linters, fuzzing, secret scanning,
+  Scorecard) and a map to the OpenSSF Best Practices security criteria. `pre-pr-review.md`,
+  the `review` skill's security step and `showcase` now point to it; `AGENTS.md` gains one
+  table row.
+
 ## [5.47.1] - 2026-12-12
 
 - **Fixed**: `showcase` skill tightened after its rubric review. The description now names

@@ -30,6 +30,7 @@ If engineering standards exist in the host repo (a project-level engineering-sta
 - [ ] Code conventions (naming, async patterns, type hints, no hardcoded secrets)
 - [ ] API versioning (backwards compatible? New version if breaking?)
 - [ ] Security (auth on new endpoints, input validation, audit logging, no sensitive data in logs)
+- [ ] For untrusted input, auth, subprocess, files or network, walk `claude-arsenal/references/secure-development.md`
 - [ ] Configuration (URLs via env vars, safe defaults)
 
 ### Step 3: Check functional correctness
