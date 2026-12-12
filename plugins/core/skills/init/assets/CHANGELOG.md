@@ -18,6 +18,12 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.51.1] - 2026-12-12
+
+- `showcase` SKILL.md: pin actions to the commit SHA (`^{}`), not the annotated
+  tag object; Scorecard rejects tag-object pins as an "imposter commit" and the
+  badge then reads "invalid repo path".
+
 ## [5.51.0] - 2026-12-12
 
 - `showcase` audit adds five checks: `badge targets` (a repo-keyed badge naming
