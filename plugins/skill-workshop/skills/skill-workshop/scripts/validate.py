@@ -170,6 +170,9 @@ CANONICAL_ARGS = {
     "--dry-run",
     "--fail-on-gaps",
     "--contributions",
+    # Project metadata written into scaffolded files (showcase).
+    "--description",
+    "--license",
     "--force",
     # Output / verbosity
     "--json",

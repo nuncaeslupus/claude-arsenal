@@ -1,0 +1,8 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "claude-arsenal",
+  "description": "Claude Code plugin marketplace for spec-driven work: specs before code, tests before implementations, and a gated task queue several agents can share.",
+  "folders": ["docs"],
+  "excludeFolders": ["tests", "docs/research", "docs/design", "node_modules", ".github", ".claude"],
+  "excludeFiles": ["CHANGELOG.md"]
+}

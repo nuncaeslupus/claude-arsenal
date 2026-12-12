@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use claude-arsenal, please cite it as below."
+type: software
+title: claude-arsenal
+abstract: "Claude Code plugin marketplace for spec-driven work: specs before code, tests before implementations, and a gated task queue several agents can share."
+authors:
+  - alias: nuncaeslupus
+repository-code: "https://github.com/nuncaeslupus/claude-arsenal"
+license: MIT

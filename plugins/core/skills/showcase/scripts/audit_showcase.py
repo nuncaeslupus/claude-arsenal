@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""audit_showcase.py — is a public repo visibly well built? Offline, stdlib only.
+
+    audit_showcase.py audit    --repo-path . [--json] [--fail-on-gaps]
+    audit_showcase.py scaffold --repo-path . [--repo OWNER/REPO] [--description S]
+                               [--license ID] [--author NAME]
+
+`audit` prints one line per check: PASS, GAP (a missing file or signal) or NOTE
+(a judgement the script cannot make). `scaffold` writes the missing files from
+`assets/` and never overwrites. Security settings are public-ready's job and
+description/topics/licence/releases are repo_health.py's; neither is repeated.
+
+Exit: 0 ok, 1 gaps with --fail-on-gaps, 2 usage error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+SHA40 = re.compile(r"^[0-9a-f]{40}$")
+USES = re.compile(r"^\s*-?\s*uses:\s*['\"]?([^\s'\"#]+)")
+Result = tuple[str, str, str]  # level, check, detail
+
+
+def first_existing(root: Path, names: list[str]) -> str | None:
+    """Return the first of ``names`` (relative to root) that is a file."""
+    for n in names:
+        if (root / n).is_file():
+            return n
+    return None
+
+
+def community(root: Path, stem: str, exts: tuple[str, ...] = (".md", "")) -> str | None:
+    """Find a community file the way GitHub does: root, .github/ or docs/."""
+    names = [f"{d}{stem}{e}" for d in ("", ".github/", "docs/") for e in exts]
+    return first_existing(root, names)
+
+
+def read(root: Path, rel: str | None) -> str:
+    if not rel:
+        return ""
+    try:
+        return (root / rel).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def workflows(root: Path) -> dict[str, str]:
+    d = root / ".github" / "workflows"
+    out: dict[str, str] = {}
+    if d.is_dir():
+        for p in sorted(d.iterdir()):
+            if p.suffix in (".yml", ".yaml") and p.is_file():
+                out[p.name] = p.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
+def action_files(root: Path, wfs: dict[str, str]) -> dict[str, str]:
+    files = {f".github/workflows/{k}": v for k, v in wfs.items()}
+    d = root / ".github" / "actions"
+    if d.is_dir():
+        for p in sorted(d.rglob("action.y*ml")):
+            files[str(p.relative_to(root))] = p.read_text(encoding="utf-8", errors="replace")
+    return files
+
+
+def unpinned(files: dict[str, str]) -> list[str]:
+    bad: list[str] = []
+    for name, text in files.items():
+        for line in text.splitlines():
+            m = USES.match(line)
+            if not m:
+                continue
+            ref = m.group(1)
+            if ref.startswith("./") or ref.startswith("docker://"):
+                continue
+            if "@" not in ref or not SHA40.match(ref.rsplit("@", 1)[1]):
+                bad.append(f"{name}: {ref}")
+    return bad
+
+
+def audit(root: Path) -> list[Result]:
+    res: list[Result] = []
+
+    def add(ok: bool, check: str, good: str, gap: str) -> None:
+        res.append(("PASS" if ok else "GAP", check, good if ok else gap))
+
+    readme_name = first_existing(root, ["README.md", "README.rst", "README", "readme.md"])
+    readme = read(root, readme_name)
+    wfs = workflows(root)
+
+    # CI badge: a workflow badge in the README that points at a workflow present.
+    badges = re.findall(r"actions/workflows/([^/\s)\"']+)/badge\.svg", readme)
+    live = [b for b in badges if b in wfs]
+    if live:
+        res.append(("PASS", "ci badge", f"README badge for {live[0]}"))
+    elif badges:
+        res.append(
+            ("GAP", "ci badge", f"badge points at {badges[0]}, which is not in .github/workflows")
+        )
+    else:
+        res.append(("GAP", "ci badge", "no actions/workflows/<file>/badge.svg in the README"))
+
+    scorecard = [n for n, t in wfs.items() if "ossf/scorecard-action" in t]
+    add(
+        bool(scorecard),
+        "scorecard workflow",
+        scorecard[0] if scorecard else "",
+        "no workflow uses ossf/scorecard-action (scaffold writes one)",
+    )
+    add(
+        "api.scorecard.dev" in readme or "securityscorecards.dev" in readme,
+        "scorecard badge",
+        "in README",
+        "no OpenSSF Scorecard badge in the README",
+    )
+    add(
+        "deepwiki.com" in readme.lower(),
+        "deepwiki badge",
+        "in README",
+        "no DeepWiki badge in the README (deepwiki.com/badge.svg)",
+    )
+
+    bad = unpinned(action_files(root, wfs))
+    if not wfs:
+        res.append(("NOTE", "actions pinned", "no workflows"))
+    elif bad:
+        more = f" (+{len(bad) - 3} more)" if len(bad) > 3 else ""
+        res.append(
+            (
+                "GAP",
+                "actions pinned",
+                f"{len(bad)} not pinned to a 40-char SHA: {'; '.join(bad[:3])}{more}",
+            )
+        )
+    else:
+        res.append(("PASS", "actions pinned", "every external action is a 40-char SHA"))
+
+    for label, stem in (
+        ("CODE_OF_CONDUCT", "CODE_OF_CONDUCT"),
+        ("CONTRIBUTING", "CONTRIBUTING"),
+        ("SECURITY", "SECURITY"),
+        ("CHANGELOG", "CHANGELOG"),
+    ):
+        f = community(root, stem)
+        if label == "CHANGELOG" and not f:
+            f = community(root, "HISTORY") or community(root, "NEWS")
+        add(bool(f), label, f or "", f"no {label} file in the root, .github/ or docs/")
+
+    add((root / "CITATION.cff").is_file(), "CITATION.cff", "present", "no CITATION.cff")
+    add((root / "context7.json").is_file(), "context7.json", "present", "no context7.json")
+    if (root / "server.json").is_file():
+        add(
+            (root / "glama.json").is_file(),
+            "glama.json",
+            "present",
+            "server.json exists but no glama.json",
+        )
+    else:
+        res.append(("PASS", "glama.json", "not needed, no server.json"))
+    llms = first_existing(root, ["llms.txt", "docs/llms.txt"])
+    add(bool(llms), "llms.txt", llms or "", "no llms.txt")
+    agents = first_existing(root, ["AGENTS.md", "CLAUDE.md"])
+    add(bool(agents), "AGENTS.md/CLAUDE.md", agents or "", "neither AGENTS.md nor CLAUDE.md")
+
+    alt = re.search(
+        r"^#{1,6}\s.*(why\b.*\bnot\b|alternatives?|compared? (to|with)|\bvs\.?\s|comparison)",
+        readme,
+        re.I | re.M,
+    )
+    add(
+        bool(alt),
+        "why this, not X",
+        "section found" if alt else "",
+        "no 'Why this, not X' or alternatives heading in the README",
+    )
+
+    imgs = [
+        u
+        for u in re.findall(r"!\[[^\]]*\]\(([^)\s]+)", readme)
+        + re.findall(r"<img[^>]+src=[\"']([^\"']+)", readme, re.I)
+        if not re.search(r"badge|shields\.io|scorecard|deepwiki|codecov|/workflows/", u, re.I)
+    ]
+    add(bool(imgs), "demo image", imgs[0] if imgs else "", "no demo image or GIF in the README")
+
+    rel = [
+        n
+        for n, t in wfs.items()
+        if re.search(r"release|publish", n, re.I)
+        or re.search(r"^\s*release:|tags:|gh release|pypi-publish|npm publish", t, re.M)
+    ]
+    if not rel:
+        res.append(("NOTE", "provenance", "no release workflow found"))
+    else:
+        att = [
+            n
+            for n in rel
+            if "attest-build-provenance" in wfs[n] or "slsa-github-generator" in wfs[n]
+        ]
+        add(
+            bool(att),
+            "provenance",
+            att[0] if att else "",
+            f"release workflow {rel[0]} has no actions/attest-build-provenance step",
+        )
+
+    tdir = root / ".github" / "ISSUE_TEMPLATE"
+    has_t = (tdir.is_dir() and any(p.is_file() for p in tdir.iterdir())) or bool(
+        first_existing(root, [".github/ISSUE_TEMPLATE.md", "ISSUE_TEMPLATE.md"])
+    )
+    add(has_t, "issue templates", "present", "no .github/ISSUE_TEMPLATE/")
+    return res
+
+
+def git_remote_repo(root: Path) -> str | None:
+    try:
+        url = subprocess.run(
+            ["git", "-C", str(root), "remote", "get-url", "origin"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$", url)
+    return m.group(1) if m else None
+
+
+def render(text: str, vals: dict[str, str]) -> str:
+    for k, v in vals.items():
+        text = text.replace("{{" + k + "}}", v)
+    return text
+
+
+def json_str(s: str) -> str:
+    """Escape for the inside of a JSON or YAML double-quoted string."""
+    return json.dumps(s)[1:-1]
+
+
+def scaffold(root: Path, repo: str | None, description: str, license_id: str) -> list[str]:
+    repo = repo or git_remote_repo(root) or f"OWNER/{root.resolve().name}"
+    owner, name = repo.split("/", 1)
+    vals = {
+        "name": name,
+        "owner": owner,
+        "repo": repo,
+        "license": license_id,
+        "description": json_str(description),
+    }
+    wfs = workflows(root)
+    plan = [
+        (
+            "CODE_OF_CONDUCT.md",
+            community(root, "CODE_OF_CONDUCT"),
+            "CODE_OF_CONDUCT.md",
+            "CODE_OF_CONDUCT.md",
+        ),
+        (
+            ".github/workflows/scorecard.yml",
+            ".github/workflows"
+            if any("ossf/scorecard-action" in t for t in wfs.values())
+            else None,
+            "scorecard.yml",
+            ".github/workflows/scorecard.yml",
+        ),
+        (
+            "context7.json",
+            first_existing(root, ["context7.json"]),
+            "context7.json",
+            "context7.json",
+        ),
+        ("CITATION.cff", first_existing(root, ["CITATION.cff"]), "CITATION.cff", "CITATION.cff"),
+    ]
+    if (root / "server.json").is_file():
+        plan.append(
+            ("glama.json", first_existing(root, ["glama.json"]), "glama.json", "glama.json")
+        )
+    out: list[str] = []
+    for label, existing, asset, dest in plan:
+        if existing or (root / dest).exists():
+            out.append(f"skip   {label} (already present)")
+            continue
+        (root / dest).parent.mkdir(parents=True, exist_ok=True)
+        text = (ASSETS / asset).read_text(encoding="utf-8")
+        (root / dest).write_text(
+            render(text, vals) if asset != "CODE_OF_CONDUCT.md" else text, encoding="utf-8"
+        )
+        out.append(f"wrote  {dest}")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = p.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("audit", help="report PASS/GAP/NOTE per check")
+    a.add_argument("--repo-path", default=".")
+    a.add_argument("--json", action="store_true")
+    a.add_argument("--fail-on-gaps", action="store_true")
+    s = sub.add_parser("scaffold", help="write missing files, never overwrite")
+    s.add_argument("--repo-path", default=".")
+    s.add_argument("--repo", help="OWNER/REPO (default: origin remote)")
+    s.add_argument("--description", default="TODO: one sentence on what this project does.")
+    s.add_argument("--license", default="MIT")
+    args = p.parse_args(argv)
+    root = Path(args.repo_path)
+    if not root.is_dir():
+        print(f"error: {root} is not a directory", file=sys.stderr)
+        return 2
+    if args.cmd == "scaffold":
+        if args.repo and not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
+            print("error: --repo must be OWNER/REPO", file=sys.stderr)
+            return 2
+        print("\n".join(scaffold(root, args.repo, args.description, args.license)))
+        return 0
+    res = audit(root)
+    if args.json:
+        print(json.dumps([{"level": lv, "check": c, "detail": d} for lv, c, d in res], indent=2))
+    else:
+        for lv, c, d in res:
+            print(f"{lv:<4} {c}: {d}")
+    return 1 if args.fail_on_gaps and any(r[0] == "GAP" for r in res) else 0
+
+
+if __name__ == "__main__":
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main())

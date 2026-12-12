@@ -71,6 +71,10 @@
         {
           "name": "public-ready",
           "description": "Audits and hardens a public GitHub repo for strangers — security settings, risky workflows, release-tag rules, SECURITY and CONTRIBUTING files. Use when the user wants a repo safe or ready to share. Not for description, topics or packaging metadata."
+        },
+        {
+          "name": "showcase",
+          "description": "Audits a public repo's visible craft for people and AI tools — live badges, Scorecard, pinned actions, community files, llms.txt, context7.json, CITATION.cff, a why-this-not-X README section, a demo image — and scaffolds the missing files. Use when the user wants a repo to look well built or be found. Not for security settings or topics."
         }
       ]
     },
