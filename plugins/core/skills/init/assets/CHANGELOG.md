@@ -18,6 +18,15 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.51.3] - 2026-12-14
+
+- `arsenal-queue.yml` no longer uses `pull_request_target`. Since 2026-12-02
+  GitHub's default Actions policy blocks that event on public repositories, so
+  every merged or closed PR produced a "Run failed at startup" notification and
+  the `pr-closed` job never ran. It now runs on `pull_request: closed` (same jobs,
+  same-repository PRs only). An unedited installed copy is refreshed on the next
+  bundle update; commit it with the update.
+
 ## [5.51.2] - 2026-12-14
 
 - `session-end` handoff template: new `## Ruled out` section for approaches
