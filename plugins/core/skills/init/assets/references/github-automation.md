@@ -49,7 +49,7 @@ want of an issue, follow `AGENTS.md` § Completion.
 
 ## Ending a session is reporting, not repair
 
-`AGENTS.md` step 7 (audit open work, write a handover) is a report for the human;
+`AGENTS.md` session-start step 3 (audit open work, write a handover) is a report for the human;
 nothing the next session needs depends on it. A merged PR has already closed and
 archived its task, and an abandoned PR has released its claim, so a session that
 ends abruptly still leaves the queue correct.
