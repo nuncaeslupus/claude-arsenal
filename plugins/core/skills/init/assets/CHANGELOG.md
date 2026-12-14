@@ -24,10 +24,10 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 - **`bin/quiet_run.sh <label> -- <cmd>` keeps long command output out of the
   session's context.** The full output goes to `tmp/arsenal-logs/<label>.log`
   (gitignored); the session sees the exit code, the log path, up to 20
-  error/fail lines and the last 30 lines. Output of 60 lines or fewer prints
-  verbatim, so short runs look as before. The command's exit status is kept,
+  error/fail lines and the last 30 lines. Output of 60 lines and 8 KB or less
+  prints verbatim, so short runs look as before. The command's exit status is kept,
   which piping to `tail` loses. Tune with `ARSENAL_QUIET_MAX_LINES`,
-  `ARSENAL_QUIET_TAIL_LINES` and `ARSENAL_LOG_DIR`.
+  `ARSENAL_QUIET_MAX_BYTES`, `ARSENAL_QUIET_TAIL_LINES` and `ARSENAL_LOG_DIR`.
 - `AGENTS.md` gains one rule: run tests, builds and installs through
   `quiet_run.sh`, and read large files by outline, `grep -n`, line range or
   `jq` path rather than whole (65 tokens per turn, measured with `make context-budget`).

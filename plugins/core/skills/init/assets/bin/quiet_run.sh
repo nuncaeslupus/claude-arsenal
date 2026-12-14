@@ -10,8 +10,8 @@
 # Usage:
 #   quiet_run.sh <label> -- <command> [args...]
 #
-# Output short enough to be cheap (ARSENAL_QUIET_MAX_LINES, default 60) is
-# printed verbatim, so small runs look exactly as they would without this.
+# Output short enough to be cheap (at most ARSENAL_QUIET_MAX_LINES lines, default
+# 60, and ARSENAL_QUIET_MAX_BYTES bytes, default 8192) is printed verbatim, so small runs look exactly as they would without this.
 # Longer output prints instead:
 #   quiet_run: <label> exit=<rc>, <n> lines, full log: <path>
 #   up to 20 lines matching error/fail/traceback patterns (with line numbers)
@@ -34,6 +34,7 @@ label="$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_')"
 shift 2
 
 max="${ARSENAL_QUIET_MAX_LINES:-60}"
+max_bytes="${ARSENAL_QUIET_MAX_BYTES:-8192}"
 tail_n="${ARSENAL_QUIET_TAIL_LINES:-30}"
 
 dir="${ARSENAL_LOG_DIR:-}"
@@ -51,12 +52,14 @@ rc=0
 "$@" > "${log}" 2>&1 || rc=$?
 
 n="$(wc -l < "${log}" | tr -d ' ')"
-if (( n <= max )); then
+bytes="$(wc -c < "${log}" | tr -d ' ')"
+# The byte cap matters as much as the line cap: one minified JSON line is one line.
+if (( n <= max && bytes <= max_bytes )); then
     cat "${log}"
     exit "${rc}"
 fi
 
-echo "quiet_run: ${label} exit=${rc}, ${n} lines, full log: ${log}"
+echo "quiet_run: ${label} exit=${rc}, ${n} lines, ${bytes} bytes, full log: ${log}"
 hits="$(grep -nEi '(^|[^a-z])(error|failed|failure|fail:|traceback|panic|exception|assert)' "${log}" | head -20)"
 if [[ -n "${hits}" ]]; then
     echo "--- matches (first 20) ---"

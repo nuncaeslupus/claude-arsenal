@@ -30,10 +30,15 @@ out="$(bash "${QR}" 'long run' -- bash -c 'for i in $(seq 1 500); do echo "line 
 log="${ARSENAL_LOG_DIR}/long_run.log"
 [[ -f "${log}" ]] || fail "no log at ${log}"
 [[ "$(wc -l < "${log}")" -eq 521 ]] || fail "log is not the full output"
-grep -q "exit=1, 521 lines, full log: ${log}" <<<"${out}" || fail "missing header: ${out}"
+grep -q "exit=1, 521 lines, [0-9]* bytes, full log: ${log}" <<<"${out}" || fail "missing header: ${out}"
 grep -q "FAILED test_x" <<<"${out}" || fail "error line not surfaced"
 grep -q "^line 250$" <<<"${out}" && fail "middle of the log leaked into stdout"
 [[ "$(wc -l <<<"${out}")" -le 40 ]] || fail "summary too long: $(wc -l <<<"${out}") lines"
+
+# One huge line (minified JSON) is long by bytes, not lines: summarised.
+out="$(bash "${QR}" json -- bash -c 'printf "{\"k\":\"%s\"}\n" "$(head -c 20000 /dev/zero | tr "\\0" x)"')" || fail "json run failed"
+[[ "${#out}" -lt 2000 ]] || fail "one-line blob printed whole (${#out} chars)"
+grep -q "full log:" <<<"${out}" || fail "one-line blob not summarised"
 
 # Stdin passes through (gate_run.sh pipes its script to `bash -s`).
 out="$(echo 'echo from-stdin' | bash "${QR}" stdin -- bash -s)" || fail "stdin run failed"
