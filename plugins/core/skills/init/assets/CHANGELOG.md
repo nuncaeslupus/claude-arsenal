@@ -18,6 +18,14 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.51.2] - 2026-12-14
+
+- `session-end` handoff template: new `## Ruled out` section for approaches
+  tried and dropped, so the next session does not redo them.
+- Queue worker (`agents/worker.md`): before opening its PR, a worker that
+  dropped an approach appends `## Ruled out` to the task file, which is
+  archived with the PR. Previously only failed attempts recorded what was tried.
+
 ## [5.51.1] - 2026-12-12
 
 - `showcase` SKILL.md: pin actions to the commit SHA (`^{}`), not the annotated
