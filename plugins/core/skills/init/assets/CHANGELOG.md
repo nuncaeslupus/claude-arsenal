@@ -18,6 +18,16 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.52.2] - 2026-12-14
+
+### Changed
+- **`AGENTS.md` is ~40% smaller again.** Task format, the claim contract and
+  completion fold into one short "Completion and queue work" section; the full
+  claim outcomes table now lives in `references/claiming-internals.md` § The
+  contract, and the unlinked-PR fallback in `references/github-automation.md`
+  § Completion. The references table became a one-paragraph index with the
+  same files and triggers.
+
 ## [5.52.1] - 2026-12-14
 
 ### Changed

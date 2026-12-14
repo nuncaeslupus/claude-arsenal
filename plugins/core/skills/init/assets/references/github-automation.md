@@ -45,7 +45,8 @@ task file into `tasks/_history/` with `status: merged` in the same diff, so one
 merge closes the issue, archives the file and unblocks dependents. The body form
 fires on a merge into the default branch; the commit form survives a squash and
 closes the issue for a stacked PR when that commit lands. When it refuses for
-want of an issue, follow `AGENTS.md` § Completion.
+want of an issue, pass `ARSENAL_TASK_ISSUE=<n>` or run `handle_sync.py`, not
+`ARSENAL_ALLOW_UNLINKED_PR=1`.
 
 ## Ending a session is reporting, not repair
 

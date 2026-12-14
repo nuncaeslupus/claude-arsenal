@@ -1,6 +1,6 @@
 # Claude Arsenal
 
-<!-- claude-arsenal v5.52.1 — imported via @claude-arsenal/AGENTS.md -->
+<!-- claude-arsenal v5.52.2 — imported via @claude-arsenal/AGENTS.md -->
 
 This file is in context on every turn, so it holds only what a session needs before it
 knows what kind of session it is. The rest lives in `claude-arsenal/references/`: plain
@@ -52,54 +52,18 @@ At the start of every session (fresh start, context compaction, or cold restart)
 
 ---
 
-## Task format
+## Completion and queue work
 
-A task is a file — `arsenal/tasks/<id>.md` — with front matter (`id`, `title`, optional
-`label`, `priority`, `deps`, `requires`, `tags`, `workspace`, `max-attempts`) and an
-`## Acceptance gate` section. `/queue-add` writes one; a full example is in
-`claude-arsenal/references/state-layout.md` § Task format.
-
-Task files are read from the **default branch**, so every agent computes the same order.
-`deps` is the build order; `priority` encodes task size only (S=10, M=5, L=1, larger runs
-sooner). The gate must be a fenced ` ```bash ` block — prose and inline commands never run
-— and it is fixed for the life of the task: a task's own PR cannot amend it.
-→ `claude-arsenal/references/evidence-gates.md`
-
----
-
-## Claiming — the contract
-
-GitHub decides a claim: creating a ref is a compare-and-swap, so exactly one caller wins.
-
-```bash
-bash claude-arsenal/bin/claim_task.sh <task-id>
-#   won <ref>   → yours; proceed
-#   lost        → someone else has it; take the next task (normal, not an error)
-#   manual …    → no scriptable channel: make that exact call with your GitHub tools;
-#                 201 = won, 422 = lost
-#   error:      → misconfiguration; stop and surface it
-```
-
-Obey the result: claiming another ref, pushing `-u`, or bumping the attempt number to win
-recreates the double-claims this prevents. After winning, self-assign, add
-`arsenal:claimed`, and comment with the session id from `CLAUDE_CODE_REMOTE_SESSION_ID`
-(falling back to `CLAUDE_CODE_SESSION_ID`); never invent one.
-→ `claude-arsenal/references/claiming-internals.md`
-
----
-
-## Completion — merging is the update
-
-Every change reaches the default branch through a PR, ad hoc work included; never push to
-it directly. Open a task's PR with `open_task_pr.sh`: it writes `Closes #<issue>` and
-archives the task file in the same diff, so the merge alone finishes the task. If it
-refuses for want of an issue, pass `ARSENAL_TASK_ISSUE=<n>` or run `handle_sync.py` —
-not `ARSENAL_ALLOW_UNLINKED_PR=1`.
-
-Before merging, run `bash claude-arsenal/bin/merge_ready.sh <pr>`: it checks what the
-host's `merge-policy` requires against the head SHA. Exit 0 means merge, without asking
-the user a question the host already answered.
-→ `claude-arsenal/references/github-automation.md`
+- Every change reaches the default branch through a PR, ad hoc work included; never push
+  to it directly.
+- A task is `arsenal/tasks/<id>.md`, read from the default branch; its gate is a fenced
+  ` ```bash ` block, fixed for the task's life → `claude-arsenal/references/state-layout.md`
+  § Task format, `claude-arsenal/references/evidence-gates.md`.
+- Claim with `bash claude-arsenal/bin/claim_task.sh <id>` and obey its result: `lost` means
+  take the next task, never retry to win → `claude-arsenal/references/claiming-internals.md`.
+- Open a task's PR with `open_task_pr.sh` (it writes `Closes #<issue>`). Before merging, run
+  `bash claude-arsenal/bin/merge_ready.sh <pr>`: exit 0 means merge, without asking the user
+  → `claude-arsenal/references/github-automation.md`
 
 ---
 
@@ -115,22 +79,22 @@ renders one, never hand-drawn SVG or ASCII art → `claude-arsenal/references/di
 
 ## References — read the one you need, when you need it
 
-| File | Read it when |
-|---|---|
-| `references/worker-loop.md` | Dispatching workers |
-| `references/orchestrator-tick.md` | Running the board unattended |
-| `references/queue-seeding.md` | The queue is empty, or filed issues need importing |
-| `references/evidence-gates.md` | Writing or trusting a gate |
-| `references/claiming-internals.md` | A claim misbehaves |
-| `references/github-automation.md` | Completing work or ending a session (Actions minutes short → `references/ci-minutes.md`) |
-| `references/quota-governance.md` | The loop stopped before dispatch |
-| `references/pre-pr-review.md` | About to open a PR |
-| `references/lean-code.md` | Implementing a task, or reviewing a diff for code it did not need |
-| `references/secure-development.md` | Code touches untrusted input, auth, subprocess, files, network or secrets |
-| `references/digest.md` | A PR opened or got a new head; ending a session; digest decisions came back |
-| `references/performance-tuning.md` | The loop feels slow, or an `ARSENAL_*` knob is needed |
-| `references/state-layout.md` | Looking up where a file lives, what a task state means, or the task-file format |
-| `references/repo-housekeeping.md` | Choosing a license, or publishing a package |
-| `references/annotatable-reader.md` | Handing over a spec or plan |
-| `references/capability-map.md` | A task looks like something a skill would do |
-| `references/helmwork.md` | Planning a milestone, building a tool, or after the person corrects something |
+Paths under `claude-arsenal/`:
+
+- `references/worker-loop.md`: dispatching workers
+- `references/orchestrator-tick.md`: running the board unattended
+- `references/queue-seeding.md`: empty queue or filed issues to import
+- `references/evidence-gates.md`: writing or trusting a gate
+- `references/claiming-internals.md`: a claim misbehaves
+- `references/github-automation.md`: completing work, ending a session (`references/ci-minutes.md` when Actions minutes are short)
+- `references/quota-governance.md`: the loop stopped before dispatch
+- `references/pre-pr-review.md`: about to open a PR
+- `references/lean-code.md`: implementing or reviewing a diff
+- `references/secure-development.md`: untrusted input, auth, subprocess, files, network, secrets
+- `references/digest.md`: a PR opened or got a new head, session end, digest decisions back
+- `references/performance-tuning.md`: slow loop or an `ARSENAL_*` knob
+- `references/state-layout.md`: file locations, task states and format
+- `references/repo-housekeeping.md`: license or publishing
+- `references/annotatable-reader.md`: handing over a spec or plan
+- `references/capability-map.md`: a task looks like a skill's job
+- `references/helmwork.md`: planning a milestone, building a tool, or after a correction
