@@ -424,7 +424,7 @@ echo "${plan}" | grep >/dev/null '#70' || fail "the note must name the issue to 
 echo "PASS: a suppressed handle is reported by the unattended planner"
 
 # --- a fork PR decides nothing about this queue (#265, #302) ----------------
-# The workflow calling this runs on `pull_request_target` with `issues: write`,
+# The workflow calling this runs on a closed PR with `issues: write`,
 # and task identity comes from `head.ref` and the PR body — both of which a fork
 # author writes. Without a head-repo check, a fork PR closed without merging
 # reaches `release-claim` and strips a claim another session legitimately holds.
@@ -796,16 +796,18 @@ text = open(sys.argv[1], encoding="utf-8").read()
 on = text.split("\non:\n", 1)[1].split("\nconcurrency:", 1)[0]
 jobs = text.split("\njobs:\n", 1)[1]
 problems = []
-for event in ("pull_request_target:", "pull_request:", "push:", "schedule:", "workflow_dispatch:"):
+for event in ("pull_request:", "push:", "schedule:", "workflow_dispatch:"):
     if f"\n  {event}" not in "\n" + on:
         problems.append(f"trigger {event} dropped — a job still reads it")
-if "types: [closed]" not in on:
-    problems.append("pull_request_target must stay types: [closed]")
+if "pull_request_target" in on:
+    problems.append("pull_request_target is blocked on public repos by GitHub's default policy: every run fails at startup")
+if not re.search(r"pull_request:\n    types: \[[^]]*\bclosed\b", on):
+    problems.append("pull_request must include closed, or pr-closed never runs")
 if "ready_for_review" not in on:
     problems.append("pull_request must include ready_for_review, or a draft's guard never runs")
 if "paths: ['arsenal/tasks/**']" not in on:
     problems.append("push must stay path-filtered to task files")
-if "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" not in text:
+if "cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}" not in text:
     problems.append("only the read-only pull_request guard may be cancelled by a newer run")
 names = re.findall(r"^  ([a-z-]+):\n", jobs, re.MULTILINE)
 timed = re.findall(r"^    timeout-minutes: \d+$", jobs, re.MULTILINE)
