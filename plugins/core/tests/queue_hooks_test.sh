@@ -813,6 +813,14 @@ names = re.findall(r"^  ([a-z-]+):\n", jobs, re.MULTILINE)
 timed = re.findall(r"^    timeout-minutes: \d+$", jobs, re.MULTILINE)
 if len(timed) != len(names):
     problems.append(f"{len(names)} jobs but {len(timed)} timeout-minutes")
+if "github.event.action == 'closed' && 'closed' || 'open'" not in text:
+    problems.append("closed runs need their own concurrency group, or a reopen cancels pr-closed")
+pr_closed = ("\n" + jobs).split("\n  pr-closed:\n", 1)[1].split("\n  sync-handles:\n", 1)[0]
+guard = jobs.split("\n  keyword-guard:\n", 1)[1]
+if "github.event.action == 'closed'" not in pr_closed:
+    problems.append("pr-closed must run only on closed events")
+if "github.event.action != 'closed'" not in guard:
+    problems.append("keyword-guard must not run on closed events")
 if "!github.event.pull_request.draft" not in jobs:
     problems.append("keyword-guard must skip draft PRs")
 print("\n".join(problems) or "ok")

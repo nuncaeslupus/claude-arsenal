@@ -37,7 +37,10 @@
 # Permissions: `issues: write` to close/label/comment on task issues,
 # `contents: write` so pr-closed can archive a merged task file that its PR did
 # not archive itself, and so sweep-claims can delete a finished task's claim ref.
-# It never checks out or runs code from a pull request.
+# It never checks out or runs a pull request's code: every job checks out a base
+# branch. (Under `pull_request` the workflow file itself is read from the PR, but
+# a fork PR's run gets a read-only token, and a same-repository branch's author
+# already has write access.)
 #
 # Why not `pull_request_target`. Since 2026-12-02 GitHub's default Actions policy
 # blocks that event on public repositories: every run of a workflow that listed it
@@ -45,6 +48,9 @@
 # "Run failed at startup" notice and pr-closed never ran. `pull_request` gives a
 # same-repository PR the token the `permissions:` below ask for, and pr-closed only
 # acts on same-repository PRs; a fork PR gets a read-only token and is skipped.
+# `pull_request` does not run for a PR with merge conflicts, so a conflicted task
+# PR closed without merging is not released here; sweep-claims releases it on
+# its daily run once the claim is a day old.
 
 name: arsenal queue
 
@@ -73,8 +79,8 @@ jobs:
     name: close or release the task
     # Only PRs that could belong to a task: every other closed PR in the repo
     # would otherwise pay for a checkout to be told it is not one.
-    # The head-repo check is load-bearing, not hygiene: this job runs with
-    # `issues: write`, and both signals below —
+    # The head-repo check stays as defence in depth (a fork run's token is
+    # read-only anyway): this job runs with `issues: write`, and both signals below —
     # the head ref and the PR body — are things a fork author writes. Without
     # it, a fork PR closed without merging reaches `release-claim` and strips
     # a claim another session legitimately holds.
