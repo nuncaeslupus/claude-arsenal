@@ -1,6 +1,6 @@
 # Claude Arsenal
 
-<!-- claude-arsenal v5.52.0 — imported via @claude-arsenal/AGENTS.md -->
+<!-- claude-arsenal v5.52.1 — imported via @claude-arsenal/AGENTS.md -->
 
 This file is in context on every turn, so it holds only what a session needs before it
 knows what kind of session it is. The rest lives in `claude-arsenal/references/`: plain
@@ -16,20 +16,15 @@ them. `claude-arsenal/` is the vendored bundle and never moves.
 - **Helmwork is the method.** The person decides; the AI builds, verifies, and brings what
   is doubtful with evidence; every correction leaves a test, check or rule.
   → `claude-arsenal/references/helmwork.md`
-- **Finish the task.** On an unattended run, carry the work through to its end; put status
-  notes alongside the next tool call rather than ending the turn on them. Stop only when
-  blocked or before a risky or irreversible action. When the request is a question or a
-  problem description, the assessment is the deliverable — answer it before changing code.
+- **Finish the task.** On an unattended run, carry the work to its end; stop only when
+  blocked or before a risky step. A question or problem description gets an assessment first.
 - **How often to ask** is `autonomy` in `arsenal/config.toml`: `ask-often` (confirm each step),
   `ask-when-blocked` (default), `autonomous` (never wait on the user for reversible work).
 - **Reports lead with the outcome.** Add sections (done / not done / questions / next) only
   when they have content, and keep the whole report short.
-- **Batch independent tool calls** into one response; sequence only calls that depend on
-  each other.
 - **Keep big output out of context.** Run tests, builds and installs through
   `bash claude-arsenal/bin/quiet_run.sh <label> -- <cmd>` (summary + log path, exit kept);
   read large files via `outline.sh`, `grep -n`, `sed -n` ranges or `jq` paths, not whole.
-- **Edit surgically.** Change the lines that need changing rather than rewriting a file.
 - **Name tasks by label.** When you mention a task to the user, write its label followed by
   the id, e.g. `tag only green CI (t-1a2b3c4d)`; a bare id tells them nothing.
 
@@ -39,42 +34,20 @@ them. `claude-arsenal/` is the vendored bundle and never moves.
 
 At the start of every session (fresh start, context compaction, or cold restart):
 
-0. **Run the script** — `bash claude-arsenal/bin/session_start.sh`. It refreshes the bundle
-   (`check_update.sh --check-only`, `init.py --silent`), prints the capability map, detects the
-   GitHub channel, fetches the task issues itself on `gh` (no `body`: the `arsenal-id:<id>`
-   label pairs issue to task), and prints the board from `query_status.py`. Report everything
-   it flags. Exit 1 means a fetch or step failed: say so and treat the counts as unverified.
-   - `UNTAGGED UPSTREAM RELEASE` is fixed upstream (`make tag`), not here. `INERT` on a
-     non-subtree install is the expected answer: say so once and open no work on it.
-   - Each `NEW SETTING` line: report once (`config-acknowledged` in `arsenal/config.toml`
-     silences them). `SETUP INTERVIEW PENDING`: ask the init skill's setup interview with
-     AskUserQuestion before picking up work. If the installed bundle is newer, report it and
-     update the plugin; never pass `--allow-downgrade`.
-   - A section this repo did not install that squarely covers the task: say so once, then do
-     what was asked. → `claude-arsenal/references/capability-map.md`
-   - Every `ACTION:` line is yours, because it needs your own GitHub tools: on `rest`/`none`
-     write the issue files it names, then run it again with `--board`; create the handle
-     issues it prints; apply the filed-issue import changes and commit the new task files.
-     → `claude-arsenal/references/queue-seeding.md`
-
-5. **Read handover** — read `arsenal/session/handover.md` if it has real content; it is a
-   snapshot, so re-read the board before resuming anything it names. Also
-   `status/ideas.md` when the board's `ideas:` line counts exploring rows.
-   **After compaction mid-task**, the task's `tmp/<id>-notes.md` and `git status` are the state.
-   So keep that file on any work longer than a few steps, queue task or not
-   (`tmp/<id-or-slug>-notes.md`): a `## Resume` section with Decided / Ruled out / Next step,
-   refreshed after each decision. A hook re-injects that section after compaction.
-
-6. **Pick up work** — `claude-arsenal/references/worker-loop.md`. If the selector returns
-   nothing and a plan exists, seed the queue from it
-   (`claude-arsenal/references/queue-seeding.md`); otherwise report done or ask the user.
-   Pass each dispatch the model from `arsenal_config.py --get models.workers` as its own
-   `model` argument; if `models.orchestrator` names a different model than yours, say so
-   once. → `claude-arsenal/references/worker-loop.md` § Credit guards
-
-7. **Before ending a session with open work** — audit every claimed task and open PR (CI,
-   reviews, mergeability), print the table, then write `arsenal/session/handover.md`
-   (`/session-end`, where installed, writes it only if `handoff` is `yes`).
+0. **Run** `bash claude-arsenal/bin/session_start.sh` (update check, refresh, capability map,
+   task board). Report what it flags and follow each line's own instruction; exit 1 means a
+   step failed, so treat the counts as unverified. `ACTION:` lines are yours, since they need
+   your GitHub tools → `claude-arsenal/references/queue-seeding.md`. An uninstalled section
+   that covers the task: say so once, then do what was asked.
+1. **Read handover**: `arsenal/session/handover.md` if it has content (a snapshot: re-read
+   the board before resuming), and `status/ideas.md` when the board counts exploring ideas.
+   On work longer than a few steps keep `tmp/<id-or-slug>-notes.md` with a `## Resume`
+   section (Decided / Ruled out / Next step); after compaction it and `git status` are the
+   state, and a hook re-injects it.
+2. **Pick up work** → `claude-arsenal/references/worker-loop.md`. Nothing selected: seed from
+   a plan (`queue-seeding.md`), else report done or ask.
+3. **Before ending with open work**: audit claimed tasks and open PRs, print the table, write
+   the handover (`/session-end` only if `handoff` is `yes`)
    → `claude-arsenal/references/github-automation.md`
 
 ---

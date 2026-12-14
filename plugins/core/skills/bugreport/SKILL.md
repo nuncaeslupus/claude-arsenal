@@ -1,6 +1,6 @@
 ---
 name: bugreport
-description: Reads Android bugreports (dumpstate .txt or .zip) through a byte-offset index — device summary, ranked checkup, section lookup, merged timeline, redacted copies, report diffs. Use when the user has a bugreport to read or diagnose. Not for live-device adb sessions or logcat-only files.
+description: Reads Android bugreports (dumpstate .txt or .zip) — device summary, ranked checkup, sections, timeline, redaction, diffs. Use when the user has a bugreport to read or diagnose. Not for live adb or logcat-only files.
 argument-hint: "--input bugreport.zip"
 user-invocable: true
 allowed-tools: Bash(python3 *_bugreport.py *)
