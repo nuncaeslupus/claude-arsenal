@@ -37,15 +37,17 @@ printf '#!/usr/bin/env python3\n' > "${REPO}/claude-arsenal/scripts/queue_doctor
 
 # The legacy block is DERIVED from what init.py itself writes, minus the end
 # marker that older releases had no concept of. A hand-written stub was what let
-# a corruption bug ship: the real block mentions `@claude-arsenal/AGENTS.md`
-# inline in step 4 as well as standalone at the end, and a fixture that omitted
-# the inline mention could not exercise the case that broke.
+# a corruption bug ship: the old block mentioned `@claude-arsenal/AGENTS.md`
+# inline as well as standalone at the end, and a fixture that omitted the inline
+# mention could not exercise the case that broke. The current block has no
+# inline mention, so one is put back to keep that case covered.
 legacy_block=$(python3 -c "
 import importlib.util
 s = importlib.util.spec_from_file_location('m', '${INIT_PY}')
 m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
 from pathlib import Path
 block = m._claude_md_block(Path('${REPO}'))
+block = block.replace('session-start protocol', 'session-start protocol (see \`@claude-arsenal/AGENTS.md\`)', 1)
 print(block.replace(m.CLAUDE_MD_END_MARKER, '').rstrip())
 ") || fail "could not derive the legacy block from init.py"
 
@@ -69,11 +71,11 @@ grep -q 'More host-owned content below the block' "${REPO}/CLAUDE.md" \
     || fail "content below the block was eaten — the legacy tail match ran too far"
 
 # --- 2b: and the opposite failure — a tail match that stops too EARLY ---
-#     `@claude-arsenal/AGENTS.md` appears inline inside step 4 as well as
-#     standalone at the end. Matching the first occurrence cut the block in half
-#     and stranded steps 5 and 6 below the closing marker, where they read as
-#     host content and were duplicated on the next upgrade.
-for step in '5\. Every change goes through a PR' '6\. After any session'; do
+#     The legacy block had `@claude-arsenal/AGENTS.md` inline inside step 4 as
+#     well as standalone at the end. Matching the first occurrence cut the block
+#     in half and stranded its tail below the closing marker, where it read as
+#     host content and was duplicated on the next upgrade.
+for step in 'Otherwise, every session' 'Specs and plans:'; do
     n=$(grep -c "^${step}" "${REPO}/CLAUDE.md")
     [[ "${n}" -eq 1 ]] || fail "protocol step matching /${step}/ appears ${n} times — the block was duplicated into host content"
 done

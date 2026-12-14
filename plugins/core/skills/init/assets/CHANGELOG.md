@@ -18,6 +18,19 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.52.1] - 2026-12-14
+
+### Changed
+- **Every session now starts about 700 tokens lighter.** The `CLAUDE.md` block
+  `/init` writes shrank from ~550 to ~175 tokens: it no longer repeats the
+  session-start protocol (in an older, manual form that contradicted
+  `AGENTS.md`), it points at `session_start.sh`. `AGENTS.md`'s session-start
+  section relies on the script's own flag lines instead of restating how to
+  handle each, and drops rules Claude Code already follows (batch tool calls,
+  edit surgically). Re-run `/init` to refresh the block.
+- Shorter listing descriptions for `showcase`, `bugreport`, `queue-next` and
+  `arsenal-init`.
+
 ## [5.52.0] - 2026-12-14
 
 ### Added

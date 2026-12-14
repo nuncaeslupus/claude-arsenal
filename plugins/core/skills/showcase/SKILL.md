@@ -1,6 +1,6 @@
 ---
 name: showcase
-description: Audits a public repo's visible craft for people and AI tools — live badges, Scorecard, pinned actions, community files, llms.txt, context7.json, CITATION.cff, a why-this-not-X README section, a demo image — and scaffolds the missing files. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready) or topics (repo_health.py).
+description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, a demo image. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
 allowed-tools: Bash(python3 *audit_showcase.py *)
 argument-hint: "audit|scaffold --repo-path ."
 user-invocable: true

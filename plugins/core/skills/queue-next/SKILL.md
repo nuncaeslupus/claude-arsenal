@@ -1,6 +1,6 @@
 ---
 name: queue-next
-description: Claims the next unblocked queue task and runs the worker loop, optionally scoped by tag, workspace or title. Use when the user asks for the next queue task. Not for adding tasks, or a plain "continue".
+description: Claims the next unblocked queue task and runs the worker loop. Use when the user asks for the next queue task. Not for adding tasks, or a plain "continue".
 user-invocable: true
 argument-hint: "[CAPABILITY | TAG … | WORKSPACE | search-text]"
 metadata:

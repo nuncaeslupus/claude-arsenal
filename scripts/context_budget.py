@@ -210,9 +210,16 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 external.append(skill)
 
+    # The block `/init` writes into the host's CLAUDE.md is resident too, and
+    # for years went unmeasured beside the AGENTS.md it imports.
+    block_tokens = approx_tokens(init._CLAUDE_MD_TEMPLATE) if init is not None else 0
+    fixed_tokens = agents_tokens + block_tokens
+
     widest_total: int | None = None
     print("RESIDENT — every turn, every session")
     print(f"  {'AGENTS.md (vendored, @-imported)':<44} {agents_tokens:>6}")
+    if block_tokens:
+        print(f"  {'CLAUDE.md block (written by /init)':<44} {block_tokens:>6}")
 
     if init is not None and vendored:
         shipped = {s for s in vendored.values() if s != init._CORE_SECTION}
@@ -259,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
                 marks.append("<- capped")
             print(
                 f"    {label:<10} {meaning:<26} {len(picked):>6} {listing:>8}"
-                f" {agents_tokens + listing:>7} {chars:>7} {headroom:>5}%"
+                f" {fixed_tokens + listing:>7} {chars:>7} {headroom:>5}%"
                 f"  {' '.join(marks)}"
             )
         print(
@@ -268,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         listing_tokens = sum(entries[s] for s in vendored if vendored[s] in capped)
-        widest_total = agents_tokens + sum(entries[s] for s in vendored if vendored[s] in widest[2])
+        widest_total = fixed_tokens + sum(entries[s] for s in vendored if vendored[s] in widest[2])
         if external:
             cost = sum(entries[s] for s in external)
             names = ", ".join(sorted(s.parent.name for s in external))
@@ -279,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         listing_tokens = sum(entries.values())
         print(f"  {f'skill listing ({len(skills)} skills)':<44} {listing_tokens:>6}")
 
-    resident = agents_tokens + listing_tokens
+    resident = fixed_tokens + listing_tokens
     print(f"\n  {'resident total (always installed)':<44} {resident:>6}")
     if widest_total is not None and widest_total != resident:
         # Reported, not capped: an opt-in section's cost is real, and whoever
