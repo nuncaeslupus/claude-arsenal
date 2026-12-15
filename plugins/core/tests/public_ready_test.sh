@@ -99,12 +99,13 @@ clone2="${tmp}/clone2"; mkdir -p "${clone2}/docs"; echo "dev guide" > "${clone2}
 python3 "${PR}" scaffold --repo o/r --repo-root "${clone2}" >/dev/null
 [[ -e "${clone2}/CONTRIBUTING.md" ]] && fail "scaffold added a second CONTRIBUTING.md beside docs/"
 
-# --- 6: a same-repo guard downgrades the head checkout; classic protection is kept
+# --- 6: a same-repo guard downgrades the head checkout; classic protection is not enough
+# (Scorecard reads rulesets, not classic protection, with a read-only token)
 out=$(FAKE_GUARDED=1 python3 "${PR}" audit --repo o/r)
 [[ "${out}" == *"NOTE workflow ci.yml: checks out a head ref"* ]] || fail "guarded workflow not a NOTE: ${out}"
 [[ "${out}" == *"GAP  workflow ci.yml"* ]] && fail "guarded workflow still a GAP"
 out=$(FAKE_PROTECTED=1 python3 "${PR}" fix --repo o/r --dry-run)
-[[ "${out}" == *"public-ready: default branch"* ]] && fail "branch ruleset planned despite classic protection: ${out}"
+[[ "${out}" == *"public-ready: default branch"* ]] || fail "branch ruleset not planned beside classic protection: ${out}"
 [[ "${out}" == *"public-ready: release tags"* ]] || fail "tag ruleset dropped: ${out}"
 
 # YAML issue forms count, though the community profile does not report them
