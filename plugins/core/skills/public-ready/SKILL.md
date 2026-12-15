@@ -67,6 +67,17 @@ invites them with review. Commit the files through the normal PR flow.
 - **A workflow `audit` flags for checking out a pull request's code** on
   `pull_request_target` or `workflow_run` runs a stranger's code with a write
   token and the repo's secrets. Change it to check out the base ref.
+- **Classic branch protection does not count.** Scorecard runs with a
+  read-only token, which cannot read classic protection, so a repo protected
+  only that way gets an inconclusive Branch-Protection result. `fix` adds the ruleset anyway.
+- **Creating a ruleset needs an admin token.** A session whose token is refused
+  (403) asks the owner, or uses the owner's signed-in browser:
+  `/OWNER/REPO/settings/rules/new?target=branch`, set Enforcement to Active,
+  target "Include default branch" (deletion and force-push blocks come
+  pre-ticked), Create. GitHub asks the owner for a passkey or password once,
+  then not again for about two hours. A ruleset name must be unique in the repo.
+  Verify with `gh api repos/OWNER/REPO/rules/branches/<default>`, which any token
+  can read.
 - **The social preview image has no API.** `audit` reports it; the user uploads
   it under Settings → General → Social preview.
 - **A private repo is skipped.** Secret scanning and rulesets on private repos

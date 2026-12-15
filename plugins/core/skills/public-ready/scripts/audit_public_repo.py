@@ -153,16 +153,6 @@ def _has_rules(rulesets: list[dict[str, Any]], target: str, needed: set[str]) ->
     return False
 
 
-def _classic_ok(slug: str, branch: str) -> bool:
-    """Classic branch protection that already forbids force-push and deletion."""
-    protection = _try(f"repos/{slug}/branches/{branch}/protection") or {}
-    return (
-        bool(protection)
-        and not (protection.get("allow_force_pushes") or {}).get("enabled")
-        and not (protection.get("allow_deletions") or {}).get("enabled")
-    )
-
-
 def audit(slug: str) -> list[tuple[str, str, str]]:
     """(level, check, detail) for every check. Raises GhError if the repo is unreadable."""
     repo = gh(f"repos/{slug}")
@@ -233,10 +223,10 @@ def audit(slug: str) -> list[tuple[str, str, str]]:
 
     rulesets = _rulesets(slug)
     add(
-        _classic_ok(slug, branch)
-        or _has_rules(rulesets, "branch", {"deletion", "non_fast_forward"}),
+        _has_rules(rulesets, "branch", {"deletion", "non_fast_forward"}),
         f"`{branch}` force-push/delete",
-        "allowed — history can be rewritten → `fix`",
+        "no ruleset blocks force-push and deletion (classic protection is invisible to"
+        " Scorecard) → `fix`",
     )
     add(
         _has_rules(rulesets, "tag", {"deletion", "update"}),
@@ -394,11 +384,7 @@ def fix(slug: str, dry_run: bool) -> list[tuple[str, str]]:
                 {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False},
             )
         )
-    branch = repo.get("default_branch", "main")
-    if not (
-        _classic_ok(slug, branch)
-        or _has_rules(rulesets, "branch", {"deletion", "non_fast_forward"})
-    ):
+    if not _has_rules(rulesets, "branch", {"deletion", "non_fast_forward"}):
         plan.append(
             (
                 f"ruleset '{BRANCH_RULESET}'",

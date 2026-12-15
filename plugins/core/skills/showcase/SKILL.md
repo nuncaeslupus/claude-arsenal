@@ -108,8 +108,9 @@ session can do the first two after the owner signs up once; otherwise list them.
   an approval by someone other than the author), Branch-Protection (settings),
   Contributors, Maintained (0 until the repo is 90 days old). Report them; no
   file fixes them. With them, a solo repo tops out around 7.5–8.5. A branch
-  ruleset blocking force pushes and deletion lifts Branch-Protection to 3; more
-  needs required reviews by someone else.
+  ruleset blocking force pushes and deletion (`public-ready` `fix` adds it;
+  classic protection is invisible to Scorecard) lifts Branch-Protection to 3;
+  more needs required reviews by someone else.
 - **Pin actions to the commit, not the annotated tag object.** `git ls-remote
   --tags` lists both; use the `^{}` line. A tag-object SHA still runs, but
   Scorecard's publish step rejects it as an "imposter commit", so the API has no
