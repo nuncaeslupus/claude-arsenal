@@ -225,7 +225,8 @@ def audit(slug: str) -> list[tuple[str, str, str]]:
     add(
         _has_rules(rulesets, "branch", {"deletion", "non_fast_forward"}),
         f"`{branch}` force-push/delete",
-        "allowed — history can be rewritten → `fix`",
+        "no ruleset blocks force-push and deletion (classic protection is invisible to"
+        " Scorecard) → `fix`",
     )
     add(
         _has_rules(rulesets, "tag", {"deletion", "update"}),

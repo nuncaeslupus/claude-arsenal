@@ -23,7 +23,7 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 ### Changed
 - `public-ready` `fix` adds the default-branch ruleset even when classic branch
   protection exists: Scorecard's read-only token cannot see classic protection,
-  so such repos scored 0 on Branch-Protection. New gotcha on creating the ruleset
+  so such repos got an inconclusive Branch-Protection result. New gotcha on creating the ruleset
   through the owner's browser when the session's token is not admin.
 
 ## [5.52.3] - 2026-12-15
