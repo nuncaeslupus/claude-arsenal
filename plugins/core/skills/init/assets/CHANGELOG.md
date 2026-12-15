@@ -18,6 +18,18 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.52.3] - 2026-12-15
+
+### Changed
+- The pre-PR adversarial reviewer (`agents/reviewer.md`) now hunts for more of
+  the bugs that used to reach `main`. It walks every early exit of a changed
+  function for skipped cleanup, checks every value an external state or enum
+  can take, and ends with a sweep for stale docs, upgrade paths that existing
+  installs never receive, and state across reloads, retries and pending async
+  steps. It is also told to review for recall and to keep going after the first
+  serious finding. On five past PRs with known bugs it found about twice as
+  many of them as before.
+
 ## [5.52.2] - 2026-12-14
 
 ### Changed
