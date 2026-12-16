@@ -3,7 +3,7 @@
 
     audit_showcase.py audit    --repo-path . [--json] [--fail-on-gaps]
     audit_showcase.py scaffold --repo-path . [--repo OWNER/REPO] [--description S]
-                               [--license ID] [--demo vhs|playwright]
+                               [--license ID] [--demo]
 
 `audit` prints one line per check: PASS, GAP (a missing file or signal) or NOTE
 (a judgement the script cannot make). `scaffold` writes the missing files from
@@ -302,8 +302,8 @@ def audit(root: Path) -> list[Result]:
             (
                 "NOTE",
                 "demo gif",
-                'set demo = "on" in arsenal/config.toml (scaffold --demo vhs|playwright) '
-                "for a GIF re-recorded on every release",
+                'set demo = "on" in arsenal/config.toml (scaffold --demo) '
+                "for a promo video and GIF re-rendered on every release",
             )
         )
     elif demo == "on":
@@ -313,6 +313,13 @@ def audit(root: Path) -> list[Result]:
             "demo workflow",
             ".github/workflows/demo.yml",
             "demo = on but no .github/workflows/demo.yml running `make demo`",
+        )
+        add(
+            (root / "demo/storyboard.json").is_file() and (root / "demo/promo.cjs").is_file(),
+            "demo storyboard",
+            "demo/storyboard.json + demo/promo.cjs",
+            "demo = on but demo/storyboard.json or demo/promo.cjs is missing "
+            "(scaffold --demo writes both)",
         )
         add(
             bool(re.search(r"^demo\s*:", mk, re.M)),
@@ -400,6 +407,10 @@ def json_str(s: str) -> str:
     return json.dumps(s)[1:-1]
 
 
+# Copied byte for byte: promo.cjs documents its own {{name}} placeholders.
+VERBATIM = {"CODE_OF_CONDUCT.md", "promo.cjs"}
+
+
 def scaffold(
     root: Path, repo: str | None, description: str, license_id: str, demo: str | None = None
 ) -> list[str]:
@@ -456,11 +467,7 @@ def scaffold(
             ("glama.json", first_existing(root, ["glama.json"]), "glama.json", "glama.json")
         )
     if demo is None and demo_setting(root) == "on":
-        demo = (
-            "vhs"
-            if (root / "pyproject.toml").is_file() or not (root / "package.json").is_file()
-            else "playwright"
-        )
+        demo = "promo"
     if demo:
         plan.append(
             (
@@ -470,8 +477,8 @@ def scaffold(
                 ".github/workflows/demo.yml",
             )
         )
-        src = "demo.tape" if demo == "vhs" else "record.mjs"
-        plan.append((f"demo/{src}", None, src, f"demo/{src}"))
+        for src in ("promo.cjs", "storyboard.json"):
+            plan.append((f"demo/{src}", None, src, f"demo/{src}"))
     out: list[str] = []
     for label, existing, asset, dest in plan:
         if existing or (root / dest).exists():
@@ -480,25 +487,23 @@ def scaffold(
         (root / dest).parent.mkdir(parents=True, exist_ok=True)
         text = (ASSETS / asset).read_text(encoding="utf-8")
         (root / dest).write_text(
-            render(text, vals) if asset != "CODE_OF_CONDUCT.md" else text, encoding="utf-8"
+            text if asset in VERBATIM else render(text, vals), encoding="utf-8"
         )
         out.append(f"wrote  {dest}")
     if demo:
         if demo_setting(root) != "on":
             record_demo_on(root)
             out.append('wrote  arsenal/config.toml: demo = "on"')
-        run = (
-            'PATH="$(CURDIR)/.venv/bin:$$PATH" vhs demo/demo.tape'
-            if demo == "vhs"
-            else "npx playwright install --with-deps chromium && node demo/record.mjs"
-        )
-        if demo == "playwright":
-            out.append("todo   package.json: add `playwright` as an exact-pinned devDependency")
         out += [
-            "todo   Makefile: a `demo:` target that installs the project and runs: " + run,
+            "todo   demo/storyboard.json: replace the placeholder scenes with your tool's real "
+            "outputs (SKILL.md Step 4), and keep demo/promo.cjs as shipped",
+            "todo   Makefile: a `demo:` target that writes real outputs into demo/build/ from "
+            "committed inputs, then runs: node demo/promo.cjs demo/storyboard.json "
+            "--out demo/demo --gif-width 800",
             "todo   release workflow: a release created with GITHUB_TOKEN fires no `release` "
             "event; end that job with `gh workflow run demo.yml` (and `actions: write`)",
-            "todo   .gitignore: demo/demo.gif (the GIF lives only on the `demo` branch)",
+            "todo   .gitignore: demo/demo.gif, demo/demo.mp4, demo/build/ (they live only on the "
+            "`demo` branch)",
             f'todo   README: <img src="https://raw.githubusercontent.com/{repo}/demo/demo.gif" '
             'alt="..." width="820"> near the top',
             "todo   run `make demo`, look at the GIF, push it once as the `demo` branch",
@@ -522,8 +527,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--license", default="MIT")
     s.add_argument(
         "--demo",
-        choices=["vhs", "playwright"],
-        help="also scaffold the demo GIF (VHS tape for a CLI, Playwright for a web app) "
+        nargs="?",
+        const="promo",
+        choices=["promo"],
+        help="also scaffold the promo-video demo (storyboard + promo.cjs engine + workflow) "
         'and set demo = "on" in arsenal/config.toml',
     )
     args = p.parse_args(argv)

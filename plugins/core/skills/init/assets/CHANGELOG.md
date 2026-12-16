@@ -22,12 +22,16 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
 ### Added
 - New setting `demo` (`"on"` / `"off"`; unset = suggested once). `showcase
-  scaffold --demo vhs|playwright` writes `.github/workflows/demo.yml` and a
-  starter `demo/demo.tape` or `demo/record.mjs`: `make demo` records
-  `demo/demo.gif`, and every published release re-records it and force-pushes
-  it to a `demo` branch that the README embeds, so the GIF stays current with
-  no binary commits on the default branch. With `demo = "on"`, `showcase audit`
-  checks the workflow, the Makefile target and the README embed.
+  scaffold --demo` writes `.github/workflows/demo.yml`, the storyboard engine
+  `demo/promo.cjs` and a starter `demo/storyboard.json`: `make demo` prepares
+  the tool's real outputs and renders a short promo video, `demo/demo.mp4` and
+  `demo/demo.gif` (Playwright + ffmpeg; chat, split, gallery and other scenes,
+  `--var` for live numbers). Every published release re-renders it and
+  force-pushes both to a `demo` branch that the README embeds, so the demo
+  stays current with no binary commits on the default branch. With
+  `demo = "on"`, `showcase audit` checks the workflow, the storyboard, the
+  Makefile target and the README embed. `references/storyboard.md` in the
+  showcase skill says how to write one.
 
 ## [5.53.0] - 2026-12-16
 

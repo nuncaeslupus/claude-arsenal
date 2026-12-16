@@ -1,0 +1,13 @@
+{
+  "size": [1280, 720],
+  "fps": 15,
+  "theme": { "accent": "#ff9f43", "accent2": "#5eead4", "bg": "#12100e", "panel": "#1d1a17", "dim": "#b3a79a", "userBubble": "#b4580f" },
+  "scenes": [
+    { "type": "title", "dur": 3.5, "text": "Make your agent ship like a team.", "sub": "<span class=\"hl\">claude-arsenal</span>: gated tasks, claims, PRs, review." },
+    { "type": "chat", "dur": 8, "agentName": "Your agent + claude-arsenal", "user": "/arsenal-init, then take the next task.", "agent": "Set up. The next unblocked task is the one with its gate. I'm claiming it.", "result": "build/select.txt", "resultW": 700, "resultH": 175, "caption": "The order is computed by a script, not guessed." },
+    { "type": "board", "dur": 10, "title": "Claim, gate, PR, merge", "data": "build/board.json", "caption": "State comes from the issues and claim refs, never from memory." },
+    { "type": "split", "dur": 9, "title": "The gate is code, and it ran", "file": "arsenal/tasks/t-aaaa1111.md", "code": "build/task.md", "lang": "md", "cmd": "bash claude-arsenal/bin/gate_run.sh t-aaaa1111", "result": "build/gate.txt", "codeW": 600, "resultH": 300, "fontSize": 18, "caption": "No gate, no PR. <b>Passed</b> is the only word that opens one." },
+    { "type": "gallery", "dur": 8, "title": "{{skills}} skills, one workflow", "items": "build/skills.json", "cols": 4, "ratio": 0.72, "caption": "Spec first, tests first, review before merge." },
+    { "type": "outro", "dur": 5.5, "text": "Install it in two commands.", "sub": "<span class=\"mono\" style=\"font-size:26px\">/plugin marketplace add github:nuncaeslupus/claude-arsenal</span>", "cmd": "/plugin install core@claude-arsenal", "url": "github.com/nuncaeslupus/claude-arsenal" }
+  ]
+}

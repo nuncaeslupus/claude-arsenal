@@ -14,7 +14,7 @@
 
 **A Claude Code plugin marketplace that makes the agent work like an engineer: specs before code, tests before implementations, and a gated task queue several agents can work in parallel.**
 
-<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/demo/demo.gif" alt="The showcase skill auditing a fresh repository, scaffolding the missing files and an auto-recorded demo GIF, then listing what is left" width="820"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/demo/demo.gif" alt="A promo video: an agent takes the next queue task, a board moves it from open to claimed to done as its gate passes, then the skills and the two install commands" width="820"></p>
 
 Agent sessions tend to start coding before the problem is agreed, call work "done"
 because they said so, and lose track of what is in flight between sessions.

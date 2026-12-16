@@ -1,8 +1,8 @@
 ---
 name: showcase
-description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, an auto-recorded demo GIF. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
+description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, a promo video GIF kept current. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
 allowed-tools: Bash(python3 *audit_showcase.py *)
-argument-hint: "audit|scaffold --repo-path . [--demo vhs|playwright]"
+argument-hint: "audit|scaffold --repo-path . [--demo]"
 user-invocable: true
 effort: low
 metadata:
@@ -88,51 +88,47 @@ Do these by hand; the audit only checks they exist.
   to the README and docs a model should read first. Keep `AGENTS.md` short.
 - **Pin every action** to a 40-character SHA with the tag in a trailing comment.
 
-## Step 4 — An auto-recorded demo GIF (setting `demo`)
+## Step 4 — A promo video and GIF, re-rendered every release (setting `demo`)
 
-`demo = "on"` in `arsenal/config.toml` keeps a README GIF that is re-recorded on
-every release; `"off"` silences the suggestion; unset, `audit` prints it as a
-NOTE. Turn it on with
+`demo = "on"` in `arsenal/config.toml` keeps a README GIF (and an MP4) that is
+re-rendered on every release; `"off"` silences the suggestion; unset, `audit`
+prints it as a NOTE. Turn it on with
 
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/audit_showcase.py" scaffold --repo-path . --demo vhs   # CLI
-python3 "${CLAUDE_SKILL_DIR}/scripts/audit_showcase.py" scaffold --repo-path . --demo playwright   # web app
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_showcase.py" scaffold --repo-path . --demo
 ```
 
-It writes `.github/workflows/demo.yml`, a starter `demo/demo.tape` (VHS) or
-`demo/record.mjs` (Playwright + ffmpeg), sets the key, and prints the rest:
+It writes `.github/workflows/demo.yml`, `demo/promo.cjs` (the engine: keep it as
+shipped) and a starter `demo/storyboard.json`, sets the key, and prints the todos.
+The recommended demo is a short promo video, not a terminal recording: large type,
+the result shown as what it is, how a person or an agent uses the tool.
 
-- **The contract is `make demo` → `demo/demo.gif`.** The Makefile target
-  installs what it needs and records; for VHS put the venv first on `PATH`
-  (`PATH="$(CURDIR)/.venv/bin:$$PATH" vhs demo/demo.tape`), for Playwright run
-  `npx playwright install --with-deps chromium` first. Gitignore the GIF.
-- **The GIF lives on a `demo` branch, never the default branch.** The workflow
-  (release published + manual dispatch) force-pushes it as one commit, and the
-  README embeds `https://raw.githubusercontent.com/OWNER/REPO/demo/demo.gif`, so
-  releases add no binary history and the branch ruleset is not involved. Push
-  the first GIF yourself so the image works when the PR merges.
-- **Write the scenario like a reviewer will watch it:** 15–30 s, the result not
-  the install, one typed `# comment` per step for a CLI. It must run offline with
-  no secrets: use the test fixtures (a recorded API response, a fixture page, a
-  fake backend). A tool that normally calls an API gets a demo-only wrapper
-  under `demo/` that patches in the fixture, and the tape says it is a snapshot.
-  Invented data only; never real personal data or live third-party sites.
-- **Look at the frames** before pushing (`ffmpeg -ss <s> -i demo/demo.gif
-  -frames:v 1 x.png`): wrapped lines, output cut off by the next command, blank
-  frames. Size target under ~1.5 MB.
-- Then `audit` checks the workflow runs `make demo`, the target exists and the
-  README embeds the `demo` branch GIF.
-
+- **Write the storyboard** (30–50 s): a question the tool answers, a chat where an
+  agent uses it and gets the real result, the tool's breadth, source beside
+  result, a closing line with the install command. When writing
+  the storyboard, read `references/storyboard.md` for the scene types, `--var` for
+  live numbers and the story order.
+- **Real outputs only.** The `make demo` target runs the tool on committed inputs
+  (fixtures, public-domain or invented data) into `demo/build/`, then runs
+  `node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800`.
+  Scripted chat lines are fine; a made-up result is not. No real personal data,
+  live third-party sites or secrets: it runs on a clean runner. Gitignore
+  `demo/demo.gif`, `demo/demo.mp4` and `demo/build/`.
+- **Look at the stills** before pushing: one `ffmpeg -ss T -i demo/demo.mp4
+  -frames:v 1` per scene, as a contact sheet. Fix overflow, tiny drawings, low
+  contrast. Keep the GIF under about 6 MB (lower `--gif-width` or `--gif-fps`).
+- **The files live on a `demo` branch, never the default branch.** The workflow
+  (release published + manual dispatch) force-pushes `demo.gif` and `demo.mp4` as
+  one commit, and the README embeds
+  `https://raw.githubusercontent.com/OWNER/REPO/demo/demo.gif`, so releases add no
+  binary history. Push the first render yourself so the image works at merge.
+- **CI needs** Node, Playwright (installed by the workflow into `$RUNNER_TEMP`),
+  ffmpeg and fonts; add the repo's own setup (a build, a lockfile install) to
+  `demo.yml` when `make demo` needs it. `audit` checks the workflow runs
+  `make demo`, the target and storyboard exist and the README embeds the GIF.
 - **A release made with `GITHUB_TOKEN` fires no `release` event**, so in a repo
   whose release workflow creates it, end that job with `gh workflow run demo.yml
   --repo "$GITHUB_REPOSITORY" --ref main` and grant it `actions: write`.
-
-Gotchas: VHS's Chrome needs `VHS_NO_SANDBOX` on ubuntu-latest (the template sets
-it). Playwright's `recordVideo` needs the ffmpeg build matching its
-version (installed by `npx playwright install`); a persistent context (needed to
-load a browser extension) loses `video.saveAs` after close, so use
-`video.path()`. VHS needs `ttyd` and `ffmpeg`; `charmbracelet/vhs-action` with
-no `path` installs all three.
 
 ## Through the owner's browser, or owner-only
 

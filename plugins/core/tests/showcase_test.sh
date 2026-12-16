@@ -5,7 +5,7 @@
 #   * a bare repo reports each gap; an unpinned action is a GAP, a local one is not
 #   * scaffold writes the missing files, substitutes the repo, never overwrites
 #   * a second audit passes the checks scaffold covers; --fail-on-gaps and --json work
-#   * demo unset is a NOTE; --demo writes demo.yml + a tape and sets demo = "on",
+#   * demo unset is a NOTE; --demo writes demo.yml + the promo engine + a storyboard and sets demo = "on",
 #     after which the workflow, Makefile target and README embed are checked
 #
 # Exit: 0 on PASS, 1 on FAIL.
@@ -96,17 +96,24 @@ done
 # --- 7: the demo GIF setting --------------------------------------------------
 [[ "${out}" == *"NOTE demo gif"* ]] || fail "unset demo not a NOTE: ${out}"
 mkdir -p "${r}/arsenal" && printf '[models]\nx = 1\n' > "${r}/arsenal/config.toml"
-out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo vhs) || fail "scaffold --demo exit non-zero: ${out}"
-[[ -f "${r}/.github/workflows/demo.yml" && -f "${r}/demo/demo.tape" ]] || fail "--demo did not write files: ${out}"
-grep -q '^Require r$' "${r}/demo/demo.tape" || fail "name not substituted in demo.tape"
+out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo) || fail "scaffold --demo exit non-zero: ${out}"
+[[ -f "${r}/.github/workflows/demo.yml" && -f "${r}/demo/promo.cjs" && -f "${r}/demo/storyboard.json" ]] || fail "--demo did not write files: ${out}"
+grep -q 'use <span class=\\"hl\\">r</span>' "${r}/demo/storyboard.json" || fail "name not substituted in storyboard.json"
+python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${r}/demo/storyboard.json" || fail "storyboard.json is not valid JSON"
+cmp -s "${r}/demo/promo.cjs" "$(dirname "${SC}")/../assets/promo.cjs" || fail "promo.cjs was not copied verbatim (its {{name}} comment must survive)"
+grep -q 'run: make demo' "${r}/.github/workflows/demo.yml" || fail "demo.yml does not run make demo"
 head -1 "${r}/arsenal/config.toml" | grep -q '^demo = "on"$' || fail "demo not set above the first table: $(cat "${r}/arsenal/config.toml")"
 [[ "${out}" == *"todo   Makefile"* ]] || fail "no Makefile todo: ${out}"
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS demo workflow" "GAP  demo target" "GAP  demo embed"; do
+for want in "PASS demo workflow" "PASS demo storyboard" "GAP  demo target" "GAP  demo embed"; do
     [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
 done
-printf 'demo:\n\tvhs demo/demo.tape\n' > "${r}/Makefile"
+printf 'demo:\n\tnode demo/promo.cjs demo/storyboard.json --out demo/demo\n' > "${r}/Makefile"
 printf '<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">\n' >> "${r}/README.md"
+rm -f "${r}/demo/storyboard.json"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"GAP  demo storyboard"* ]] || fail "missing storyboard not flagged: ${out}"
+printf '{}\n' > "${r}/demo/storyboard.json"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "PASS demo target" "PASS demo embed"; do
     [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
@@ -117,13 +124,13 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 
 # --- 8: re-enabling rewrites the one demo line, keeps the TOML valid ----------
 printf 'a = 1\n\ndemo = "off"  # later\n[models]\nx = 1\n' > "${r}/arsenal/config.toml"
-python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo vhs >/dev/null || fail "re-scaffold failed"
+python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo >/dev/null || fail "re-scaffold failed"
 python3 -c 'import sys,tomllib; d=tomllib.load(open(sys.argv[1],"rb")); assert d["demo"]=="on" and d["a"]==1, d' "${r}/arsenal/config.toml" \
     || fail "demo off->on broke config.toml: $(cat "${r}/arsenal/config.toml")"
 printf 'demo = ""\n' > "${r}/arsenal/config.toml"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"NOTE demo gif"* ]] || fail "empty demo not treated as unset: ${out}"
-python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo vhs >/dev/null
+python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo >/dev/null
 [[ "$(grep -c '^demo' "${r}/arsenal/config.toml")" == 1 ]] || fail "duplicate demo key: $(cat "${r}/arsenal/config.toml")"
 
 echo "PASS: showcase_test"

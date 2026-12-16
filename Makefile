@@ -251,5 +251,6 @@ clean:  ## remove caches and __pycache__
 	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build *.egg-info
 	find . -type d -name __pycache__ -exec rm -rf {} +
 
-demo:  ## record the README demo GIF, demo/demo.gif (needs vhs, ttyd, ffmpeg)
-	vhs demo/demo.tape
+demo:  ## render the README promo video, demo/demo.gif + demo.mp4 (needs node, playwright, ffmpeg)
+	python3 demo/prep.py
+	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800 --var skills=$$(cat demo/build/skill_count.txt)
