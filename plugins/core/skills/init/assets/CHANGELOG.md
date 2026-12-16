@@ -18,6 +18,11 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.54.1] - 2026-12-16
+
+### Fixed
+- `mutmut-report` weekly workflow template: the first real runs showed two silent failures. A runaway mutant exhausted memory and the runner was shut down, so nothing was saved; the run step now caps each process with `ulimit -v` (about 4 GB), so that mutant dies with a MemoryError and counts as killed. A failing clean test run (a missing extra) was hidden by `|| true` and published an `n/a` badge; now only the timeout exit (124) is tolerated and any other exit fails the job.
+
 ## [5.54.0] - 2026-12-16
 
 ### Added
