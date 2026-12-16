@@ -25,8 +25,9 @@ badge are in `references/running.md`.
 Run it from the directory where `mutmut run` was executed (`cd` there first if
 it is another checkout), since it reads `mutants/` from the current directory.
 `$ARGUMENTS` is forwarded verbatim — `--module validate`, `--max 20`,
-`--venv .venv`, `--badge .github/badges/mutation.json` (writes a shields.io
-endpoint JSON with the score).
+`--venv .venv`. For the badge, prefer `mutmut export-cicd-stats && mutmut badge
+--output .github/badges/mutation.json`; `--badge PATH` writes the same shields.io
+JSON as a fallback.
 
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_mutmut.py" $ARGUMENTS

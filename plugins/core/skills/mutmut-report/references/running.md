@@ -19,10 +19,20 @@ mutmut 3.10.
 
 ## Scoping a big repo
 
-mutmut copies only `paths_to_mutate` and `tests_dir` into `mutants/`. To limit a
-big repo to a few modules, set `paths_to_mutate = ["src/"]` and list every other
-file in `do_not_mutate`. Pointing `paths_to_mutate` at single files breaks the
+mutmut copies only `source_paths` and the selected tests into `mutants/`. To
+limit a big repo to a few modules, set `source_paths = ["src/"]` and list every
+other file in `do_not_mutate`. Pointing `source_paths` at single files breaks the
 imports of their sibling modules.
+
+mutmut 3.10 renamed two keys: `paths_to_mutate` is now `source_paths`, and
+`tests_dir` is now `pytest_add_cli_args_test_selection` (for example
+`["tests/"]`). The old names still work but print a `UserWarning`.
+
+```toml
+[tool.mutmut]
+source_paths = ["src/"]
+pytest_add_cli_args_test_selection = ["tests/"]
+```
 
 ## Tests that need repo files
 
@@ -33,12 +43,28 @@ imports of their sibling modules.
 
 ## Badge
 
+Prefer mutmut's own commands; the score then equals what mutmut reports:
+
 ```bash
-python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_mutmut.py" --badge .github/badges/mutation.json
+mutmut export-cicd-stats
+mutmut badge --output .github/badges/mutation.json
 ```
 
-Commit `.github/badges/mutation.json` (score at least 80% green, 60% yellow,
-else red), then in the README:
+As a `make` target:
+
+```make
+mutation:  ## run mutmut and write the badge JSON
+	mutmut run
+	mutmut export-cicd-stats
+	mutmut badge --output .github/badges/mutation.json
+```
+
+Fallback when `badge` is unavailable: `python3 "${CLAUDE_SKILL_DIR}/scripts/analyze_mutmut.py" --badge .github/badges/mutation.json`
+uses the same formula, (killed + timeout) / (total - skipped), but picks its own
+colour (80% or more brightgreen, 60% or more yellow, else red; judged on the
+rounded one-decimal value).
+
+Commit `.github/badges/mutation.json`, then in the README:
 
 ```markdown
 ![mutation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/main/.github/badges/mutation.json)

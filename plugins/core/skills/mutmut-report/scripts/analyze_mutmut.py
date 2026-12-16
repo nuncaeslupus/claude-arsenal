@@ -3,7 +3,7 @@
 Analyze mutmut surviving mutants and output a structured, actionable report.
 
 Usage:
-    python analyze_mutmut.py [--venv VENV] [--module MODULE] [--limit N] [--badge PATH]
+    python analyze_mutmut.py [--venv VENV] [--module MODULE] [--max N] [--badge PATH]
 """
 
 import argparse
@@ -51,25 +51,33 @@ def get_results(mutmut_bin: str) -> list[tuple[str, str]]:
 
 
 def score_line(statuses: Counter[str]) -> tuple[str, float | None]:
-    """killed (+timeout, segfault) / (total - skipped - not checked)."""
-    killed = sum(statuses[k] for k in ("killed", "timeout", "segfault"))
+    """mutmut 3.10's own `mutmut badge` formula: (killed + timeout) / (total - skipped).
+
+    total counts every status, "not checked", "no tests", "suspicious", "caught by
+    type check", "check was interrupted by user" and "segfault" included; only
+    "skipped" leaves the denominator, and only killed and timeout count as caught.
+    """
+    caught = statuses["killed"] + statuses["timeout"]
     total = sum(statuses.values())
-    denom = total - statuses["skipped"] - statuses["not checked"]
+    denom = total - statuses["skipped"]
     if denom <= 0:
-        return "Mutation score: n/a (no checked mutants)", None
-    score = killed / denom
+        return "Mutation score: n/a (no tested mutants)", None
+    score = caught / denom
     return (
-        f"Mutation score: {score:.1%}  ({killed} killed of {denom} checked, {total} total)",
+        f"Mutation score: {score:.1%}  ({caught} killed or timed out of {denom} tested, "
+        f"{total} total)",
         score,
     )
 
 
 def badge_json(score: float) -> dict[str, object]:
-    color = "brightgreen" if score >= 0.8 else "yellow" if score >= 0.6 else "red"
+    # Colour from the displayed (one-decimal) percentage so message and colour agree.
+    shown = round(score * 100, 1)
+    color = "brightgreen" if shown >= 80 else "yellow" if shown >= 60 else "red"
     return {
         "schemaVersion": 1,
         "label": "mutation",
-        "message": f"{round(score * 100)}%",
+        "message": f"{shown:.1f}%",
         "color": color,
     }
 
@@ -78,15 +86,25 @@ def get_diff(mutmut_bin: str, mutant_id: str) -> str:
     return run_cmd([mutmut_bin, "show", mutant_id])
 
 
+# `prog` and `usage` appear in argparse error output, which tests can assert.
 _HELP_KWARG = re.compile(
-    r"""\b(?:help|description|prog|metavar|epilog|usage)\s*=\s*"""
+    r"""\b(?:help|description|metavar|epilog)\s*=\s*"""
     r"""(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|None)\s*,?"""
 )
 
 
-def _only_help_kwarg_differs(rem: str, add: str) -> bool:
-    """True when removing argparse text kwargs makes the old and new code identical."""
+_ARGPARSE_CALL = re.compile(r"add_argument\(|ArgumentParser\(|add_parser\(|add_argument_group\(")
+
+
+def _only_help_kwarg_differs(rem: str, add: str, context: str = "") -> bool:
+    """True when removing argparse text kwargs makes the old and new code identical.
+
+    Only argparse calls qualify: the changed line or the diff context must hold one,
+    so a pydantic `Field(description=...)` stays a real gap.
+    """
     if not _HELP_KWARG.search(rem):
+        return False
+    if not _ARGPARSE_CALL.search(rem) and not _ARGPARSE_CALL.search(context):
         return False
 
     def norm(code: str) -> str:
@@ -107,10 +125,10 @@ def classify(diff: str) -> tuple[str, str]:
     rem = " ".join(removed)
     add = " ".join(added)
 
-    # argparse help text: help=/description=/prog=/metavar= mutants (XX-wrapped,
+    # argparse help text: help=/description=/metavar=/epilog= mutants (XX-wrapped,
     # case-changed, None, dropped kwarg) change only what --help prints.
-    if _only_help_kwarg_differs(rem, add):
-        return "EQUIVALENT", "help text — argparse help=/description=/prog=/metavar= string"
+    if _only_help_kwarg_differs(rem, add, diff):
+        return "EQUIVALENT", "help text — argparse help=/description=/metavar=/epilog= string"
 
     # Sort key: only affects display order
     if re.search(r"key=lambda \w+: \w+\.path", rem) and (
@@ -206,7 +224,7 @@ def parse_id(mutant_id: str) -> tuple[str, str, str]:
     name, num = m.groups()
     module, dot, tail = name.rpartition(".")
     if not dot:
-        module, tail = "", name
+        module, tail = "(top level)", name
     if tail.startswith("xǁ"):
         return module, ".".join(tail.split("ǁ")[1:]), num
     if tail.startswith("x_"):
@@ -280,6 +298,8 @@ def _main() -> None:
     by_func: Counter[str] = Counter()
     for s_id in survivors:
         mod, func, _ = parse_id(s_id)
+        if args.module and args.module not in mod:
+            continue
         by_func[f"{mod}.{func}" if func else mod] += 1
     print("BY FUNCTION  (most survivors first, top 30):")
     for name, count in by_func.most_common(30):
