@@ -55,6 +55,8 @@ Do these by hand; the audit only checks they exist.
   render through GitHub's image proxy), OpenSSF Best Practices
   (`bestpractices.dev/projects/<id>/badge`), Context7 (a shields.io link badge to
   `context7.com/OWNER/REPO`; Context7 has no badge of its own), licence, release.
+  Optional for Python repos that run mutmut: a mutation badge from
+  the `mutmut-report` skill's `--badge`.
   Live badges only, each naming this repo: `audit`'s `badge targets` flags one
   copied from a sibling repo.
 - **Security lint and fuzzing**, which the Best Practices criteria ask for:

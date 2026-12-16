@@ -3,15 +3,16 @@
 Analyze mutmut surviving mutants and output a structured, actionable report.
 
 Usage:
-    python analyze_mutmut.py [--venv VENV] [--module MODULE] [--limit N]
+    python analyze_mutmut.py [--venv VENV] [--module MODULE] [--limit N] [--badge PATH]
 """
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 
@@ -38,13 +39,60 @@ def find_mutmut(venv_hint: str | None) -> str:
     sys.exit(1)
 
 
-def get_survivors(mutmut_bin: str) -> list[str]:
-    output = run_cmd([mutmut_bin, "results"])
-    return [line.split(":")[0].strip() for line in output.splitlines() if ": survived" in line]
+def get_results(mutmut_bin: str) -> list[tuple[str, str]]:
+    """Return (mutant_id, status) for every mutant, via `mutmut results --all true`."""
+    output = run_cmd([mutmut_bin, "results", "--all", "true"])
+    results = []
+    for line in output.splitlines():
+        name, sep, status = line.partition(":")
+        if sep and "__mutmut_" in name:
+            results.append((name.strip(), status.strip().lower()))
+    return results
+
+
+def score_line(statuses: Counter[str]) -> tuple[str, float | None]:
+    """killed (+timeout, segfault) / (total - skipped - not checked)."""
+    killed = sum(statuses[k] for k in ("killed", "timeout", "segfault"))
+    total = sum(statuses.values())
+    denom = total - statuses["skipped"] - statuses["not checked"]
+    if denom <= 0:
+        return "Mutation score: n/a (no checked mutants)", None
+    score = killed / denom
+    return (
+        f"Mutation score: {score:.1%}  ({killed} killed of {denom} checked, {total} total)",
+        score,
+    )
+
+
+def badge_json(score: float) -> dict[str, object]:
+    color = "brightgreen" if score >= 0.8 else "yellow" if score >= 0.6 else "red"
+    return {
+        "schemaVersion": 1,
+        "label": "mutation",
+        "message": f"{round(score * 100)}%",
+        "color": color,
+    }
 
 
 def get_diff(mutmut_bin: str, mutant_id: str) -> str:
     return run_cmd([mutmut_bin, "show", mutant_id])
+
+
+_HELP_KWARG = re.compile(
+    r"""\b(?:help|description|prog|metavar|epilog|usage)\s*=\s*"""
+    r"""(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|None)\s*,?"""
+)
+
+
+def _only_help_kwarg_differs(rem: str, add: str) -> bool:
+    """True when removing argparse text kwargs makes the old and new code identical."""
+    if not _HELP_KWARG.search(rem):
+        return False
+
+    def norm(code: str) -> str:
+        return re.sub(r"[\s,]+", "", _HELP_KWARG.sub("", code))
+
+    return norm(rem) == norm(add)
 
 
 def classify(diff: str) -> tuple[str, str]:
@@ -58,6 +106,11 @@ def classify(diff: str) -> tuple[str, str]:
     ]
     rem = " ".join(removed)
     add = " ".join(added)
+
+    # argparse help text: help=/description=/prog=/metavar= mutants (XX-wrapped,
+    # case-changed, None, dropped kwarg) change only what --help prints.
+    if _only_help_kwarg_differs(rem, add):
+        return "EQUIVALENT", "help text — argparse help=/description=/prog=/metavar= string"
 
     # Sort key: only affects display order
     if re.search(r"key=lambda \w+: \w+\.path", rem) and (
@@ -142,13 +195,23 @@ def classify(diff: str) -> tuple[str, str]:
 
 
 def parse_id(mutant_id: str) -> tuple[str, str, str]:
-    """Return (module, function_name, number)."""
-    parts = mutant_id.rsplit(".", 1)
-    if len(parts) == 2:
-        m = re.match(r"x_(.+?)__mutmut_(\d+)", parts[1])
-        if m:
-            return parts[0], m.group(1), m.group(2)
-    return mutant_id, "", ""
+    """Return (module, function, number).
+
+    mutmut 3 names mutants `pkg.mod.x_func__mutmut_N` and, for methods,
+    `pkg.mod.xǁClassǁmethod__mutmut_N`; function is `func` or `Class.method`.
+    """
+    m = re.match(r"(.+)__mutmut_(\d+)$", mutant_id)
+    if not m:
+        return mutant_id, "", ""
+    name, num = m.groups()
+    module, dot, tail = name.rpartition(".")
+    if not dot:
+        module, tail = "", name
+    if tail.startswith("xǁ"):
+        return module, ".".join(tail.split("ǁ")[1:]), num
+    if tail.startswith("x_"):
+        return module, tail[2:], num
+    return name, "", num
 
 
 def main() -> None:
@@ -172,6 +235,11 @@ def _main() -> None:
         dest="max_per_module",
         help="Cap survivors analysed per module to this many (default: 50)",
     )
+    parser.add_argument(
+        "--badge",
+        metavar="PATH",
+        help="Write a shields.io endpoint JSON with the mutation score to PATH",
+    )
     args = parser.parse_args()
 
     if not Path("mutants").exists():
@@ -179,8 +247,19 @@ def _main() -> None:
         sys.exit(1)
 
     mutmut_bin = find_mutmut(args.venv)
-    print("Fetching survivors...", file=sys.stderr)
-    survivors = get_survivors(mutmut_bin)
+    print("Fetching results...", file=sys.stderr)
+    results = get_results(mutmut_bin)
+    survivors = [name for name, status in results if status == "survived"]
+    score_text, score = score_line(Counter(status for _, status in results))
+    print(score_text)
+    if args.badge:
+        if score is None:
+            print("No badge written: no checked mutants.", file=sys.stderr)
+        else:
+            badge = Path(args.badge)
+            badge.parent.mkdir(parents=True, exist_ok=True)
+            badge.write_text(json.dumps(badge_json(score)) + "\n", encoding="utf-8")
+            print(f"Badge written to {badge}")
 
     if not survivors:
         print("No surviving mutants found. All mutations were killed!")
@@ -197,6 +276,15 @@ def _main() -> None:
     print("MUTMUT SURVIVORS REPORT")
     print(f"{'=' * 62}\n")
     print(f"Total surviving mutants: {len(survivors)}\n")
+
+    by_func: Counter[str] = Counter()
+    for s_id in survivors:
+        mod, func, _ = parse_id(s_id)
+        by_func[f"{mod}.{func}" if func else mod] += 1
+    print("BY FUNCTION  (most survivors first, top 30):")
+    for name, count in by_func.most_common(30):
+        print(f"  {name:<58} {count:>4}")
+    print()
 
     print("BY MODULE  (sorted smallest → largest — most actionable first):")
     for module, ids in sorted(by_module.items(), key=lambda x: len(x[1])):
