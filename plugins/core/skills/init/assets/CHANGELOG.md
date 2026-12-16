@@ -18,6 +18,16 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.54.0] - 2026-12-16
+
+### Added
+- `mutmut-report` ships `assets/mutation.yml`, a weekly GitHub Actions job for
+  public Python repos: it caches `mutants/` between runs so a big repo converges
+  over several weeks, scores only checked mutants (the badge says "(partial)"
+  until all are), publishes a shields.io endpoint to an orphan `badges` branch
+  and lists the top surviving functions in the run summary. Copy it and adapt
+  the setup steps; see `references/running.md` § Weekly job.
+
 ## [5.53.0] - 2026-12-16
 
 ### Changed
