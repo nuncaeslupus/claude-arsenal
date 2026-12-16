@@ -123,7 +123,12 @@ It writes `.github/workflows/demo.yml`, a starter `demo/demo.tape` (VHS) or
 - Then `audit` checks the workflow runs `make demo`, the target exists and the
   README embeds the `demo` branch GIF.
 
-Gotchas: Playwright's `recordVideo` needs the ffmpeg build matching its
+- **A release made with `GITHUB_TOKEN` fires no `release` event**, so in a repo
+  whose release workflow creates it, end that job with `gh workflow run demo.yml
+  --repo "$GITHUB_REPOSITORY" --ref main` and grant it `actions: write`.
+
+Gotchas: VHS's Chrome needs `VHS_NO_SANDBOX` on ubuntu-latest (the template sets
+it). Playwright's `recordVideo` needs the ffmpeg build matching its
 version (installed by `npx playwright install`); a persistent context (needed to
 load a browser extension) loses `video.saveAs` after close, so use
 `video.path()`. VHS needs `ttyd` and `ffmpeg`; `charmbracelet/vhs-action` with

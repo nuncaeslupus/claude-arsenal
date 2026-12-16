@@ -85,25 +85,33 @@ def unpinned(files: dict[str, str]) -> list[str]:
     return bad
 
 
-DEMO_KEY = re.compile(r"^\s*[\"']?demo[\"']?\s*=\s*[\"']?(\w+)", re.M)
+DEMO_LINE = re.compile(r"^[ \t]*[\"']?demo[\"']?[ \t]*=[^\n]*$", re.M)
+DEMO_VALUE = re.compile(r"=[ \t]*[\"']?([A-Za-z]*)")
+
+
+def _bare_keys(text: str) -> str:
+    """The part of a TOML file above its first table, where bare keys live."""
+    m = re.search(r"^[ \t]*\[", text, re.M)
+    return text[: m.start()] if m else text
 
 
 def demo_setting(root: Path) -> str | None:
-    """`demo` in arsenal/config.toml: "on", "off", or None when never set."""
-    text = read(root, "arsenal/config.toml")
-    m = DEMO_KEY.search(text.split("\n[", 1)[0])  # bare keys sit above the first table
-    if not m:
+    """`demo` in arsenal/config.toml: "on", "off", or None when unset or empty."""
+    m = DEMO_LINE.search(_bare_keys(read(root, "arsenal/config.toml")))
+    v = DEMO_VALUE.search(m.group(0)) if m else None
+    if not v or not v.group(1):
         return None
-    return "on" if m.group(1).lower() in ("on", "true", "yes") else "off"
+    return "on" if v.group(1).lower() in ("on", "true", "yes") else "off"
 
 
 def record_demo_on(root: Path) -> None:
-    """Set `demo = "on"` above the first table of arsenal/config.toml."""
+    """Set `demo = "on"` above the first table of arsenal/config.toml, replacing any demo line."""
     cfg = root / "arsenal" / "config.toml"
     text = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
     entry = 'demo = "on"'
-    if DEMO_KEY.search(text.split("\n[", 1)[0]):
-        text = DEMO_KEY.sub(lambda _: entry, text, count=1)
+    head = _bare_keys(text)
+    if DEMO_LINE.search(head):
+        text = DEMO_LINE.sub(entry, head, count=1) + text[len(head) :]
     else:
         lines = text.rstrip("\n").split("\n") if text.strip() else []
         at = next((i for i, ln in enumerate(lines) if ln.lstrip().startswith("[")), None)
@@ -301,7 +309,7 @@ def audit(root: Path) -> list[Result]:
     elif demo == "on":
         mk = read(root, "Makefile")
         add(
-            "make demo" in wfs.get("demo.yml", ""),
+            bool(re.search(r"^\s*run:\s*make demo\b", wfs.get("demo.yml", ""), re.M)),
             "demo workflow",
             ".github/workflows/demo.yml",
             "demo = on but no .github/workflows/demo.yml running `make demo`",
@@ -313,10 +321,11 @@ def audit(root: Path) -> list[Result]:
             "demo = on but the Makefile has no `demo:` target writing demo/demo.gif",
         )
         add(
-            "/demo/demo.gif" in readme,
+            f"/{git_remote_repo(root) or ''}/demo/demo.gif".replace("//", "/") in readme,
             "demo embed",
             "README embeds the demo branch GIF",
-            "demo = on but the README does not embed .../<repo>/demo/demo.gif",
+            "demo = on but the README does not embed "
+            "raw.githubusercontent.com/OWNER/REPO/demo/demo.gif",
         )
 
     rel = [
@@ -483,8 +492,12 @@ def scaffold(
             if demo == "vhs"
             else "npx playwright install --with-deps chromium && node demo/record.mjs"
         )
+        if demo == "playwright":
+            out.append("todo   package.json: add `playwright` as an exact-pinned devDependency")
         out += [
             "todo   Makefile: a `demo:` target that installs the project and runs: " + run,
+            "todo   release workflow: a release created with GITHUB_TOKEN fires no `release` "
+            "event; end that job with `gh workflow run demo.yml` (and `actions: write`)",
             "todo   .gitignore: demo/demo.gif (the GIF lives only on the `demo` branch)",
             f'todo   README: <img src="https://raw.githubusercontent.com/{repo}/demo/demo.gif" '
             'alt="..." width="820"> near the top',

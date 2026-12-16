@@ -115,4 +115,15 @@ sed -i.bak 's/^demo = "on"$/demo = "off"/' "${r}/arsenal/config.toml"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"demo gif"* || "${out}" == *"demo target"* ]] && fail "demo = off still audited: ${out}"
 
+# --- 8: re-enabling rewrites the one demo line, keeps the TOML valid ----------
+printf 'a = 1\n\ndemo = "off"  # later\n[models]\nx = 1\n' > "${r}/arsenal/config.toml"
+python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo vhs >/dev/null || fail "re-scaffold failed"
+python3 -c 'import sys,tomllib; d=tomllib.load(open(sys.argv[1],"rb")); assert d["demo"]=="on" and d["a"]==1, d' "${r}/arsenal/config.toml" \
+    || fail "demo off->on broke config.toml: $(cat "${r}/arsenal/config.toml")"
+printf 'demo = ""\n' > "${r}/arsenal/config.toml"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"NOTE demo gif"* ]] || fail "empty demo not treated as unset: ${out}"
+python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo vhs >/dev/null
+[[ "$(grep -c '^demo' "${r}/arsenal/config.toml")" == 1 ]] || fail "duplicate demo key: $(cat "${r}/arsenal/config.toml")"
+
 echo "PASS: showcase_test"
