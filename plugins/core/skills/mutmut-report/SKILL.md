@@ -18,7 +18,8 @@ CANARY: mutmut-report-loaded-2026-06-02-87a56d2e-e3c5c50abfce45f3
 ## Step 0 — If there is no `mutants/` yet
 
 Run `mutmut run` first. Config, scoping a big repo, data-file tests and the
-badge are in `references/running.md`.
+badge are in `references/running.md`, which also covers the weekly CI job
+(`assets/mutation.yml`, for public repos).
 
 ## Step 1 — Run the script
 

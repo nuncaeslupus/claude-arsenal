@@ -18,7 +18,7 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.54.0] - 2026-12-16
+## [5.55.0] - 2026-12-16
 
 ### Added
 - New setting `demo` (`"on"` / `"off"`; unset = suggested once). `showcase
@@ -32,6 +32,21 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   `demo = "on"`, `showcase audit` checks the workflow, the storyboard, the
   Makefile target and the README embed. `references/storyboard.md` in the
   showcase skill says how to write one.
+
+## [5.54.1] - 2026-12-16
+
+### Fixed
+- `mutmut-report` weekly workflow template: the first real runs showed two silent failures. A runaway mutant exhausted memory and the runner was shut down, so nothing was saved; the run step now caps each process with `ulimit -v` (about 3 GB), so that mutant dies with a MemoryError and counts as killed. A failing clean test run (a missing extra) was hidden by `|| true` and published an `n/a` badge; now only the timeout exit (124) is tolerated and any other exit fails the job.
+
+## [5.54.0] - 2026-12-16
+
+### Added
+- `mutmut-report` ships `assets/mutation.yml`, a weekly GitHub Actions job for
+  public Python repos: it caches `mutants/` between runs so a big repo converges
+  over several weeks, scores only checked mutants (the badge says "(partial)"
+  until all are), publishes a shields.io endpoint to an orphan `badges` branch
+  and lists the top surviving functions in the run summary. Copy it and adapt
+  the setup steps; see `references/running.md` § Weekly job.
 
 ## [5.53.0] - 2026-12-16
 

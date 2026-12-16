@@ -9,6 +9,7 @@ mutmut 3.10.
 - [Scoping a big repo](#scoping-a-big-repo)
 - [Tests that need repo files](#tests-that-need-repo-files)
 - [Badge](#badge)
+- [Weekly job](#weekly-job)
 - [Writing tests that kill survivors](#writing-tests-that-kill-survivors)
 
 ## Setup
@@ -68,6 +69,21 @@ Commit `.github/badges/mutation.json`, then in the README:
 
 ```markdown
 ![mutation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/main/.github/badges/mutation.json)
+```
+
+## Weekly job
+
+For a public repo (Actions is free there), copy `assets/mutation.yml` to
+`.github/workflows/mutation.yml` and adapt the lines marked `ADAPT` (checkout,
+Python and install steps) and pin the actions to your usual SHAs. It runs
+twice a week (GitHub evicts caches unused for 7 days), restores and saves `mutants/` through `actions/cache` so each run only
+re-tests changed functions and continues unfinished work (a big repo converges
+over several weeks; the badge reads "(partial)" until then), then publishes
+`mutation.json` to an orphan `badges` branch and lists the top surviving
+functions in the run summary. The badge score counts only checked mutants.
+
+```markdown
+![mutation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/badges/mutation.json)
 ```
 
 ## Writing tests that kill survivors

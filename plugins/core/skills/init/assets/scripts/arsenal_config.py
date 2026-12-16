@@ -256,7 +256,7 @@ SETTINGS: dict[str, Setting] = {
     # Empty = not decided, and the audit suggests it once as a NOTE.
     "demo": Setting(
         "",
-        "5.54.0",
+        "5.55.0",
         'README demo GIF re-recorded on every release by showcase\'s demo.yml: "on", "off" or "".',
     ),
     # The label an issue must carry before `issue_import.py` turns it into a
