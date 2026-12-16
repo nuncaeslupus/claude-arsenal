@@ -18,6 +18,17 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.54.0] - 2026-12-16
+
+### Added
+- New setting `demo` (`"on"` / `"off"`; unset = suggested once). `showcase
+  scaffold --demo vhs|playwright` writes `.github/workflows/demo.yml` and a
+  starter `demo/demo.tape` or `demo/record.mjs`: `make demo` records
+  `demo/demo.gif`, and every published release re-records it and force-pushes
+  it to a `demo` branch that the README embeds, so the GIF stays current with
+  no binary commits on the default branch. With `demo = "on"`, `showcase audit`
+  checks the workflow, the Makefile target and the README embed.
+
 ## [5.53.0] - 2026-12-16
 
 ### Changed

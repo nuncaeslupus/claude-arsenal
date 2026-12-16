@@ -5,6 +5,8 @@
 #   * a bare repo reports each gap; an unpinned action is a GAP, a local one is not
 #   * scaffold writes the missing files, substitutes the repo, never overwrites
 #   * a second audit passes the checks scaffold covers; --fail-on-gaps and --json work
+#   * demo unset is a NOTE; --demo writes demo.yml + a tape and sets demo = "on",
+#     after which the workflow, Makefile target and README embed are checked
 #
 # Exit: 0 on PASS, 1 on FAIL.
 
@@ -90,5 +92,27 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "GAP  badge targets: badge names o/sibling instead of o/r" "GAP  scorecard domain" "GAP  token permissions"; do
     [[ "${out}" == *"${want}"* ]] || fail "audit missing '${want}': ${out}"
 done
+
+# --- 7: the demo GIF setting --------------------------------------------------
+[[ "${out}" == *"NOTE demo gif"* ]] || fail "unset demo not a NOTE: ${out}"
+mkdir -p "${r}/arsenal" && printf '[models]\nx = 1\n' > "${r}/arsenal/config.toml"
+out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo vhs) || fail "scaffold --demo exit non-zero: ${out}"
+[[ -f "${r}/.github/workflows/demo.yml" && -f "${r}/demo/demo.tape" ]] || fail "--demo did not write files: ${out}"
+grep -q '^Require r$' "${r}/demo/demo.tape" || fail "name not substituted in demo.tape"
+head -1 "${r}/arsenal/config.toml" | grep -q '^demo = "on"$' || fail "demo not set above the first table: $(cat "${r}/arsenal/config.toml")"
+[[ "${out}" == *"todo   Makefile"* ]] || fail "no Makefile todo: ${out}"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "PASS demo workflow" "GAP  demo target" "GAP  demo embed"; do
+    [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
+done
+printf 'demo:\n\tvhs demo/demo.tape\n' > "${r}/Makefile"
+printf '<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">\n' >> "${r}/README.md"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "PASS demo target" "PASS demo embed"; do
+    [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
+done
+sed -i.bak 's/^demo = "on"$/demo = "off"/' "${r}/arsenal/config.toml"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"demo gif"* || "${out}" == *"demo target"* ]] && fail "demo = off still audited: ${out}"
 
 echo "PASS: showcase_test"

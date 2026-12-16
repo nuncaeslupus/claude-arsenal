@@ -1,8 +1,8 @@
 ---
 name: showcase
-description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, a demo image. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
+description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, an auto-recorded demo GIF. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
 allowed-tools: Bash(python3 *audit_showcase.py *)
-argument-hint: "audit|scaffold --repo-path ."
+argument-hint: "audit|scaffold --repo-path . [--demo vhs|playwright]"
 user-invocable: true
 effort: low
 metadata:
@@ -16,7 +16,7 @@ reading it: badges that are live, supply-chain signals, the community files
 GitHub looks for, and the machine-readable files assistants index. It works on a
 local checkout, offline. One script, two subcommands, one line per check.
 
-CANARY: showcase-loaded-2026-12-12-7c1e5b3a-4d92f0a86e17
+CANARY: showcase-loaded-2026-12-16-3f8a91d2-6be4c07a5d13
 
 ## Step 1 — Audit
 
@@ -74,6 +74,7 @@ Do these by hand; the audit only checks they exist.
   does better, and an honest *pick X instead when* row for each. A table that
   never recommends a rival reads as marketing and is ignored.
 - **Demo image or GIF** near the top, showing the result, not the install.
+  For one that stays current, see Step 4.
 - **Provenance**: add `actions/attest-build-provenance` (pinned) to the release
   workflow, with `id-token: write` and `attestations: write` on that job.
   Scorecard's Signed-Releases reads release *assets* only, so also keep the
@@ -86,6 +87,47 @@ Do these by hand; the audit only checks they exist.
   about per version. `llms.txt` at the root: a title, one summary line and links
   to the README and docs a model should read first. Keep `AGENTS.md` short.
 - **Pin every action** to a 40-character SHA with the tag in a trailing comment.
+
+## Step 4 — An auto-recorded demo GIF (setting `demo`)
+
+`demo = "on"` in `arsenal/config.toml` keeps a README GIF that is re-recorded on
+every release; `"off"` silences the suggestion; unset, `audit` prints it as a
+NOTE. Turn it on with
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_showcase.py" scaffold --repo-path . --demo vhs   # CLI
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_showcase.py" scaffold --repo-path . --demo playwright   # web app
+```
+
+It writes `.github/workflows/demo.yml`, a starter `demo/demo.tape` (VHS) or
+`demo/record.mjs` (Playwright + ffmpeg), sets the key, and prints the rest:
+
+- **The contract is `make demo` → `demo/demo.gif`.** The Makefile target
+  installs what it needs and records; for VHS put the venv first on `PATH`
+  (`PATH="$(CURDIR)/.venv/bin:$$PATH" vhs demo/demo.tape`), for Playwright run
+  `npx playwright install --with-deps chromium` first. Gitignore the GIF.
+- **The GIF lives on a `demo` branch, never the default branch.** The workflow
+  (release published + manual dispatch) force-pushes it as one commit, and the
+  README embeds `https://raw.githubusercontent.com/OWNER/REPO/demo/demo.gif`, so
+  releases add no binary history and the branch ruleset is not involved. Push
+  the first GIF yourself so the image works when the PR merges.
+- **Write the scenario like a reviewer will watch it:** 15–30 s, the result not
+  the install, one typed `# comment` per step for a CLI. It must run offline with
+  no secrets: use the test fixtures (a recorded API response, a fixture page, a
+  fake backend). A tool that normally calls an API gets a demo-only wrapper
+  under `demo/` that patches in the fixture, and the tape says it is a snapshot.
+  Invented data only; never real personal data or live third-party sites.
+- **Look at the frames** before pushing (`ffmpeg -ss <s> -i demo/demo.gif
+  -frames:v 1 x.png`): wrapped lines, output cut off by the next command, blank
+  frames. Size target under ~1.5 MB.
+- Then `audit` checks the workflow runs `make demo`, the target exists and the
+  README embeds the `demo` branch GIF.
+
+Gotchas: Playwright's `recordVideo` needs the ffmpeg build matching its
+version (installed by `npx playwright install`); a persistent context (needed to
+load a browser extension) loses `video.saveAs` after close, so use
+`video.path()`. VHS needs `ttyd` and `ffmpeg`; `charmbracelet/vhs-action` with
+no `path` installs all three.
 
 ## Through the owner's browser, or owner-only
 
