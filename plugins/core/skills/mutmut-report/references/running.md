@@ -76,7 +76,7 @@ Commit `.github/badges/mutation.json`, then in the README:
 For a public repo (Actions is free there), copy `assets/mutation.yml` to
 `.github/workflows/mutation.yml` and adapt the lines marked `ADAPT` (checkout,
 Python and install steps) and pin the actions to your usual SHAs. It runs
-weekly, restores and saves `mutants/` through `actions/cache` so each run only
+twice a week (GitHub evicts caches unused for 7 days), restores and saves `mutants/` through `actions/cache` so each run only
 re-tests changed functions and continues unfinished work (a big repo converges
 over several weeks; the badge reads "(partial)" until then), then publishes
 `mutation.json` to an orphan `badges` branch and lists the top surviving
