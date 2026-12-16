@@ -18,6 +18,21 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.55.0] - 2026-12-16
+
+### Added
+- New setting `demo` (`"on"` / `"off"`; unset = suggested once). `showcase
+  scaffold --demo` writes `.github/workflows/demo.yml`, the storyboard engine
+  `demo/promo.cjs` and a starter `demo/storyboard.json`: `make demo` prepares
+  the tool's real outputs and renders a short promo video, `demo/demo.mp4` and
+  `demo/demo.gif` (Playwright + ffmpeg; chat, split, gallery and other scenes,
+  `--var` for live numbers). Every published release re-renders it and
+  force-pushes both to a `demo` branch that the README embeds, so the demo
+  stays current with no binary commits on the default branch. With
+  `demo = "on"`, `showcase audit` checks the workflow, the storyboard, the
+  Makefile target and the README embed. `references/storyboard.md` in the
+  showcase skill says how to write one.
+
 ## [5.54.1] - 2026-12-16
 
 ### Fixed

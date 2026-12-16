@@ -1,8 +1,8 @@
 ---
 name: showcase
-description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, a demo image. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
+description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, a promo video GIF kept current. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
 allowed-tools: Bash(python3 *audit_showcase.py *)
-argument-hint: "audit|scaffold --repo-path ."
+argument-hint: "audit|scaffold --repo-path . [--demo]"
 user-invocable: true
 effort: low
 metadata:
@@ -16,7 +16,7 @@ reading it: badges that are live, supply-chain signals, the community files
 GitHub looks for, and the machine-readable files assistants index. It works on a
 local checkout, offline. One script, two subcommands, one line per check.
 
-CANARY: showcase-loaded-2026-12-12-7c1e5b3a-4d92f0a86e17
+CANARY: showcase-loaded-2026-12-16-3f8a91d2-6be4c07a5d13
 
 ## Step 1 — Audit
 
@@ -74,6 +74,7 @@ Do these by hand; the audit only checks they exist.
   does better, and an honest *pick X instead when* row for each. A table that
   never recommends a rival reads as marketing and is ignored.
 - **Demo image or GIF** near the top, showing the result, not the install.
+  For one that stays current, see Step 4.
 - **Provenance**: add `actions/attest-build-provenance` (pinned) to the release
   workflow, with `id-token: write` and `attestations: write` on that job.
   Scorecard's Signed-Releases reads release *assets* only, so also keep the
@@ -86,6 +87,48 @@ Do these by hand; the audit only checks they exist.
   about per version. `llms.txt` at the root: a title, one summary line and links
   to the README and docs a model should read first. Keep `AGENTS.md` short.
 - **Pin every action** to a 40-character SHA with the tag in a trailing comment.
+
+## Step 4 — A promo video and GIF, re-rendered every release (setting `demo`)
+
+`demo = "on"` in `arsenal/config.toml` keeps a README GIF (and an MP4) that is
+re-rendered on every release; `"off"` silences the suggestion; unset, `audit`
+prints it as a NOTE. Turn it on with
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_showcase.py" scaffold --repo-path . --demo
+```
+
+It writes `.github/workflows/demo.yml`, `demo/promo.cjs` (the engine: keep it as
+shipped) and a starter `demo/storyboard.json`, sets the key, and prints the todos.
+The recommended demo is a short promo video, not a terminal recording: large type,
+the result shown as what it is, how a person or an agent uses the tool.
+
+- **Write the storyboard** (30–50 s): a question the tool answers, a chat where an
+  agent uses it and gets the real result, the tool's breadth, source beside
+  result, a closing line with the install command. When writing
+  the storyboard, read `references/storyboard.md` for the scene types, `--var` for
+  live numbers and the story order.
+- **Real outputs only.** The `make demo` target runs the tool on committed inputs
+  (fixtures, public-domain or invented data) into `demo/build/`, then runs
+  `node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800`.
+  Scripted chat lines are fine; a made-up result is not. No real personal data,
+  live third-party sites or secrets: it runs on a clean runner. Gitignore
+  `demo/demo.gif`, `demo/demo.mp4` and `demo/build/`.
+- **Look at the stills** before pushing: one `ffmpeg -ss T -i demo/demo.mp4
+  -frames:v 1` per scene, as a contact sheet. Fix overflow, tiny drawings, low
+  contrast. Keep the GIF under about 6 MB (lower `--gif-width` or `--gif-fps`).
+- **The files live on a `demo` branch, never the default branch.** The workflow
+  (release published + manual dispatch) force-pushes `demo.gif` and `demo.mp4` as
+  one commit, and the README embeds
+  `https://raw.githubusercontent.com/OWNER/REPO/demo/demo.gif`, so releases add no
+  binary history. Push the first render yourself so the image works at merge.
+- **CI needs** Node, Playwright (installed by the workflow into `$RUNNER_TEMP`),
+  ffmpeg and fonts; add the repo's own setup (a build, a lockfile install) to
+  `demo.yml` when `make demo` needs it. `audit` checks the workflow runs
+  `make demo`, the target and storyboard exist and the README embeds the GIF.
+- **A release made with `GITHUB_TOKEN` fires no `release` event**, so in a repo
+  whose release workflow creates it, end that job with `gh workflow run demo.yml
+  --repo "$GITHUB_REPOSITORY" --ref main` and grant it `actions: write`.
 
 ## Through the owner's browser, or owner-only
 

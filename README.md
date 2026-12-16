@@ -14,6 +14,8 @@
 
 **A Claude Code plugin marketplace that makes the agent work like an engineer: specs before code, tests before implementations, and a gated task queue several agents can work in parallel.**
 
+<p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/demo/demo.gif" alt="A promo video: an agent takes the next queue task, a board moves it from open to claimed to done as its gate passes, then the skills and the two install commands" width="820"></p>
+
 Agent sessions tend to start coding before the problem is agreed, call work "done"
 because they said so, and lose track of what is in flight between sessions.
 claude-arsenal ships skills for a spec-driven workflow, acceptance gates that a
@@ -26,7 +28,7 @@ so every session, local or cloud, loads the same skills.
 Inside a Claude Code session:
 
 ```text
-/plugin marketplace add https://github.com/nuncaeslupus/claude-arsenal.git#v5.54.1
+/plugin marketplace add https://github.com/nuncaeslupus/claude-arsenal.git#v5.55.0
 /plugin install core@claude-arsenal
 ```
 
@@ -51,7 +53,7 @@ Without Claude Code on the machine (CI, a fresh container), run the same install
 from a clone pinned to a release tag:
 
 ```bash
-git clone --depth 1 --branch v5.54.1 https://github.com/nuncaeslupus/claude-arsenal.git /tmp/arsenal
+git clone --depth 1 --branch v5.55.0 https://github.com/nuncaeslupus/claude-arsenal.git /tmp/arsenal
 python3 /tmp/arsenal/plugins/core/skills/init/scripts/init.py --repo-path . --profile general
 ```
 

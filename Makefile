@@ -1,4 +1,4 @@
-.PHONY: validate-manifests help sync smoke test test-changed context-budget timings hero queue-doctor tag sync-version sync-version-check sync-bugreport-detectors validate audit audit-rule-drift sync-dupes lint format dev new-skill update-skills clean
+.PHONY: demo validate-manifests help sync smoke test test-changed context-budget timings hero queue-doctor tag sync-version sync-version-check sync-bugreport-detectors validate audit audit-rule-drift sync-dupes lint format dev new-skill update-skills clean
 
 PLUGIN_DIRS := $(wildcard plugins/*)
 PLUGIN_SKILL_LIBS := $(wildcard plugins/*/skills)
@@ -250,3 +250,7 @@ update-skills:  ## update the marketplace from inside a Claude Code session
 clean:  ## remove caches and __pycache__
 	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build *.egg-info
 	find . -type d -name __pycache__ -exec rm -rf {} +
+
+demo:  ## render the README promo video, demo/demo.gif + demo.mp4 (needs node, playwright, ffmpeg)
+	python3 demo/prep.py
+	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800 --var skills=$$(cat demo/build/skill_count.txt)

@@ -173,6 +173,7 @@ CANONICAL_ARGS = {
     # Project metadata written into scaffolded files (showcase).
     "--description",
     "--license",
+    "--demo",
     "--force",
     # Output / verbosity
     "--json",

@@ -3,7 +3,7 @@
 
     audit_showcase.py audit    --repo-path . [--json] [--fail-on-gaps]
     audit_showcase.py scaffold --repo-path . [--repo OWNER/REPO] [--description S]
-                               [--license ID] [--author NAME]
+                               [--license ID] [--demo]
 
 `audit` prints one line per check: PASS, GAP (a missing file or signal) or NOTE
 (a judgement the script cannot make). `scaffold` writes the missing files from
@@ -83,6 +83,45 @@ def unpinned(files: dict[str, str]) -> list[str]:
             if "@" not in ref or not SHA40.match(ref.rsplit("@", 1)[1]):
                 bad.append(f"{name}: {ref}")
     return bad
+
+
+DEMO_LINE = re.compile(r"^[ \t]*[\"']?demo[\"']?[ \t]*=[^\n]*$", re.M)
+DEMO_VALUE = re.compile(r"=[ \t]*[\"']?([A-Za-z]*)")
+
+
+def _bare_keys(text: str) -> str:
+    """The part of a TOML file above its first table, where bare keys live."""
+    m = re.search(r"^[ \t]*\[", text, re.M)
+    return text[: m.start()] if m else text
+
+
+def demo_setting(root: Path) -> str | None:
+    """`demo` in arsenal/config.toml: "on", "off", or None when unset or empty."""
+    m = DEMO_LINE.search(_bare_keys(read(root, "arsenal/config.toml")))
+    v = DEMO_VALUE.search(m.group(0)) if m else None
+    if not v or not v.group(1):
+        return None
+    return "on" if v.group(1).lower() in ("on", "true", "yes") else "off"
+
+
+def record_demo_on(root: Path) -> None:
+    """Set `demo = "on"` above the first table of arsenal/config.toml, replacing any demo line."""
+    cfg = root / "arsenal" / "config.toml"
+    text = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
+    entry = 'demo = "on"'
+    head = _bare_keys(text)
+    if DEMO_LINE.search(head):
+        text = DEMO_LINE.sub(entry, head, count=1) + text[len(head) :]
+    else:
+        lines = text.rstrip("\n").split("\n") if text.strip() else []
+        at = next((i for i, ln in enumerate(lines) if ln.lstrip().startswith("[")), None)
+        if at is None:
+            lines.append(entry)
+        else:
+            lines[at:at] = [entry, ""]
+        text = "\n".join(lines) + "\n"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(text, encoding="utf-8")
 
 
 def audit(root: Path) -> list[Result]:
@@ -257,6 +296,45 @@ def audit(root: Path) -> list[Result]:
     ]
     add(bool(imgs), "demo image", imgs[0] if imgs else "", "no demo image or GIF in the README")
 
+    demo = demo_setting(root)
+    if demo is None:
+        res.append(
+            (
+                "NOTE",
+                "demo gif",
+                'set demo = "on" in arsenal/config.toml (scaffold --demo) '
+                "for a promo video and GIF re-rendered on every release",
+            )
+        )
+    elif demo == "on":
+        mk = read(root, "Makefile")
+        add(
+            bool(re.search(r"^\s*run:\s*make demo\b", wfs.get("demo.yml", ""), re.M)),
+            "demo workflow",
+            ".github/workflows/demo.yml",
+            "demo = on but no .github/workflows/demo.yml running `make demo`",
+        )
+        add(
+            (root / "demo/storyboard.json").is_file() and (root / "demo/promo.cjs").is_file(),
+            "demo storyboard",
+            "demo/storyboard.json + demo/promo.cjs",
+            "demo = on but demo/storyboard.json or demo/promo.cjs is missing "
+            "(scaffold --demo writes both)",
+        )
+        add(
+            bool(re.search(r"^demo\s*:", mk, re.M)),
+            "demo target",
+            "Makefile demo:",
+            "demo = on but the Makefile has no `demo:` target writing demo/demo.gif",
+        )
+        add(
+            f"/{git_remote_repo(root) or ''}/demo/demo.gif".replace("//", "/") in readme,
+            "demo embed",
+            "README embeds the demo branch GIF",
+            "demo = on but the README does not embed "
+            "raw.githubusercontent.com/OWNER/REPO/demo/demo.gif",
+        )
+
     rel = [
         n
         for n, t in wfs.items()
@@ -329,7 +407,13 @@ def json_str(s: str) -> str:
     return json.dumps(s)[1:-1]
 
 
-def scaffold(root: Path, repo: str | None, description: str, license_id: str) -> list[str]:
+# Copied byte for byte: promo.cjs documents its own {{name}} placeholders.
+VERBATIM = {"CODE_OF_CONDUCT.md", "promo.cjs"}
+
+
+def scaffold(
+    root: Path, repo: str | None, description: str, license_id: str, demo: str | None = None
+) -> list[str]:
     repo = repo or git_remote_repo(root) or f"OWNER/{root.resolve().name}"
     owner, name = repo.split("/", 1)
     vals = {
@@ -382,6 +466,19 @@ def scaffold(root: Path, repo: str | None, description: str, license_id: str) ->
         plan.append(
             ("glama.json", first_existing(root, ["glama.json"]), "glama.json", "glama.json")
         )
+    if demo is None and demo_setting(root) == "on":
+        demo = "promo"
+    if demo:
+        plan.append(
+            (
+                ".github/workflows/demo.yml",
+                ".github/workflows" if "demo.yml" in wfs else None,
+                "demo.yml",
+                ".github/workflows/demo.yml",
+            )
+        )
+        for src in ("promo.cjs", "storyboard.json"):
+            plan.append((f"demo/{src}", None, src, f"demo/{src}"))
     out: list[str] = []
     for label, existing, asset, dest in plan:
         if existing or (root / dest).exists():
@@ -390,9 +487,27 @@ def scaffold(root: Path, repo: str | None, description: str, license_id: str) ->
         (root / dest).parent.mkdir(parents=True, exist_ok=True)
         text = (ASSETS / asset).read_text(encoding="utf-8")
         (root / dest).write_text(
-            render(text, vals) if asset != "CODE_OF_CONDUCT.md" else text, encoding="utf-8"
+            text if asset in VERBATIM else render(text, vals), encoding="utf-8"
         )
         out.append(f"wrote  {dest}")
+    if demo:
+        if demo_setting(root) != "on":
+            record_demo_on(root)
+            out.append('wrote  arsenal/config.toml: demo = "on"')
+        out += [
+            "todo   demo/storyboard.json: replace the placeholder scenes with your tool's real "
+            "outputs (SKILL.md Step 4), and keep demo/promo.cjs as shipped",
+            "todo   Makefile: a `demo:` target that writes real outputs into demo/build/ from "
+            "committed inputs, then runs: node demo/promo.cjs demo/storyboard.json "
+            "--out demo/demo --gif-width 800",
+            "todo   release workflow: a release created with GITHUB_TOKEN fires no `release` "
+            "event; end that job with `gh workflow run demo.yml` (and `actions: write`)",
+            "todo   .gitignore: demo/demo.gif, demo/demo.mp4, demo/build/ (they live only on the "
+            "`demo` branch)",
+            f'todo   README: <img src="https://raw.githubusercontent.com/{repo}/demo/demo.gif" '
+            'alt="..." width="820"> near the top',
+            "todo   run `make demo`, look at the GIF, push it once as the `demo` branch",
+        ]
     return out
 
 
@@ -410,6 +525,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--repo", help="OWNER/REPO (default: origin remote)")
     s.add_argument("--description", default="TODO: one sentence on what this project does.")
     s.add_argument("--license", default="MIT")
+    s.add_argument(
+        "--demo",
+        nargs="?",
+        const="promo",
+        choices=["promo"],
+        help="also scaffold the promo-video demo (storyboard + promo.cjs engine + workflow) "
+        'and set demo = "on" in arsenal/config.toml',
+    )
     args = p.parse_args(argv)
     root = Path(args.repo_path)
     if not root.is_dir():
@@ -419,7 +542,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.repo and not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
             print("error: --repo must be OWNER/REPO", file=sys.stderr)
             return 2
-        print("\n".join(scaffold(root, args.repo, args.description, args.license)))
+        print("\n".join(scaffold(root, args.repo, args.description, args.license, args.demo)))
         return 0
     res = audit(root)
     if args.json:
