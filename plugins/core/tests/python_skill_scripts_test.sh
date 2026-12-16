@@ -115,3 +115,35 @@ grep -q "Equivalent (accept):        1" <<<"${out}" || fail "analyze_mutmut: cas
 (cd "${tmp}" && python3 "${SK}/mutmut-report/scripts/analyze_mutmut.py" >/dev/null 2>&1); [[ $? -eq 1 ]] \
     || fail "analyze_mutmut must exit 1 without a mutants/ directory"
 echo "PASS: analyze_mutmut separates real gaps from equivalent mutants"
+
+# --- analyze_mutmut.py units: id parsing, help-text classifier, score, badge colour
+python3 - "${SK}/mutmut-report/scripts" <<'PY' || fail "analyze_mutmut unit checks failed"
+import sys
+from collections import Counter
+sys.path.insert(0, sys.argv[1])
+import analyze_mutmut as am
+
+assert am.parse_id("pkg.mod.x_func__mutmut_3") == ("pkg.mod", "func", "3")
+assert am.parse_id("pkg.mod.xǁKlassǁmeth__mutmut_12") == ("pkg.mod", "Klass.meth", "12")
+assert am.parse_id("x_f__mutmut_1")[0] != "", "dotless id must not give an empty module"
+assert am.parse_id("garbage") == ("garbage", "", "")
+
+def cat(rem, add, ctx=""):
+    return am.classify(f"--- a\n+++ b\n{ctx}-{rem}\n+{add}\n")[0]
+
+assert cat('    p.add_argument("--x", help="hi")', '    p.add_argument("--x", help="XXhiXX")') == "EQUIVALENT"
+assert cat('    help="hi",', '    help="XXhiXX",', " p.add_argument(\n") == "EQUIVALENT"
+assert cat('    name: str = Field(description="who")', '    name: str = Field(description="XXwhoXX")') == "REAL_GAP"
+assert cat('    p = ArgumentParser(prog="t")', '    p = ArgumentParser(prog="XXtXX")') == "REAL_GAP"
+
+# mutmut badge formula: (killed + timeout) / (total - skipped)
+text, score = am.score_line(Counter(killed=6, timeout=1, survived=2, skipped=1, **{"not checked": 1}))
+assert score == 0.7 and "70.0%" in text, text
+assert am.score_line(Counter(skipped=3))[1] is None
+
+# badge colour follows the rounded displayed percentage
+assert am.badge_json(0.7996) == {"schemaVersion": 1, "label": "mutation", "message": "80.0%", "color": "brightgreen"}
+assert am.badge_json(0.5994)["color"] == "red" and am.badge_json(0.5994)["message"] == "59.9%"
+assert am.badge_json(0.6)["color"] == "yellow"
+PY
+echo "PASS: analyze_mutmut parses ids, classifies help text only on argparse, scores like mutmut"

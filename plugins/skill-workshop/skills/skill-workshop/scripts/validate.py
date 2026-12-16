@@ -231,6 +231,9 @@ CANONICAL_ARGS = {
     "--test",
     "--expect-count",
     "--verify-restore",
+    # mutmut-report: the shields.io endpoint JSON the score is written to; no
+    # canonical flag names an output of that shape.
+    "--badge",
     # ...and the directory pytest runs in, which is not `--root` (already the
     # tree whose bytecode is purged) and not the file under mutation.
     "--cwd",

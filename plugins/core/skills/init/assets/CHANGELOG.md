@@ -18,6 +18,18 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.53.0] - 2026-12-16
+
+### Changed
+- `mutmut-report` now triggers on mutation testing, the mutation score and
+  "run mutmut". The script prints the score (mutmut's own `badge` formula, so the numbers match), a
+  per-function survivor table and `--badge PATH` (shields.io endpoint JSON; native
+  `mutmut export-cicd-stats` and `mutmut badge` preferred); argparse help-text
+  mutants count as equivalent, but only on argparse calls; method mutants (`xǁClassǁmethod`) group under their module; `show`
+  is no longer called past the cap. New `references/running.md` on running
+  mutmut 3. `pre-pr-review` and `showcase` mention the optional mutation check
+  and badge.
+
 ## [5.52.4] - 2026-12-15
 
 ### Changed
