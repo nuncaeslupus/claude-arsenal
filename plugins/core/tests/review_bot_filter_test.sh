@@ -61,3 +61,11 @@ python3 "$init_py" --repo-path "$repo" --uninstall --apply >"$tmp/out" 2>&1 || {
 python3 "$init_py" --repo-path "$tmp/own" --uninstall --apply >"$tmp/out" 2>&1 || fail "uninstall (own config) exited non-zero"
 [ -f "$tmp/own/.coderabbit.yaml" ] || fail "uninstall removed a host-owned .coderabbit.yaml"
 echo "PASS: uninstall removes only the managed file"
+
+# 7. An exclusion that only appears in a YAML comment is not counted as present.
+repo="$tmp/comment"; mkdir -p "$repo/arsenal"
+printf 'review-bots = ["coderabbitai[bot]"]\n' > "$repo/arsenal/config.toml"
+printf "# old: '!claude-arsenal/**'\nreviews:\n  profile: chill\n" > "$repo/.coderabbit.yaml"
+run "$repo"
+grep -qF '"!claude-arsenal/**"' "$tmp/out" || fail "a commented-out exclusion suppressed the advice"
+echo "PASS: commented-out rules are still advised"

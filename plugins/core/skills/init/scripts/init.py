@@ -3050,7 +3050,8 @@ def _filter_vendored_from_review_bot(repo_path: Path, silent: bool = False) -> N
             if text.startswith(_CODERABBIT_HEADER):
                 target = existing
                 break
-            missing = [r for g, r in zip(globs, rules, strict=True) if f"!{g}" not in text]
+            active = "\n".join(ln.split("#", 1)[0] for ln in text.splitlines())
+            missing = [r for g, r in zip(globs, rules, strict=True) if f"!{g}" not in active]
             if missing and not silent:
                 print(
                     f"  review bot: add these under reviews.path_filters in {existing.name} so "
