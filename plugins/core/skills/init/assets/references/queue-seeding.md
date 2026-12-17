@@ -37,8 +37,8 @@ whether it is approved and record the answer in its header.
 Everything below is the same either way. The table columns are:
 `T# | Description | Location | Size | Depends | Touches | Gate | Tests`
 
-Pass each Touches entry as `--touches <path>` (repeatable) so the selector keeps
-overlapping tasks out of one batch.
+Pass each comma-separated Touches entry as `--touches <path>` (repeatable; skip
+`—`) so the selector keeps overlapping tasks out of one batch.
 
 **Steps:**
 

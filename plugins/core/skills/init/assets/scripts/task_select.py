@@ -559,7 +559,11 @@ def load_tasks(tasks_dir: Path) -> tuple[list[dict[str, Any]], list[str]]:
                 "requires": _as_list(meta.get("requires")),
                 "workspace": meta.get("workspace"),
                 "tags": _as_list(meta.get("tags")),
-                "touches": _as_list(meta.get("touches")),
+                # `—` is the plan template's "none"; seeded verbatim it would
+                # overlap every other `—` and serialize the whole board.
+                "touches": [
+                    p for p in _as_list(meta.get("touches")) if p.strip().strip("`—- ")
+                ],
                 "gate": bool(GATE_BLOCK_RE.search(text)),
                 # A status in the file is a fact about finished work, recorded
                 # where it cannot drift: the issue may be long gone.
@@ -686,6 +690,8 @@ def _overlaps(a: str, b: str) -> bool:
 
     A glob is cut at its first wildcard and compared by that literal prefix, so `*.py`
     overlaps everything and `src/*.py` overlaps `src/a/*`; `.`, `/` or `./` is the repo."""
+    if not a.strip() or not b.strip():
+        return False
     a, b = (p.strip().strip("/").removeprefix("./") for p in (a, b))
     a, b = ("" if p == "." else p for p in (a, b))
     cut = [min((p.find(c) for c in "*?[" if c in p), default=-1) for p in (a, b)]

@@ -776,10 +776,11 @@ printf -- '---\nid: t-tch00001\ntitle: "A"\npriority: 9\ntouches: [src/registry.
 printf -- '---\nid: t-tch00002\ntitle: "B"\npriority: 8\ntouches: src/registry.py\n---\n' > "${TT}/b.md"
 printf -- '---\nid: t-tch00003\ntitle: "C"\npriority: 7\ntouches: [docs/guide/*.md]\n---\n' > "${TT}/c.md"
 printf -- '---\nid: t-tch00004\ntitle: "D"\npriority: 6\ntouches: [src/other.py]\n---\n' > "${TT}/d.md"
-printf -- '---\nid: t-tch00005\ntitle: "E"\npriority: 5\n---\n' > "${TT}/e.md"
-out=$(python3 "${SELECT_PY}" --state - --tasks-dir "${TT}" --max 5 --no-isolation-clamp <<<'{}' 2>&1)
+printf -- '---\nid: t-tch00005\ntitle: "E"\npriority: 5\ntouches: [—]\n---\n' > "${TT}/e.md"
+printf -- '---\nid: t-tch00006\ntitle: "F"\npriority: 4\ntouches: [—]\n---\n' > "${TT}/f.md"
+out=$(python3 "${SELECT_PY}" --state - --tasks-dir "${TT}" --max 6 --no-isolation-clamp <<<'{}' 2>&1)
 ids=$(grep -o '"id":"t-tch0000[0-9]"' <<<"${out}" | tr '\n' ' ')
-[[ "${ids}" == '"id":"t-tch00001" "id":"t-tch00004" "id":"t-tch00005" ' ]] \
+[[ "${ids}" == '"id":"t-tch00001" "id":"t-tch00004" "id":"t-tch00005" "id":"t-tch00006" ' ]] \
     || fail "same file, a dir and a glob inside it must not share a batch; got ${ids}"
 grep -q 't-tch00002: touches src/registry.py, as t-tch00001 does' <<<"${out}" \
     || fail "a held-back task must say which task holds its file: ${out}"

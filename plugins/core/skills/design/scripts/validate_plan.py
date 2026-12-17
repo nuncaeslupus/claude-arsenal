@@ -85,6 +85,8 @@ def _overlaps(a: str, b: str) -> bool:
 
     A glob is cut at its first wildcard and compared by that literal prefix, so `*.py`
     overlaps everything and `src/*.py` overlaps `src/a/*`; `.`, `/` or `./` is the repo."""
+    if not a.strip() or not b.strip():
+        return False
     a, b = (p.strip().strip("/").removeprefix("./") for p in (a, b))
     a, b = ("" if p == "." else p for p in (a, b))
     cut = [min((p.find(c) for c in "*?[" if c in p), default=-1) for p in (a, b)]
