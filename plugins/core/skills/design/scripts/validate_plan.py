@@ -14,7 +14,9 @@ accepted), and every graph edge must be declared or implied by Depends; each
 one that is not is named. It never demands an edge set create_reader.py would
 refuse to draw. A graph that is not a drawspec fence (the ASCII art earlier
 templates seeded), or one fence past drawspec's one-flow budget, is a warning —
-printed as a `  ! ` line with the fix, exit code unaffected.
+printed as a `  ! ` line with the fix, exit code unaffected. So is an optional
+Touches column naming one file for two tasks with no Depends path between them:
+they would run in parallel and conflict at merge.
 
 It is otherwise deliberately shallow: gate values and evidence completeness are
 checked by the `gate-check` skill (run_gate.py), not here. This script only verifies the
@@ -32,6 +34,7 @@ not in the repo, or (with --require-approved) no backed approval, 2 = usage erro
 """
 
 import argparse
+import fnmatch
 import re
 import sys
 from pathlib import Path
@@ -74,6 +77,49 @@ def find_table(rows: list[list[str]], marker: str) -> list[str] | None:
         if marker in cells:
             return cells
     return None
+
+
+def _overlaps(a: str, b: str) -> bool:
+    """Same file, one inside the other's directory, or either matches the other as a glob."""
+    a, b = (p.strip().removeprefix("./").rstrip("/") for p in (a, b))
+    if not a or not b:
+        return False
+    return (
+        a == b
+        or a.startswith(b + "/")
+        or b.startswith(a + "/")
+        or fnmatch.fnmatchcase(a, b)
+        or fnmatch.fnmatchcase(b, a)
+    )
+
+
+def touch_warnings(text: str) -> list[str]:
+    """Pairs of tasks free to run in parallel (no Depends path) whose Touches overlap."""
+    rows = plan_graph.task_table(text)
+    col = next((k for k in rows[0] if k.startswith("touch")), None) if rows else None
+    parsed = plan_graph.task_edges(text)
+    if col is None or parsed is None:
+        return []
+    reach = plan_graph._reach(parsed[1])
+    touched: list[tuple[str, list[str]]] = []
+    for row in rows:
+        m = plan_graph.TASK_ID_RE.search(row.get("t#", ""))
+        if m:
+            paths = [p.strip().strip("`") for p in row.get(col, "").split(",")]
+            touched.append((m.group(0), [p for p in paths if p.strip("—- ")]))
+    out: list[str] = []
+    for i, (a, pa) in enumerate(touched):
+        for b, pb in touched[i + 1 :]:
+            if b in reach.get(a, ()) or a in reach.get(b, ()):
+                continue
+            hit = next((x for x in pa for y in pb if _overlaps(x, y)), None)
+            if hit:
+                out.append(
+                    f"{a} and {b} both touch {hit} with no Depends path between them — "
+                    "they run in parallel and conflict at merge; add a Depends edge, or "
+                    "drop the file from Touches if it is append-only and merged with merge=union"
+                )
+    return out
 
 
 def lint(text: str) -> list[str]:
@@ -132,7 +178,7 @@ def main() -> int:
     problems = lint(text) + review_record.notes_problems(text, path)
     if review_record.revision(text) is None:
         print("  · no **Revision** header line yet — see the template's header block")
-    for w in plan_graph.graph_warnings(text):
+    for w in plan_graph.graph_warnings(text) + touch_warnings(text):
         print(f"  ! {w}")
     if args.require_approved:
         problems += review_record.approval_problems(text, path)
