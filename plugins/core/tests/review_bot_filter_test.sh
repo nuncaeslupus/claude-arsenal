@@ -41,3 +41,16 @@ run "$repo"
 [ "$(cat "$repo/.coderabbit.yaml")" = "$(printf 'reviews:\n  profile: chill')" ] || fail "edited an unmanaged config"
 grep -qF '"!claude-arsenal/**"' "$tmp/out" || fail "no advice printed for an unmanaged config"
 echo "PASS: unmanaged config left alone, advice printed"
+
+# 4. An unmanaged config that already excludes the bundle is told only what is missing.
+printf "reviews:\n  path_filters:\n    - '!claude-arsenal/**'\n" > "$repo/.coderabbit.yaml"
+run "$repo"
+grep -qF '"!claude-arsenal/**"' "$tmp/out" && fail "re-advised a rule the config already has"
+grep -qF '"!.claude/skills/init/**"' "$tmp/out" || fail "did not advise the missing skill rule"
+echo "PASS: advice lists only the missing rules"
+
+# 5. A fresh install that answers --review-bots gets the file in the same run.
+repo="$tmp/fresh"; mkdir -p "$repo"
+python3 "$init_py" --repo-path "$repo" --review-bots 'coderabbitai[bot]' >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail "init --review-bots exited non-zero"; }
+[ -f "$repo/.coderabbit.yaml" ] || fail "fresh --review-bots install did not write .coderabbit.yaml"
+echo "PASS: fresh --review-bots install writes the file"

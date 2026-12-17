@@ -21,7 +21,7 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 ## [5.56.0] - 2026-12-17
 
 - **Install and update PRs stay reviewable by CodeRabbit.** When `review-bots` includes `coderabbitai[bot]`, `/init` writes a managed `.coderabbit.yaml` whose `reviews.path_filters` exclude `claude-arsenal/**` and each vendored skill. The vendored bundle no longer counts toward CodeRabbit's per-PR file limit, so a PR that re-vendors it is no longer skipped as "Too many files". A `.coderabbit.yaml` of your own is never edited: `/init` prints the lines to add. Drop the managed header line to take the file over.
-- **No self-approval fallback.** `github-automation.md` and `pre-pr-review.md` now say what to do when no bot can review: the implementing session never posts its own CLEAR marker, because the gate and auto mode both refuse it. It asks for a reviewer session instead (fleet, orchestrator or project coordinator), and otherwise asks you to start one or merge.
+- **No self-approval fallback.** `github-automation.md` and `pre-pr-review.md` now say what to do when no bot can review: the implementing session never posts its own CLEAR marker: auto mode refuses it as self-approval, and so does the gate whenever the commits carry the session's trailer. It asks for a reviewer session instead (fleet, orchestrator or project coordinator), and otherwise asks you to start one or merge.
 
 ## [5.55.0] - 2026-12-16
 

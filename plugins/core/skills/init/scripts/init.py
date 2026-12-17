@@ -2454,7 +2454,6 @@ def init_base(
     _vendor_skills(repo_path, silent=silent, profile=skills_profile, sections=sections)
     _register_gate_hook(repo_path)
     _retire_plugin_declaration(repo_path)
-    _filter_vendored_from_review_bot(repo_path, silent=silent)
 
     # CLAUDE.md, and the README's credit line
     _inject_claude_md(repo_path)
@@ -3023,7 +3022,8 @@ def _filter_vendored_from_review_bot(repo_path: Path, silent: bool = False) -> N
     bots = _config_value(_home(repo_path) / "config.toml", "review-bots")
     if not isinstance(bots, list) or "coderabbitai[bot]" not in bots:
         return
-    rules = [f'    - "!{g}"' for g in _vendored_review_globs(repo_path)]
+    globs = _vendored_review_globs(repo_path)
+    rules = [f'    - "!{g}"' for g in globs]
     target = repo_path / ".coderabbit.yaml"
     for existing in (target, repo_path / ".coderabbit.yml"):
         if existing.exists():
@@ -3034,11 +3034,12 @@ def _filter_vendored_from_review_bot(repo_path: Path, silent: bool = False) -> N
             if text.startswith(_CODERABBIT_HEADER):
                 target = existing
                 break
-            if "!claude-arsenal/**" not in text and not silent:
+            missing = [r for g, r in zip(globs, rules, strict=True) if f"!{g}" not in text]
+            if missing and not silent:
                 print(
                     f"  review bot: add these under reviews.path_filters in {existing.name} so "
                     "CodeRabbit does not skip install/update PRs for too many files:\n"
-                    + "\n".join(rules)
+                    + "\n".join(missing)
                 )
             return
     body = "\n".join([_CODERABBIT_HEADER, "reviews:", "  path_filters:", *rules]) + "\n"
@@ -3278,6 +3279,8 @@ def main() -> None:
     if installed and interview:
         _record_interview(repo_path, interview)
     if installed:
+        # After the interview is saved, so a fresh `--review-bots` is what it reads.
+        _filter_vendored_from_review_bot(repo_path, silent=args.silent)
         _report_interview_pending(repo_path)
 
 
