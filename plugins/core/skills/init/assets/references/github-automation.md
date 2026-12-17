@@ -161,6 +161,7 @@ counts is `[review] reviewer-identity`:
 |---|---|
 | `distinct-login` | never counts — the marker must come from another login |
 | `distinct-session` (default) | counts when its `session=` is none of the `Claude-Session:` trailers on the PR's commits; no session, a match, or no trailer to compare against is `unresolvable`, never clear, and the reason says the head was cleared via distinct-session |
+| `cold-subagent` | counts when the marker names a session. For a solo repo where no bot or second session is reliably available. The implementer posts it, but only after a cold reviewer **subagent** wrote `verdict.md` from the `emit` packet. Never write or edit that reply yourself, because then the CLEAR is self-approval (and an auto-mode permission check refuses it). Weaker than `distinct-session`: nothing can prove a subagent wrote it. |
 
 Every commit must carry a `Claude-Session: <id>` trailer (`open_task_pr.sh` writes it from `ARSENAL_SESSION`, else `CLAUDE_CODE_REMOTE_SESSION_ID`/`CLAUDE_CODE_SESSION_ID`); a PR whose commits have none can never clear on a same-login marker under `distinct-session` (an approval or another login's marker still can), and the audit's `review: absent` says so. Add it by hand to commits made outside the helper.
 
@@ -168,7 +169,7 @@ Known gap: a subagent reports its parent's session id, so a reviewer spawned as 
 subagent of the implementing session is refused. Run the reviewer as its own
 session (claim the head with `claim_review.sh`).
 
-**The implementer never posts its own CLEAR.** When no bot can review the head
+**The implementer never posts its own CLEAR** (except under `cold-subagent`, above, and then only a subagent's verdict). When no bot can review the head
 (skipped, rate-limited, a private repo on a free plan) and no human review on it
 already satisfies the policy, the review half needs a second session. Under
 `distinct-session` the gate refuses the implementer's marker whenever its commits
