@@ -2642,6 +2642,21 @@ def uninstall(repo_path: Path, bundle_override: Path | None = None, apply: bool 
         else:
             keep.append(f"{rel(workflow)} (differs from what init wrote)")
 
+    # 6. The review-bot config, only while it still carries init's managed header.
+    for name in (".coderabbit.yaml", ".coderabbit.yml"):
+        bot_cfg = repo_path / name
+        if bot_cfg.is_file():
+            try:
+                managed = bot_cfg.read_text(encoding="utf-8").startswith(_CODERABBIT_HEADER)
+            except OSError:
+                managed = False
+            if managed:
+                remove.append((rel(bot_cfg), bot_cfg.unlink))
+            else:
+                keep.append(
+                    f"{rel(bot_cfg)} (yours — drop any claude-arsenal path filters by hand)"
+                )
+
     home = _home(repo_path)
     if home.is_dir():
         keep.append(
@@ -2694,6 +2709,7 @@ def _stage_command(repo_path: Path) -> str:
         ".github",
         "CLAUDE.md",
         ".gitignore",
+        ".coderabbit.yaml",
     ]
     readme = repo_path / "README.md"
     if readme.is_file() and ATTRIBUTION_OPEN in readme.read_text(encoding="utf-8"):

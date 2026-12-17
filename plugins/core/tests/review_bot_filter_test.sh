@@ -54,3 +54,10 @@ repo="$tmp/fresh"; mkdir -p "$repo"
 python3 "$init_py" --repo-path "$repo" --review-bots 'coderabbitai[bot]' >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail "init --review-bots exited non-zero"; }
 [ -f "$repo/.coderabbit.yaml" ] || fail "fresh --review-bots install did not write .coderabbit.yaml"
 echo "PASS: fresh --review-bots install writes the file"
+
+# 6. Uninstall removes the managed file and keeps a host-owned one.
+python3 "$init_py" --repo-path "$repo" --uninstall --apply >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail "uninstall exited non-zero"; }
+[ ! -e "$repo/.coderabbit.yaml" ] || fail "uninstall left the managed .coderabbit.yaml"
+python3 "$init_py" --repo-path "$tmp/own" --uninstall --apply >"$tmp/out" 2>&1 || fail "uninstall (own config) exited non-zero"
+[ -f "$tmp/own/.coderabbit.yaml" ] || fail "uninstall removed a host-owned .coderabbit.yaml"
+echo "PASS: uninstall removes only the managed file"
