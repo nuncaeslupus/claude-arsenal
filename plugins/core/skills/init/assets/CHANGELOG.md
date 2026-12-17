@@ -29,7 +29,7 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 - **`design` plans get a Touches column.** `validate_plan.py` warns when two
   tasks with no Depends path between them touch the same file.
 - **Worker loop: shared-file guidance.** The orchestrator, not workers, writes
-  the Evidence log at merge; union-merge append-only listings; regenerate
+  the Evidence log at merge; regenerate
   generated files instead of hand-merging; re-dispatch on the new default
   branch instead of merging it back into each PR.
 

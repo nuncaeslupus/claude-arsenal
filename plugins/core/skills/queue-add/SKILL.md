@@ -91,6 +91,6 @@ do the task. Tags scope a working session (`FRONTEND`, `DOCS`, `INFRA`,
   are repeatable.
 - **`--touches PATH` (repeatable: file, directory or glob) keeps overlapping
   tasks from running at once.** List the shared files a task edits (registries,
-  entry points, generated schemas); leave out files merged with `merge=union`.
+  entry points, generated schemas, docs listings).
 - **`--max-attempts N` (default 3) caps retries**; past it the task needs a person.
 - **The task counts once merged to the default branch**, like any other change.

@@ -80,17 +80,22 @@ def find_table(rows: list[list[str]], marker: str) -> list[str] | None:
 
 
 def _overlaps(a: str, b: str) -> bool:
-    """Same file, one inside the other's directory, or either matches the other as a glob."""
-    a, b = (p.strip().removeprefix("./").rstrip("/") for p in (a, b))
-    if not a or not b:
-        return False
-    return (
-        a == b
-        or a.startswith(b + "/")
-        or b.startswith(a + "/")
-        or fnmatch.fnmatchcase(a, b)
-        or fnmatch.fnmatchcase(b, a)
-    )
+    """Could the two paths name a common file? Errs toward yes: a false overlap only
+    serializes two tasks, a missed one costs a merge conflict.
+
+    A glob is cut at its first wildcard and compared by that literal prefix, so `*.py`
+    overlaps everything and `src/*.py` overlaps `src/a/*`; `.`, `/` or `./` is the repo."""
+    a, b = (p.strip().strip("/").removeprefix("./") for p in (a, b))
+    a, b = ("" if p == "." else p for p in (a, b))
+    cut = [min((p.find(c) for c in "*?[" if c in p), default=-1) for p in (a, b)]
+    if -1 not in cut:
+        pa, pb = a[: cut[0]], b[: cut[1]]
+        return pa.startswith(pb) or pb.startswith(pa)
+    if cut[0] != -1 or cut[1] != -1:
+        glob, lit = (a, b) if cut[0] != -1 else (b, a)
+        pre = glob[: min(c for c in cut if c != -1)]
+        return lit.startswith(pre) or pre.startswith(lit) or fnmatch.fnmatchcase(lit, glob)
+    return not a or not b or a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 
 def touch_warnings(text: str) -> list[str]:
@@ -116,8 +121,7 @@ def touch_warnings(text: str) -> list[str]:
             if hit:
                 out.append(
                     f"{a} and {b} both touch {hit} with no Depends path between them — "
-                    "they run in parallel and conflict at merge; add a Depends edge, or "
-                    "drop the file from Touches if it is append-only and merged with merge=union"
+                    "they run in parallel and conflict at merge; add a Depends edge"
                 )
     return out
 

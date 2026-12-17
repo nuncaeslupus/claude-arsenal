@@ -83,7 +83,9 @@ dispatches that many workers at once. Run when the queue has open tasks:
 
    → up to N task JSON lines (JSONL), best first. Add `--tag` per `LOOP_TAGS`
    entry to narrow further.
-   - Empty → loop done; report summary and write `handover.md`.
+   - Empty → loop done; report summary and write `handover.md`. Unless stderr
+     says a task is `held back`: that work waits on a claimed task's files, so
+     re-select after that task merges rather than ending the loop.
    - **No two tasks in the batch share a file.** Overlapping `touches:` run
      one after the other (§ Per-task PRs, *Shared files*).
    - **No task in the batch can block another in it.** A task whose dep is not
@@ -303,8 +305,9 @@ whose `touches:` overlap, nor one overlapping a claimed task, so declare
 `touches:` for registries, entry points and generated files. Beyond that:
 
 - An append-only log (a plan's Evidence log) is written by the orchestrator at
-  merge, not by workers; listings every task appends to (an index, an
-  `AGENTS.md` table) take `merge=union` in `.gitattributes`.
+  merge, not by workers. A listing every task appends to (an index, an
+  `AGENTS.md` table) stays in `touches:`: `merge=union` helps a local merge or
+  rebase, but a PR merged on GitHub ignores it.
 - A generated file (a schema) is regenerated after a merge, never hand-merged;
   better, CI checks it is current and it stays out of PR diffs.
 - When a merge leaves the rest of a batch conflicting, merge the PR touching the
