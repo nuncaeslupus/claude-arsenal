@@ -105,6 +105,18 @@ identity distinct-login
 [[ "$(audit --json | field review)" == "blocked" ]] || fail "a BLOCK blocks under distinct-login too"
 echo "PASS: distinct-session — clears only on a provably different session; BLOCK always blocks"
 
+# cold-subagent: the implementer's own marker clears (after a cold subagent's verdict).
+identity cold-subagent
+pr "[$(marker owner OWNER CLEAR 01Implementer)]"
+[[ "$(audit --json | field review)" == "clear" ]] \
+    || fail "cold-subagent must accept the implementer session's own CLEAR"
+audit --json | field review_detail | grep >/dev/null "cold-subagent" || fail "the reason should name cold-subagent"
+pr "[$(marker owner OWNER CLEAR)]"
+[[ "$(audit --json | field review)" == "unresolvable" ]] || fail "cold-subagent still needs a session on the marker"
+pr "[$(marker owner OWNER BLOCK 01Implementer)]"
+[[ "$(audit --json | field review)" == "blocked" ]] || fail "a BLOCK blocks under cold-subagent"
+echo "PASS: cold-subagent — the implementer's CLEAR counts, BLOCK still blocks"
+
 # A marker never outranks an open thread, and is about the head it names.
 identity distinct-session
 cat > "${tmp}/prs.json" <<JSON
