@@ -561,9 +561,7 @@ def load_tasks(tasks_dir: Path) -> tuple[list[dict[str, Any]], list[str]]:
                 "tags": _as_list(meta.get("tags")),
                 # `—` is the plan template's "none"; seeded verbatim it would
                 # overlap every other `—` and serialize the whole board.
-                "touches": [
-                    p for p in _as_list(meta.get("touches")) if p.strip().strip("`—- ")
-                ],
+                "touches": [p for p in _as_list(meta.get("touches")) if p.strip().strip("`—- ")],
                 "gate": bool(GATE_BLOCK_RE.search(text)),
                 # A status in the file is a fact about finished work, recorded
                 # where it cannot drift: the issue may be long gone.
