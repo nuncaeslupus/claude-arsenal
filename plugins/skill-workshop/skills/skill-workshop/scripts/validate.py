@@ -252,6 +252,7 @@ CANONICAL_ARGS = {
     "--priority",
     "--deps",
     "--requires",
+    "--touches",
     "--max-attempts",
     # mutmut-report flags — where the mutation run lives
     "--venv",

@@ -147,7 +147,7 @@ import re, sys
 t = open(sys.argv[1], encoding="utf-8").read()
 rows = eval("(" + sys.argv[3] + ")")
 table = "\n".join(
-    f"| {tid} | task {tid} | svc | S | {', '.join(deps) or '—'} | `x >= 1` | `test_{tid}` in `t.py` — ok |"
+    f"| {tid} | task {tid} | svc | S | {', '.join(deps) or '—'} | — | `x >= 1` | `test_{tid}` in `t.py` — ok |"
     for tid, deps in rows
 )
 t = re.sub(r"^\| T1 \|.*?\| T4 \|[^\n]*", table, t, flags=re.S | re.M)
@@ -234,5 +234,13 @@ if [ ${#real[@]} -gt 0 ]; then
     done
     echo "PASS: drawspec validates every fence of the split graph"
 fi
+
+# --- Touches: parallel tasks sharing a file are warned about; ordered ones are not ---
+perl -pe 's/^(\| T2 \|(?:[^|]*\|){4}) — \|/$1 `src\/registry.py` |/; s/^(\| T3 \|(?:[^|]*\|){4}) — \|/$1 src\/ |/; s/^(\| T4 \|(?:[^|]*\|){4}) — \|/$1 src\/registry.py |/' \
+    "$TEMPLATE" > "$tmp/touch.md"
+out="$(python3 "$PLAN_V" --input "$tmp/touch.md" 2>&1)" || fail "a Touches overlap must warn, not fail: $out"
+case "$out" in *"T2 and T3 both touch src/registry.py with no Depends path"*) ;; *) fail "parallel T2/T3 overlap not warned: $out" ;; esac
+case "$out" in *"T2 and T4"*|*"T3 and T4"*) fail "T4 depends on T2 and T3, so their overlap is ordered: $out" ;; esac
+echo "PASS: validate_plan warns when parallel tasks touch the same file"
 
 echo "PASS: sync_plan_graph_test — all gates passed"
