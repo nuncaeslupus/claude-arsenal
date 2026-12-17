@@ -168,6 +168,18 @@ Known gap: a subagent reports its parent's session id, so a reviewer spawned as 
 subagent of the implementing session is refused. Run the reviewer as its own
 session (claim the head with `claim_review.sh`).
 
+**The implementer never posts its own CLEAR.** When no bot can review the head
+(skipped, rate-limited, a private repo on a free plan), the review half needs a
+second session — this gate refuses the implementer's marker, and an auto-mode
+permission check refuses it too, as self-approval. So do not retry it, and do not
+ask the human to approve on GitHub: the PR is theirs, so GitHub refuses that.
+Instead, in this order: (1) if the surface can start or message another session
+(a fleet, an orchestrator, a project coordinator), ask for a reviewer session on
+`<pr> <head-sha>`, and have it run `claim_review.sh`, `emit`, its own read, `verdict` and
+`marker --post`; (2) otherwise say the review half is unmet and ask the human to
+start a reviewer session or merge. The merge then proceeds on that marker
+under the existing policy.
+
 **Who fixes, and who merges.** The findings are the session's work: verify each
 against the code, fix the real ones, and reply with what changed and what was
 rejected and why. Under `after-review` that loop is the whole gate, so merge

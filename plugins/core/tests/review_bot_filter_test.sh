@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# init keeps the vendored bundle out of CodeRabbit's per-PR file count: an
+# install/update PR re-vendors hundreds of upstream-reviewed files, and the bot
+# skipped the whole PR for "Too many files", leaving no review the merge gate
+# could accept. Managed file written only when that bot is configured; an
+# unmanaged config is advised, never edited.
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+init_py="$here/../skills/init/scripts/init.py"
+tmp="$(mktemp -d)" || { echo "FAIL: mktemp -d failed" >&2; exit 1; }
+trap 'rm -rf "$tmp"' EXIT
+fail() { echo "FAIL: $1" >&2; exit 1; }
+
+run() { python3 "$init_py" --repo-path "$1" >"$tmp/out" 2>&1 || { cat "$tmp/out" >&2; fail "init exited non-zero"; }; }
+
+# 1. No bot configured: nothing written.
+repo="$tmp/none"; mkdir -p "$repo"
+run "$repo"
+[ ! -e "$repo/.coderabbit.yaml" ] || fail "wrote .coderabbit.yaml with no review bot configured"
+echo "PASS: no bot, no file"
+
+# 2. Bot configured: managed file excludes the bundle and every vendored skill.
+repo="$tmp/bot"; mkdir -p "$repo/arsenal"
+printf 'review-bots = ["coderabbitai[bot]"]\n' > "$repo/arsenal/config.toml"
+run "$repo"
+f="$repo/.coderabbit.yaml"
+[ -f "$f" ] || fail "managed .coderabbit.yaml not written"
+grep -q '^# managed by claude-arsenal init' "$f" || fail "managed header missing"
+grep -qF '"!claude-arsenal/**"' "$f" || fail "bundle not excluded"
+grep -qF '"!.claude/skills/init/**"' "$f" || fail "vendored skill not excluded"
+before="$(cat "$f")"; run "$repo"
+[ "$before" = "$(cat "$f")" ] || fail "re-run changed the managed file"
+echo "PASS: managed file written, idempotent"
+
+# 3. The host's own config is never edited; the lines are printed instead.
+repo="$tmp/own"; mkdir -p "$repo/arsenal"
+printf 'review-bots = ["coderabbitai[bot]"]\n' > "$repo/arsenal/config.toml"
+printf 'reviews:\n  profile: chill\n' > "$repo/.coderabbit.yaml"
+run "$repo"
+[ "$(cat "$repo/.coderabbit.yaml")" = "$(printf 'reviews:\n  profile: chill')" ] || fail "edited an unmanaged config"
+grep -qF '"!claude-arsenal/**"' "$tmp/out" || fail "no advice printed for an unmanaged config"
+echo "PASS: unmanaged config left alone, advice printed"

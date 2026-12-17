@@ -132,7 +132,8 @@ blocks it. A bot review that lands later is still handled — fix or answer its
 findings, in a follow-up PR if the change has merged. When the comment
 is posted with the PR author's login, `[review] reviewer-identity` decides
 whether a CLEAR counts: run this in the **reviewer's own session**, since a
-subagent reports its parent's session id —
+subagent reports its parent's session id. The implementing session never posts
+its own CLEAR; when no bot can review, it asks for a reviewer session —
 `references/github-automation.md` § A second reader that cannot approve.
 
 ## Rounds

@@ -2454,6 +2454,7 @@ def init_base(
     _vendor_skills(repo_path, silent=silent, profile=skills_profile, sections=sections)
     _register_gate_hook(repo_path)
     _retire_plugin_declaration(repo_path)
+    _filter_vendored_from_review_bot(repo_path, silent=silent)
 
     # CLAUDE.md, and the README's credit line
     _inject_claude_md(repo_path)
@@ -2988,6 +2989,65 @@ def suggest_bot_triggers(repo_path: Path) -> int:
             file=sys.stderr,
         )
     return 0
+
+
+# Written by init and rewritten on every run while this header is its first line;
+# a repo that edits the file should drop the header so init leaves it alone.
+_CODERABBIT_HEADER = "# managed by claude-arsenal init: keeps the vendored bundle out of review"
+
+
+def _vendored_review_globs(repo_path: Path) -> list[str]:
+    """Path globs covering what init vendored: the bundle and each marked skill."""
+    globs = ["claude-arsenal/**"]
+    skills = repo_path / ".claude" / "skills"
+    if skills.is_dir():
+        globs += [
+            f".claude/skills/{d.name}/**"
+            for d in sorted(skills.iterdir())
+            if (d / _VENDOR_MARKER).is_file()
+        ]
+    return globs
+
+
+def _filter_vendored_from_review_bot(repo_path: Path, silent: bool = False) -> None:
+    """Keep the vendored bundle out of CodeRabbit's file count.
+
+    An install or update PR re-vendors a few hundred files that were reviewed
+    upstream. CodeRabbit counts them against its per-PR file limit and skips
+    the whole PR ("Too many files"), so the host's own changes in it get no bot
+    review and the merge falls back to a reviewer the implementer cannot be.
+    Its limit counts only the files left after `path_filters`, so excluding the
+    vendored paths keeps those PRs reviewable. Only when the host configured
+    that bot; an existing unmanaged config is never edited, only advised.
+    """
+    bots = _config_value(_home(repo_path) / "config.toml", "review-bots")
+    if not isinstance(bots, list) or "coderabbitai[bot]" not in bots:
+        return
+    rules = [f'    - "!{g}"' for g in _vendored_review_globs(repo_path)]
+    target = repo_path / ".coderabbit.yaml"
+    for existing in (target, repo_path / ".coderabbit.yml"):
+        if existing.exists():
+            try:
+                text = existing.read_text(encoding="utf-8")
+            except OSError:
+                return
+            if text.startswith(_CODERABBIT_HEADER):
+                target = existing
+                break
+            if "!claude-arsenal/**" not in text and not silent:
+                print(
+                    f"  review bot: add these under reviews.path_filters in {existing.name} so "
+                    "CodeRabbit does not skip install/update PRs for too many files:\n"
+                    + "\n".join(rules)
+                )
+            return
+    body = "\n".join([_CODERABBIT_HEADER, "reviews:", "  path_filters:", *rules]) + "\n"
+    with contextlib.suppress(OSError):
+        if target.exists() and target.read_text(encoding="utf-8") == body:
+            return
+        target.write_text(body, encoding="utf-8")
+        if not silent:
+            print(f"  review bot: wrote {target.name} (vendored bundle excluded from review)")
 
 
 def _parse_sections(raw: str | None) -> list[str] | None:
