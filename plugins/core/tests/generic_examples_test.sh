@@ -30,9 +30,10 @@ DENY_SHA256=(
     5562917bc9c0b7e3d6bc1bc3afd370019e01a04086ff671fa6103214eea0b24d
 )
 # The owner is public anyway (it is the upstream's URL), so it stays a regex:
-# `nuncaeslupus/claude-arsenal` and `nuncaeslupus/drawspec`, the public tool
-# specs and plans draw diagrams with, may be named; any other repo of it not.
-OWNER='nuncaeslupus/(?!claude-arsenal|drawspec)'
+# `nuncaeslupus/claude-arsenal`, `nuncaeslupus/drawspec` (the public tool specs
+# and plans draw diagrams with) and `nuncaeslupus/reelspec` (the public tool
+# showcase renders demo videos with) may be named; any other repo of it not.
+OWNER='nuncaeslupus/(?!claude-arsenal|drawspec|reelspec)'
 
 # Shipped tree only: plugins/*/skills/ is what /init vendors. docs/ and
 # docs/design/ are internal, and the conversation records under

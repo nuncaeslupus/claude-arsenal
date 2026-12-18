@@ -5,8 +5,9 @@
 #   * a bare repo reports each gap; an unpinned action is a GAP, a local one is not
 #   * scaffold writes the missing files, substitutes the repo, never overwrites
 #   * a second audit passes the checks scaffold covers; --fail-on-gaps and --json work
-#   * demo unset is a NOTE; --demo writes demo.yml + the promo engine + a storyboard and sets demo = "on",
-#     after which the workflow, Makefile target and README embed are checked
+#   * demo unset is a NOTE; --demo writes demo.yml + a reelspec demo/board.yaml and sets demo = "on",
+#     --demo promo writes the promo.cjs fallback; audit accepts either storyboard, and
+#     the workflow, Makefile target and README embed are checked
 #
 # Exit: 0 on PASS, 1 on FAIL.
 
@@ -97,10 +98,11 @@ done
 [[ "${out}" == *"NOTE demo gif"* ]] || fail "unset demo not a NOTE: ${out}"
 mkdir -p "${r}/arsenal" && printf '[models]\nx = 1\n' > "${r}/arsenal/config.toml"
 out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo) || fail "scaffold --demo exit non-zero: ${out}"
-[[ -f "${r}/.github/workflows/demo.yml" && -f "${r}/demo/promo.cjs" && -f "${r}/demo/storyboard.json" ]] || fail "--demo did not write files: ${out}"
-grep -q 'use <span class=\\"hl\\">r</span>' "${r}/demo/storyboard.json" || fail "name not substituted in storyboard.json"
-python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${r}/demo/storyboard.json" || fail "storyboard.json is not valid JSON"
-cmp -s "${r}/demo/promo.cjs" "$(dirname "${SC}")/../assets/promo.cjs" || fail "promo.cjs was not copied verbatim (its {{name}} comment must survive)"
+[[ -f "${r}/.github/workflows/demo.yml" && -f "${r}/demo/board.yaml" ]] || fail "--demo did not write files: ${out}"
+[[ ! -e "${r}/demo/promo.cjs" && ! -e "${r}/demo/storyboard.json" ]] || fail "--demo wrote the promo fallback by default: ${out}"
+grep -q 'sub: "Replace with one line on what r does"' "${r}/demo/board.yaml" || fail "name not substituted in board.yaml"
+grep -q 'pace: hold' "${r}/demo/board.yaml" || fail "starter board lacks pace: hold"
+grep -q 'url: "github.com/o/r"' "${r}/demo/board.yaml" || fail "repo not substituted in the board's outro"
 grep -q 'run: make demo' "${r}/.github/workflows/demo.yml" || fail "demo.yml does not run make demo"
 head -1 "${r}/arsenal/config.toml" | grep -q '^demo = "on"$' || fail "demo not set above the first table: $(cat "${r}/arsenal/config.toml")"
 [[ "${out}" == *"todo   Makefile"* ]] || fail "no Makefile todo: ${out}"
@@ -110,6 +112,15 @@ for want in "PASS demo workflow" "PASS demo storyboard" "GAP  demo target" "GAP 
 done
 printf 'demo:\n\tnode demo/promo.cjs demo/storyboard.json --out demo/demo\n' > "${r}/Makefile"
 printf '<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">\n' >> "${r}/README.md"
+rm -f "${r}/demo/board.yaml"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"GAP  demo storyboard"* ]] || fail "missing board not flagged: ${out}"
+out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo promo) || fail "scaffold --demo promo exit non-zero: ${out}"
+[[ -f "${r}/demo/promo.cjs" && -f "${r}/demo/storyboard.json" && ! -e "${r}/demo/board.yaml" ]] || fail "--demo promo did not write the fallback: ${out}"
+grep -q 'use <span class=\\"hl\\">r</span>' "${r}/demo/storyboard.json" || fail "name not substituted in storyboard.json"
+python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "${r}/demo/storyboard.json" || fail "storyboard.json is not valid JSON"
+cmp -s "${r}/demo/promo.cjs" "$(dirname "${SC}")/../assets/promo.cjs" || fail "promo.cjs was not copied verbatim (its {{name}} comment must survive)"
+[[ "$(python3 "${SC}" audit --repo-path "${r}")" == *"PASS demo storyboard"* ]] || fail "promo storyboard not accepted"
 rm -f "${r}/demo/storyboard.json"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"GAP  demo storyboard"* ]] || fail "missing storyboard not flagged: ${out}"
