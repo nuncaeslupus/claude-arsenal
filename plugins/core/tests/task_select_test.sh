@@ -28,6 +28,7 @@ cat > "${TASKS}/t-aaaa1111.md" <<'EOF'
 id: t-aaaa1111
 title: "Base task"
 priority: 5
+touches: [—]
 ---
 
 ## Acceptance gate
@@ -41,6 +42,7 @@ cat > "${TASKS}/t-bbbb2222.md" <<'EOF'
 id: t-bbbb2222
 title: "Depends on base"
 priority: 10
+touches: [—]
 deps: [t-aaaa1111]
 ---
 No gate here.
@@ -51,6 +53,7 @@ cat > "${TASKS}/t-cccc3333.md" <<'EOF'
 id: t-cccc3333
 title: "Needs the CLI"
 priority: 9
+touches: [—]
 requires: [surface:cli]
 ---
 EOF
@@ -94,6 +97,7 @@ cat > "${TASKS}/t-dddd4444.md" <<'EOF'
 id: t-dddd4444
 title: "Depends on something that does not exist"
 priority: 99
+touches: [—]
 deps: [t-nonexistent]
 ---
 EOF
@@ -228,6 +232,7 @@ cat > "${TASKS}/t-dddd4444.md" <<'EOF'
 id: t-dddd4444
 title: "Gate written as sh"
 priority: 20
+touches: [—]
 ---
 
 ## Acceptance gate
@@ -354,6 +359,7 @@ cat > "${TASKS}/_history/t-old99999.md" <<'EOF'
 id: t-old99999
 title: "Merged weeks ago"
 priority: 1
+touches: [—]
 status: merged
 pr: https://github.com/o/r/pull/9
 ---
@@ -640,6 +646,7 @@ cat > "${gated}/t-gate0001.md" <<'EOF'
 id: t-gate0001
 title: "Needs a browser"
 priority: 5
+touches: [—]
 requires: [surface:cli]
 ---
 
@@ -677,6 +684,7 @@ cat > "${gated}/t-gate0002.md" <<'EOF'
 id: t-gate0002
 title: "Gated, and in another workspace"
 priority: 5
+touches: [—]
 requires: [surface:cli]
 workspace: BACKEND
 ---
@@ -773,7 +781,7 @@ echo "PASS: tasks carry a display label (explicit or truncated title)"
 TT="${tmpdir}/ttasks"
 mkdir -p "${TT}"
 printf -- '---\nid: t-tch00001\ntitle: "A"\npriority: 9\ntouches: [src/registry.py, docs/]\n---\n' > "${TT}/a.md"
-printf -- '---\nid: t-tch00002\ntitle: "B"\npriority: 8\ntouches: src/registry.py\n---\n' > "${TT}/b.md"
+printf -- '---\nid: t-tch00002\ntitle: "B"\npriority: 8\ntouches: [`src/registry.py`]\n---\n' > "${TT}/b.md"
 printf -- '---\nid: t-tch00003\ntitle: "C"\npriority: 7\ntouches: [docs/guide/*.md]\n---\n' > "${TT}/c.md"
 printf -- '---\nid: t-tch00004\ntitle: "D"\npriority: 6\ntouches: [src/other.py]\n---\n' > "${TT}/d.md"
 printf -- '---\nid: t-tch00005\ntitle: "E"\npriority: 5\ntouches: [—]\n---\n' > "${TT}/e.md"
@@ -790,5 +798,21 @@ out=$(python3 "${SELECT_PY}" --state - --tasks-dir "${TT}" <<<'{"t-tch00001":"cl
 grep -q '"id":"t-tch00004"' <<<"${out}" \
     || fail "a task overlapping a claimed one must yield to the next free task: ${out}"
 echo "PASS: a task overlapping claimed work waits; a free task goes instead"
+
+UT="${tmpdir}/utasks"
+mkdir -p "${UT}"
+printf -- '---\nid: t-und00001\ntitle: "U"\npriority: 9\n---\n' > "${UT}/u.md"
+printf -- '---\nid: t-und00002\ntitle: "V"\npriority: 8\ntouches: [src/a.py]\n---\n' > "${UT}/v.md"
+printf -- '---\nid: t-und00003\ntitle: "W"\npriority: 7\ntouches: [—]\n---\n' > "${UT}/w.md"
+out=$(python3 "${SELECT_PY}" --state - --tasks-dir "${UT}" --max 3 --no-isolation-clamp <<<'{}' 2>&1)
+ids=$(grep -o '"id":"t-und0000[0-9]"' <<<"${out}" | tr '\n' ' ')
+[[ "${ids}" == '"id":"t-und00001" "id":"t-und00003" ' ]] \
+    || fail "a task with no touches: must not run beside one that edits files; got ${ids}"
+grep -q 't-und00002: held back beside t-und00001 — a task with no `touches:`' <<<"${out}" \
+    || fail "the hold-back must say touches: is missing: ${out}"
+out=$(python3 "${SELECT_PY}" --state - --tasks-dir "${UT}" <<<'{"t-und00001":"claimed"}' 2>&1)
+grep -q '"id":"t-und00003"' <<<"${out}" && ! grep -q '"id":"t-und00002"' <<<"${out}" \
+    || fail "a claimed task with no touches: must hold every file: ${out}"
+echo "PASS: a task with no touches: holds the whole repo; touches: [—] holds nothing"
 
 echo "PASS: task_select_test — all gates passed"
