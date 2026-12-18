@@ -10,6 +10,7 @@
 #     reaches it; a computed one, and a non-version key, are left alone
 #   * a command two jobs both run is a NOTE; a shared install command is not
 #   * workflows that push/PR do not trigger, and repos with none, are skipped
+#   * a serial pytest is a problem only on a big suite with no -n anywhere
 #
 # Exit: 0 on PASS, 1 on FAIL.
 
@@ -169,5 +170,29 @@ printf 'on:\n  schedule:\n    - cron: "0 3 * * *"\njobs:\n  nightly:\n    runs-o
 out=$(cs --fail-on-problems) || fail "scheduled-only workflow failed: ${out}"
 [[ "${out}" == *"0 push/pull_request workflow(s) checked"* ]] || fail "scheduled workflow was checked: ${out}"
 echo "PASS: a scheduled-only workflow is skipped"
+
+# --- 6: serial pytest on a big suite (#734) ------------------------------------
+cat > "${wf}/ci.yml" <<'YML'
+on: pull_request
+concurrency:
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          uv run pytest -q
+YML
+out=$(cs) && [[ "${out}" != *"pytest runs serially"* ]] || fail "small suite flagged: ${out}"
+mkdir -p "${tmp}/tests"
+for i in $(seq 1 20); do : > "${tmp}/tests/test_${i}.py"; done
+[[ "$(cs)" == *"pytest runs serially in: test"* ]] || fail "serial pytest on a big suite not flagged"
+printf '[tool.pytest.ini_options]\naddopts = "-n auto"\n' > "${tmp}/pyproject.toml"
+[[ "$(cs)" != *"pytest runs serially"* ]] || fail "addopts -n not honoured"
+rm "${tmp}/pyproject.toml"
+sed -i 's/pytest -q/pytest -q -n auto/' "${wf}/ci.yml"
+[[ "$(cs)" != *"pytest runs serially"* ]] || fail "-n in the command not honoured"
+echo "PASS: a serial pytest is a problem only on a big suite with no -n"
 
 echo "ALL PASS"

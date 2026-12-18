@@ -61,6 +61,11 @@ payload='{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"sed -i s
 mkdir -p "$tmp/home"
 gate() { (cd "$repo" && HOME="$tmp/home" CLAUDE_PROJECT_DIR="$repo" bash claude-arsenal/bin/check_skill_workshop_loaded.sh); }
 
+# 5.58.0: a repo with a skill of its own ("mine") gets skill-workshop vendored, so
+# the gate has a key. Removed again below to cover a repo where it is unreachable.
+[ -f "$repo/.claude/skills/skill-workshop/.arsenal-vendored" ] \
+    || fail "skill-workshop not vendored beside the consumer's own skill"
+rm -rf "$repo/.claude/skills/skill-workshop"
 # #586: init vendors core only, so with no skill-workshop anywhere the gate's key
 # does not exist. It must not block behind a skill the session cannot load.
 printf '%s' "$payload" | gate >/dev/null 2>&1 \

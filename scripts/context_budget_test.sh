@@ -100,7 +100,7 @@ grep -q -- "<- capped" <<<"${out}" \
 # A plugin `/init` does not vendor is resident for nobody, so it must not be
 # billed to anyone. skill-workshop is the whole class: a marketplace plugin,
 # never installed into a consumer's skills dir.
-grep -q "not vendored by /init, so resident for nobody" <<<"${out}" \
+grep -q "not in any /init profile" <<<"${out}" \
     || fail "skills outside the vendored set must be reported as costing nobody: ${out}"
 
 # The gate the har plan calls `resident_token_delta_without_extract == 0`: a

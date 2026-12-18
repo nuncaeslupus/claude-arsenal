@@ -279,7 +279,11 @@ def main(argv: list[str] | None = None) -> int:
         if external:
             cost = sum(entries[s] for s in external)
             names = ", ".join(sorted(s.parent.name for s in external))
-            print(f"\n  not vendored by /init, so resident for nobody: {names} ({cost} tokens)")
+            print(f"\n  not in any /init profile: {names} ({cost} tokens)")
+            print(
+                "  (skill-workshop is vendored only into a repo that authors its own skills,"
+                " or with skill-authoring = on)"
+            )
     else:
         # No installer to read: every shipped skill counts, which is what this
         # reported before sections existed and what a bare tree deserves.
