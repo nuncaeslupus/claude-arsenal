@@ -18,6 +18,15 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.59.0] - 2026-12-18
+
+- **`validate_plan.py` flags registry hotspots.** A file named in the Touches of
+  5 or more tasks (a schema, a module of entries, a docs table) is now one
+  `registry hotspot` warning instead of a pairwise conflict per task pair. Those
+  tasks can only run one at a time; the warning suggests a first task that splits
+  the file into one file per element, auto-discovered, with the shared lists
+  generated, so the rest run in parallel. `--hotspot-min N` changes the threshold.
+
 ## [5.58.0] - 2026-12-18
 
 What a re-vendor now enforces on its own, without anyone remembering to run it:

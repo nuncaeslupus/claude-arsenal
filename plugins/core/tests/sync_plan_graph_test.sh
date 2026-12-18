@@ -243,4 +243,14 @@ case "$out" in *"T2 and T3 both touch src/registry.py with no Depends path"*) ;;
 case "$out" in *"T2 and T4"*|*"T3 and T4"*) fail "T4 depends on T2 and T3, so their overlap is ordered: $out" ;; esac
 echo "PASS: validate_plan warns when parallel tasks touch the same file"
 
+# --- Touches: a file in --hotspot-min+ tasks is one registry-hotspot warning, not N pairs ---
+perl -pe 's/^(\| T[1-4] \|(?:[^|]*\|){4}) — \|/$1 src\/registry.py |/' "$TEMPLATE" > "$tmp/hot.md"
+out="$(python3 "$PLAN_V" --input "$tmp/hot.md" --hotspot-min 4 2>&1)" || fail "a hotspot must warn, not fail: $out"
+case "$out" in *"registry hotspot: src/registry.py is in 4 tasks' Touches (T1, T2, T3, T4)"*"one file per element"*) ;; *) fail "hotspot not warned: $out" ;; esac
+case "$out" in *"both touch src/registry.py"*) fail "a hotspot must not also warn pairwise: $out" ;; esac
+out="$(python3 "$PLAN_V" --input "$tmp/hot.md" 2>&1)"
+case "$out" in *"registry hotspot"*) fail "4 tasks is under the default threshold of 5: $out" ;; esac
+case "$out" in *"T2 and T3 both touch src/registry.py"*) ;; *) fail "under the threshold, pairs still warn: $out" ;; esac
+echo "PASS: validate_plan reports a registry hotspot once, with the per-file layout fix"
+
 echo "PASS: sync_plan_graph_test — all gates passed"
