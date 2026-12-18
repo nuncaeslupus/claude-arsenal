@@ -18,6 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.60.1] - 2026-12-18
+
+- The 5.11.0 entry now names `approval-low`, `approval-medium` and
+  `approval-high` in full. From now on, every opt-in feature ships with a config
+  key, so `/init` names it in a `NEW SETTING` line after you upgrade, and its
+  changelog entry is checked to mention it.
+
 ## [5.60.0] - 2026-12-18
 
 - **Batch integration, opt-in: one PR and one CI run per round.** Set
