@@ -177,7 +177,8 @@ def serial_pytest_jobs(text: str) -> list[str]:
             if value[:1] in ("|", ">"):
                 value = " ".join(f"{k}: {v}" if k else v for _, k, v in _block(block, j))
             runs.append(value)
-        if any(PYTEST_RE.search(r) and not PARALLEL_RE.search(r) for r in runs):
+        calls = [r for r in runs if PYTEST_RE.search(r) and not SETUP_RE.search(r)]
+        if calls and not any(PARALLEL_RE.search(r) for r in calls):
             out.append(jobs[i][1])
     return out
 
@@ -189,10 +190,16 @@ def pytest_parallel_by_config(root: Path) -> bool:
             text = (root / name).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        for line in text.splitlines():
-            if "addopts" in line and PARALLEL_RE.search(
-                " " + line.split("=", 1)[-1].strip(" [\"'")
-            ):
+        lines = text.splitlines()
+        for n, line in enumerate(lines):
+            if not line.strip().startswith("addopts"):
+                continue
+            value = line.split("=", 1)[-1]
+            for more in lines[n + 1 :]:  # an ini value continued on indented lines
+                if not more[:1].isspace() or not more.strip():
+                    break
+                value += " " + more
+            if PARALLEL_RE.search(" " + re.sub(r"[\"'\[\],]", " ", value)):
                 return True
     return False
 

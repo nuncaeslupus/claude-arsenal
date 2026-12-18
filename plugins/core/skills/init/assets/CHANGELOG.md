@@ -28,8 +28,11 @@ What a re-vendor now enforces on its own, without anyone remembering to run it:
   skill-edit hook blocks until it is loaded instead of waving edits through.
   `fast_gate.sh` (preflight and the pre-PR gate) runs its `validate.py` on every
   host skill the change touches and fails the gate on a finding, even with no
-  gate declared. New setting `skill-authoring`: `auto` (default), `on`, `off`.
-  Needs `uv` or PyYAML.
+  gate declared (a shallow clone with no merge-base checks every host skill).
+  The marketplace's own `evals/` checks are reported as advisory only. New
+  setting `skill-authoring`: `auto` (default), `on`, `off` (no vendoring, no
+  rubric). Needs `uv` or PyYAML. **Heads-up:** an existing host skill that
+  fails the rubric now fails the gate the next time it is edited.
 - **A task with no `touches:` runs alone.** It may edit any file, so the
   selector never batches it beside another task or starts it beside a claimed
   one, and says why. Declare `touches:` (or `touches: [—]` for "nothing

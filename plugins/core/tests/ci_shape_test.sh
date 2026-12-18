@@ -191,7 +191,11 @@ for i in $(seq 1 20); do : > "${tmp}/tests/test_${i}.py"; done
 printf '[tool.pytest.ini_options]\naddopts = "-n auto"\n' > "${tmp}/pyproject.toml"
 [[ "$(cs)" != *"pytest runs serially"* ]] || fail "addopts -n not honoured"
 rm "${tmp}/pyproject.toml"
+printf '[pytest]\naddopts =\n    -q\n    -n auto\n' > "${tmp}/pytest.ini"
+[[ "$(cs)" != *"pytest runs serially"* ]] || fail "multi-line ini addopts -n not honoured"
+rm "${tmp}/pytest.ini"
 sed -i 's/pytest -q/pytest -q -n auto/' "${wf}/ci.yml"
+sed -i 's/^    steps:$/    steps:\n      - run: pip install pytest pytest-xdist/' "${wf}/ci.yml"
 [[ "$(cs)" != *"pytest runs serially"* ]] || fail "-n in the command not honoured"
 echo "PASS: a serial pytest is a problem only on a big suite with no -n"
 

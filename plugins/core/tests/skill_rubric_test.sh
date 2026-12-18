@@ -81,4 +81,23 @@ out=$(run) && fail "a host skill failing validate.py passed the gate: ${out}"
 [[ "${out}" == *"my-tool FAILED"* ]] || fail "failure not named: ${out}"
 echo "PASS: fast_gate fails a host skill that fails the rubric, gate or no gate"
 
+# --- 5: evals.* is advisory for a host skill; off skips the rubric -------------
+cat > "${repo}/.claude/skills/my-tool/SKILL.md" <<'EOF'
+---
+name: my-tool
+description: Formats the release notes of this repo. Use when the user drafts release notes. Not for changelogs.
+---
+
+# my-tool
+
+Run the formatter on the draft and paste its output.
+EOF
+rm -rf "${repo}/.claude/skills/my-tool/evals"
+out=$(run) || fail "a host skill with no evals/ failed the gate: ${out}"
+[[ "${out}" == *"(advisory)"* ]] || fail "evals finding not reported as advisory: ${out}"
+printf -- '---\nname: My Tool\n---\nx\n' > "${repo}/.claude/skills/my-tool/SKILL.md"
+sed -i 's/skill-authoring = "on"/skill-authoring = "off"/' "${repo}/arsenal/config.toml"
+out=$(run) || fail "skill-authoring = off still ran the rubric: ${out}"
+echo "PASS: evals findings are advisory; skill-authoring = off skips the rubric"
+
 echo "PASS: skill_rubric_test"

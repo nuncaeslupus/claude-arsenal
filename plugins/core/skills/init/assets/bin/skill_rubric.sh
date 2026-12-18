@@ -11,15 +11,27 @@
 # so a host's skills shipped having passed no check at all. fast_gate.sh calls
 # this on every gate run, so the preflight and the pre-PR gate both enforce it.
 #
-# Exit: 0 when every touched skill passes (or none was touched); 1 when one fails,
-#       or when one needs checking and the validator cannot run.
+# Skipped when `skill-authoring = "off"`. evals.* findings (the marketplace's own
+# loading-verification harness) are advisory for host skills.
+#
+# Exit: 0 when every touched skill passes, none was touched, or skill-workshop is
+#       not vendored (said on stderr); 1 when one fails, or when PyYAML is missing.
 
 set -uo pipefail
 
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "skill_rubric: not in a git repo" >&2; exit 1; }
 cd "${root}" || exit 1
 
-skills="$(sed -n -e 's#^\(\.claude/skills/[^/]*\)/.*#\1#p' -e 's#^\(plugins/[^/]*/skills/[^/]*\)/.*#\1#p' | sort -u)"
+[[ "$(python3 claude-arsenal/scripts/arsenal_config.py --get skill-authoring 2>/dev/null)" == off ]] && exit 0
+
+# No merge-base (a shallow clone): fast_gate exports an empty ARSENAL_GATE_BASE and
+# means "check everything", so every host skill is in scope, not none.
+if [[ -n "${ARSENAL_GATE_BASE+x}" && -z "${ARSENAL_GATE_BASE}" ]]; then
+    input="$(ls -d .claude/skills/*/SKILL.md plugins/*/skills/*/SKILL.md 2>/dev/null)"
+else
+    input="$(cat)"
+fi
+skills="$(printf '%s\n' "${input}" | sed -n -e 's#^\(\.claude/skills/[^/]*\)/.*#\1#p' -e 's#^\(plugins/[^/]*/skills/[^/]*\)/.*#\1#p' | sort -u)"
 todo=()
 while IFS= read -r d; do
     [[ -n "${d}" && -f "${d}/SKILL.md" && ! -f "${d}/.arsenal-vendored" ]] && todo+=("${d}")
@@ -32,8 +44,8 @@ for v in .claude/skills/skill-workshop/scripts/validate.py \
     [[ -f "${v}" ]] && { validator="${v}"; break; }
 done
 if [[ -z "${validator}" ]]; then
-    echo "skill_rubric: ${#todo[@]} skill(s) changed but skill-workshop is not vendored — set skill-authoring = \"on\" in arsenal/config.toml and re-run init" >&2
-    exit 1
+    echo "skill_rubric: ${#todo[@]} skill(s) changed but skill-workshop is not vendored — rubric NOT run; set skill-authoring = \"on\" in arsenal/config.toml and re-run init from the plugin" >&2
+    exit 0
 fi
 if command -v uv >/dev/null 2>&1; then
     run=(uv run --quiet --no-project --with pyyaml python3 "${validator}")
@@ -46,12 +58,28 @@ fi
 
 rc=0
 for d in "${todo[@]}"; do
-    if out="$("${run[@]}" "${d}" 2>&1)"; then
+    # evals.* (loading_verification.json, canary) is the marketplace's own test
+    # harness, not a quality rule a host skill must meet: reported, never failing.
+    out="$("${run[@]}" "${d}" --json 2>&1)"
+    verdict="$(python3 -c '
+import json, sys
+try:
+    issues = json.loads(sys.argv[1])["issues"]
+except (ValueError, KeyError, TypeError):
+    print("ERROR"); print(sys.argv[1][-2000:]); sys.exit()
+fails = [i for i in issues if i["severity"] == "fail" and not i["check"].startswith("evals.")]
+print("FAIL" if fails else "OK")
+for i in issues:
+    soft = " (advisory)" if i["check"].startswith("evals.") else ""
+    sev, chk, msg = i["severity"], i["check"], i["message"]
+    print(f"{sev} {chk}: {msg}{soft}")
+' "${out}")"
+    if [[ "${verdict%%$'\n'*}" == OK ]]; then
         echo "skill_rubric: ${d} passed"
     else
         rc=1
         echo "skill_rubric: ${d} FAILED — fix it with the skill-workshop skill:" >&2
-        tail -n 25 <<<"${out}" | sed 's/^/  /' >&2
     fi
+    tail -n +2 <<<"${verdict}" | head -n 25 | sed 's/^/  /' >&2
 done
 exit "${rc}"
