@@ -132,6 +132,18 @@ entries between a consumer's installed version and the one they're updating
 to, automatically, on every update — a blank or lazy entry is a blank message
 in every consumer's session.
 
+### Discoverability — every feature reaches an upgraded consumer
+
+A consumer re-vendors and reads nothing else, so a feature must announce itself
+on upgrade. A feature that works on its own (a new warning, a stricter gate)
+needs only its changelog entry, which the upgrade banner prints. A feature that
+does nothing until a project opts in **must ship with a config key** in
+`arsenal_config.py`'s `SETTINGS`, with `since` set to the release: `/init` then
+prints a `NEW SETTING` line for it on every run until the project sets or
+acknowledges it. Never make "add a file" or "run this once" the only way in;
+nothing announces it. `config_keys_test.sh` fails a key whose `since` release's
+changelog entry does not name it.
+
 `.bundle-version` is the **single canonical version** for the whole repo.
 The plugin manifests (`plugins/*/.claude-plugin/plugin.json`), the
 vendored `AGENTS.md` header, and the consumer `ARSENAL_REF` pin examples
