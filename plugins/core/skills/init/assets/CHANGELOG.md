@@ -18,6 +18,21 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.60.0] - 2026-12-18
+
+- **Batch integration, opt-in: one PR and one CI run per round.** Set
+  `[queue] integration = "batch"` in `arsenal/config.toml`. Workers still run
+  their gates and pre-PR review, but only push a branch; the new
+  `scripts/batch_integrate.py` merges the round's branches widest first into one
+  integration branch and prints which tasks merged, which
+  conflicted (they fall back to their own PR) and every `Closes #N` for the one
+  batch PR. Steps in `references/worker-loop.md` § Batch integration. The default
+  (`"pr"`, one PR per task) is unchanged.
+- **`[queue] append-only = [...]`** names files every task appends to (a docs
+  listing, an index). `/init` adds a `merge=union` line for each to
+  `.gitattributes`, and in batch mode the task selector no longer holds tasks
+  apart for sharing them.
+
 ## [5.59.0] - 2026-12-18
 
 - **`validate_plan.py` flags registry hotspots.** A file named in the Touches of
