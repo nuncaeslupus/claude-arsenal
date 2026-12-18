@@ -100,6 +100,40 @@ ${problems}"
 ${problems}"
 echo "PASS: every config key carries since and a one-line description"
 
+# --- 1c: every key's release names it in the changelog ----------------------
+#     An opt-in feature ships with a key (CLAUDE.md § Discoverability), and the
+#     upgrade banner prints the changelog. A key whose `since` release never
+#     mentions it is announced by NEW SETTING with no entry explaining it.
+problems=$(cd "${REPO_ROOT}" && python3 - 2>&1 <<'PY'
+import re, sys
+sys.path.insert(0, "plugins/core/skills/init/assets/scripts")
+import arsenal_config as cfg
+
+log = open("plugins/core/skills/init/assets/CHANGELOG.md", encoding="utf-8").read()
+heads = list(re.finditer(r"^## \[([0-9.]+)\]", log, re.M))
+section = {
+    m.group(1): log[m.end() : heads[i + 1].start() if i + 1 < len(heads) else len(log)]
+    for i, m in enumerate(heads)
+}
+problems = []
+for key, entry in cfg.SETTINGS.items():
+    if entry.since == cfg.BASELINE:
+        continue
+    leaf = key.split(".")[-1]
+    if entry.since not in section:
+        problems.append(f"{key}: since {entry.since}, but CHANGELOG.md has no ## [{entry.since}]")
+    elif leaf not in section[entry.since]:
+        problems.append(f"{key}: the ## [{entry.since}] changelog entry never names `{leaf}`")
+print("\n".join(problems))
+PY
+)
+probe=$?
+[[ ${probe} -eq 0 ]] || fail "the changelog probe itself failed (exit ${probe}):
+${problems}"
+[[ -z "${problems}" ]] || fail "config keys their release's changelog does not mention:
+${problems}"
+echo "PASS: every config key is named in the changelog entry of the release that added it"
+
 # --- 1c: the session-start notice is derived from the registry --------------
 #     A key newer than config-acknowledged and unset in the file is announced,
 #     once per session, until the host sets it or acknowledges its version.
