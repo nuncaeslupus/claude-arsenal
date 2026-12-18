@@ -25,7 +25,7 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   `registry hotspot` warning instead of a pairwise conflict per task pair. Those
   tasks can only run one at a time; the warning suggests a first task that splits
   the file into one file per element, auto-discovered, with the shared lists
-  generated, so the rest run in parallel. `--hotspot-min N` changes the threshold.
+  generated, so the rest run in parallel.
 
 ## [5.58.0] - 2026-12-18
 

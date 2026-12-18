@@ -200,12 +200,6 @@ def main() -> int:
         help="also fail unless **Status** approves the current revision, backed by a "
         "committed notes file or an explicit `without annotations`",
     )
-    parser.add_argument(
-        "--hotspot-min",
-        type=int,
-        default=HOTSPOT_MIN,
-        help=f"tasks sharing one file before it is a registry hotspot (default: {HOTSPOT_MIN})",
-    )
     args = parser.parse_args()
 
     path = Path(args.input)
@@ -221,7 +215,7 @@ def main() -> int:
     problems = lint(text) + review_record.notes_problems(text, path)
     if review_record.revision(text) is None:
         print("  · no **Revision** header line yet — see the template's header block")
-    for w in plan_graph.graph_warnings(text) + touch_warnings(text, args.hotspot_min):
+    for w in plan_graph.graph_warnings(text) + touch_warnings(text):
         print(f"  ! {w}")
     if args.require_approved:
         problems += review_record.approval_problems(text, path)
