@@ -243,4 +243,16 @@ case "$out" in *"T2 and T3 both touch src/registry.py with no Depends path"*) ;;
 case "$out" in *"T2 and T4"*|*"T3 and T4"*) fail "T4 depends on T2 and T3, so their overlap is ordered: $out" ;; esac
 echo "PASS: validate_plan warns when parallel tasks touch the same file"
 
+# --- Touches: a file in 5+ tasks is one registry-hotspot warning, not N pairs ---
+perl -pe 's/^(\| T[1-4] \|(?:[^|]*\|){4}) — \|/$1 src\/registry.py |/' "$TEMPLATE" > "$tmp/hot4.md"
+out="$(python3 "$PLAN_V" --input "$tmp/hot4.md" 2>&1)" || fail "a Touches overlap must warn, not fail: $out"
+case "$out" in *"registry hotspot"*) fail "4 tasks is under the threshold of 5: $out" ;; esac
+case "$out" in *"T2 and T3 both touch src/registry.py"*) ;; *) fail "under the threshold, pairs still warn: $out" ;; esac
+perl -pe 'print s/\| T4 \|(.*?)\| T2, T3 \|/| T5 |$1| T1 |/r if /^\| T4 \|/' "$tmp/hot4.md" > "$tmp/hot.md"
+python3 "$GRAPH" --input "$tmp/hot.md" --apply >/dev/null || fail "could not regenerate the graph for T5"
+out="$(python3 "$PLAN_V" --input "$tmp/hot.md" 2>&1)" || fail "a hotspot must warn, not fail: $out"
+case "$out" in *"registry hotspot: src/registry.py is in 5 tasks' Touches (T1, T2, T3, T5, T4)"*"one file per element"*) ;; *) fail "hotspot not warned: $out" ;; esac
+case "$out" in *"both touch src/registry.py"*) fail "a hotspot must not also warn pairwise: $out" ;; esac
+echo "PASS: validate_plan reports a registry hotspot once, with the per-file layout fix"
+
 echo "PASS: sync_plan_graph_test — all gates passed"
