@@ -346,7 +346,7 @@ SETTINGS: dict[str, Setting] = {
     #   auto  run it (default)
     #   off   never run it
     "stop-gate": Setting(
-        "auto", "5.62.0", "Run the declared gate when a session stops with unverified changes."
+        "auto", "5.63.0", "Run the declared gate when a session stops with unverified changes."
     ),
     # Starter `permissions.deny` rules /init writes into .claude/settings.json
     # for actions a session cannot undo: discarding uncommitted work, rewriting
@@ -354,7 +354,7 @@ SETTINGS: dict[str, Setting] = {
     # auto mode's classifier and before any allow rule. `false` removes the
     # ones /init wrote and adds none; rules the host wrote are never touched.
     "deny-rules": Setting(
-        True, "5.62.0", "Write starter deny rules for irreversible actions into settings.json."
+        True, "5.63.0", "Write starter deny rules for irreversible actions into settings.json."
     ),
     # Which model runs the session that dispatches work. Advisory, and the one
     # key here nothing can enforce from inside a session: a session cannot

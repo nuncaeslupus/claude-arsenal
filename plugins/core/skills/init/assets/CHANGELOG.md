@@ -18,7 +18,7 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.62.0] - 2026-12-19
+## [5.63.0] - 2026-12-19
 
 - **Session-end gate.** `/init` now registers a `Stop` hook
   (`bin/stop_gate.sh`). When a session stops with changes the gate has not
@@ -42,6 +42,15 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   committed `.claude/settings.json`, so that step is yours: run
   `/auto-mode-setup` or edit `~/.claude/settings.json`.
 - **skill-workshop** points to `/doctor prompt-audit` as input to its audit.
+
+## [5.62.0] - 2026-12-19
+
+- **`showcase` has a README layout.** New `references/readme-layout.md` gives one
+  order for people and models: title, badges, hero, one-line pitch, demo GIF,
+  short intro, then Quick start, Example, Use with AI agents, How it works,
+  Why this, not X. `audit` adds `readme order` (flags two of those sections out
+  of order, English or Spanish headings) and `demo placement` (flags a demo GIF
+  below the first `##` section).
 
 ## [5.61.0] - 2026-12-18
 

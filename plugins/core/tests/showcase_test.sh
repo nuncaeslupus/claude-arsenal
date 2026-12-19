@@ -74,7 +74,13 @@ rm "${r}/.github/workflows/release.yml"
 printf 'permissions: {}\n' >> "${r}/.github/workflows/scorecard.yml"
 printf 'import atheris\n' > "${r}/fuzz.py"
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
+out=$(python3 "${SC}" audit --repo-path "${r}")
+printf '## Quick start\n## Example\n' >> "${r}/README.md"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"GAP  readme order"*"'Why this, not X' comes before 'Quick start'"* ]] || fail "out-of-order sections not flagged: ${out}"
+sed -i.bak '/^## Quick start$/d; /^## Example$/d' "${r}/README.md"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "PASS readme order" "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
     "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
     "PASS why this, not X" "PASS demo image" "PASS codeql workflow"; do
     [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"
@@ -110,6 +116,7 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "PASS demo workflow" "PASS demo storyboard" "GAP  demo target" "GAP  demo embed"; do
     [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
 done
+[[ "${out}" == *"demo placement"* ]] && fail "placement reported with no GIF: ${out}"
 printf 'demo:\n\tnode demo/promo.cjs demo/storyboard.json --out demo/demo\n' > "${r}/Makefile"
 printf '<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">\n' >> "${r}/README.md"
 rm -f "${r}/demo/board.yaml"
@@ -126,9 +133,12 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"GAP  demo storyboard"* ]] || fail "missing storyboard not flagged: ${out}"
 printf '{}\n' > "${r}/demo/storyboard.json"
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS demo target" "PASS demo embed"; do
+for want in "PASS demo target" "PASS demo embed" "GAP  demo placement"; do
     [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
 done
+sed -i.bak '/demo\/demo.gif/d' "${r}/README.md"
+sed -i.bak 's#^\(\[!\[CI\].*\)$#\1\n<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">#' "${r}/README.md"
+[[ "$(python3 "${SC}" audit --repo-path "${r}")" == *"PASS demo placement"* ]] || fail "GIF above the first section not accepted: $(cat "${r}/README.md")"
 sed -i.bak 's/^demo = "on"$/demo = "off"/' "${r}/arsenal/config.toml"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"demo gif"* || "${out}" == *"demo target"* ]] && fail "demo = off still audited: ${out}"
