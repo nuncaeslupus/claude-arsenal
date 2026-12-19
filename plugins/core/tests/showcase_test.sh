@@ -126,9 +126,12 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"GAP  demo storyboard"* ]] || fail "missing storyboard not flagged: ${out}"
 printf '{}\n' > "${r}/demo/storyboard.json"
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS demo target" "PASS demo embed"; do
+for want in "PASS demo target" "PASS demo embed" "GAP  demo placement"; do
     [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
 done
+sed -i.bak '/demo\/demo.gif/d' "${r}/README.md"
+sed -i.bak 's#^\(\[!\[CI\].*\)$#\1\n<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">#' "${r}/README.md"
+[[ "$(python3 "${SC}" audit --repo-path "${r}")" == *"PASS demo placement"* ]] || fail "GIF above the first section not accepted: $(cat "${r}/README.md")"
 sed -i.bak 's/^demo = "on"$/demo = "off"/' "${r}/arsenal/config.toml"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"demo gif"* || "${out}" == *"demo target"* ]] && fail "demo = off still audited: ${out}"

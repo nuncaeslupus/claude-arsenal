@@ -122,6 +122,9 @@ video, not a terminal recording: large type, the result shown as what it is.
   one commit, and the README embeds
   `https://raw.githubusercontent.com/OWNER/REPO/demo/demo.gif`, so releases add no
   binary history. Push the first render yourself so the image works at merge.
+- **Put the GIF high in the README**: right under the title, badges, hero and
+  one-line pitch, above the first `##` section, so a visitor sees it without
+  scrolling. `audit` flags it as `demo placement` when it sits lower.
 - **CI** sets up each engine only when its file exists; pin `REELSPEC` in
   `demo.yml` to a release, and add the repo's own setup when `make demo` needs it.
   `audit` checks the workflow runs `make demo`, the target and storyboard exist

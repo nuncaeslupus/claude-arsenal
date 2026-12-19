@@ -18,6 +18,13 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.61.1] - 2026-12-19
+
+- **`showcase audit` checks where the demo GIF sits.** A new `demo placement`
+  line flags a README whose demo GIF comes after the first `##` section; put it
+  right under the title, badges and one-line pitch so visitors see it without
+  scrolling.
+
 ## [5.61.0] - 2026-12-18
 
 - **`showcase` recommends reelspec for the README demo.** `scaffold --demo` now
