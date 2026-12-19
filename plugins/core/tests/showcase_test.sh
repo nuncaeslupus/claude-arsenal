@@ -110,6 +110,7 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "PASS demo workflow" "PASS demo storyboard" "GAP  demo target" "GAP  demo embed"; do
     [[ "${out}" == *"${want}"* ]] || fail "demo audit missing '${want}': ${out}"
 done
+[[ "${out}" == *"demo placement"* ]] && fail "placement reported with no GIF: ${out}"
 printf 'demo:\n\tnode demo/promo.cjs demo/storyboard.json --out demo/demo\n' > "${r}/Makefile"
 printf '<img src="https://raw.githubusercontent.com/o/r/demo/demo.gif">\n' >> "${r}/README.md"
 rm -f "${r}/demo/board.yaml"

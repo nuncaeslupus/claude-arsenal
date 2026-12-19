@@ -346,13 +346,14 @@ def audit(root: Path) -> list[Result]:
         )
         gif_at = readme.find("/demo/demo.gif")
         heading = re.search(r"^## ", readme, re.M)
-        add(
-            gif_at >= 0 and (heading is None or gif_at < heading.start()),
-            "demo placement",
-            "the demo GIF sits above the first ## section",
-            "move the demo GIF up, right under the title, badges and one-line pitch, "
-            "above the first ## section, so a visitor sees it without scrolling",
-        )
+        if gif_at >= 0:
+            add(
+                heading is None or gif_at < heading.start(),
+                "demo placement",
+                "the demo GIF sits above the first ## section",
+                "move the demo GIF up, right under the title, badges and one-line pitch, "
+                "above the first ## section, so a visitor sees it without scrolling",
+            )
 
     rel = [
         n
