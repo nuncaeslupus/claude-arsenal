@@ -74,7 +74,13 @@ rm "${r}/.github/workflows/release.yml"
 printf 'permissions: {}\n' >> "${r}/.github/workflows/scorecard.yml"
 printf 'import atheris\n' > "${r}/fuzz.py"
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
+out=$(python3 "${SC}" audit --repo-path "${r}")
+printf '## Quick start\n## Example\n' >> "${r}/README.md"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+[[ "${out}" == *"GAP  readme order"*"'Why this, not X' comes before 'Quick start'"* ]] || fail "out-of-order sections not flagged: ${out}"
+sed -i.bak '/^## Quick start$/d; /^## Example$/d' "${r}/README.md"
+out=$(python3 "${SC}" audit --repo-path "${r}")
+for want in "PASS readme order" "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
     "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
     "PASS why this, not X" "PASS demo image" "PASS codeql workflow"; do
     [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"

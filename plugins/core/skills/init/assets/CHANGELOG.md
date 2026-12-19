@@ -18,12 +18,14 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.61.1] - 2026-12-19
+## [5.62.0] - 2026-12-19
 
-- **`showcase audit` checks where the demo GIF sits.** A new `demo placement`
-  line flags a README whose demo GIF comes after the first `##` section; put it
-  right under the title, badges and one-line pitch so visitors see it without
-  scrolling.
+- **`showcase` has a README layout.** New `references/readme-layout.md` gives one
+  order for people and models: title, badges, hero, one-line pitch, demo GIF,
+  short intro, then Quick start, Example, Use with AI agents, How it works,
+  Why this, not X. `audit` adds `readme order` (flags two of those sections out
+  of order, English or Spanish headings) and `demo placement` (flags a demo GIF
+  below the first `##` section).
 
 ## [5.61.0] - 2026-12-18
 

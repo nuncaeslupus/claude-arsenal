@@ -1,6 +1,6 @@
 ---
 name: showcase
-description: Audits and scaffolds a public repo's visible craft — badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a why-this README section, a promo video GIF kept current. Use when the user wants a repo to look well built or be found. Not for security settings (public-ready).
+description: Audits and scaffolds a public repo's visible craft — README layout, badges, Scorecard, pinned actions, community files, llms.txt, CITATION.cff, a promo video GIF kept current. Use when the user writes or reorders a README, or wants a repo to look well built or be found. Not for security settings (public-ready).
 allowed-tools: Bash(python3 *audit_showcase.py *)
 argument-hint: "audit|scaffold --repo-path . [--demo [reelspec|promo]]"
 user-invocable: true
@@ -73,6 +73,9 @@ Do these by hand; the audit only checks they exist.
 - **"Why this, not X"** section: a table of the real alternatives, what each
   does better, and an honest *pick X instead when* row for each. A table that
   never recommends a rival reads as marketing and is ignored.
+- **README order**: title, badges, hero, one-line pitch, demo GIF, short intro,
+  then Quick start, Example, Use with AI agents, How it works, Why this, not X.
+  Load [README layout](references/readme-layout.md) when writing or reordering one.
 - **Demo image or GIF** near the top, showing the result, not the install.
   For one that stays current, see Step 4.
 - **Provenance**: add `actions/attest-build-provenance` (pinned) to the release
