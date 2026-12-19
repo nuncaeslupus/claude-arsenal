@@ -934,6 +934,31 @@ _READER_HOOK = "claude-arsenal/bin/reader_hook.sh"
 # its `instruct` mode, before compaction, asks the summary to keep the same state
 # for a session that has no notes file.
 _COMPACT_HOOK = "claude-arsenal/bin/compact_resume.sh"
+# Also beside it: at Stop, runs the declared gate over changes it has not passed
+# and blocks the stop (exit 2) on failure. Reads `stop-gate`; a repo with no
+# gate declared is unaffected.
+_STOP_HOOK = "claude-arsenal/bin/stop_gate.sh"
+
+# Starter `permissions.deny` rules, written when `deny-rules` is true (default).
+# Each one names an action a session cannot take back: discarding uncommitted
+# work, rewriting a remote branch, reading a local secret. Deny rules run before
+# auto mode's classifier and before allow rules, so they hold in every mode.
+# Deliberately narrow: `git push --force *` leaves `--force-with-lease` alone,
+# and nothing here blocks a vendored script that runs the same command itself.
+# A starting set, not a policy: the host adds its own beside these, and init
+# only ever adds or removes the exact strings in this list.
+_DENY_RULES: tuple[str, ...] = (
+    "Bash(git reset --hard *)",
+    "Bash(git push --force *)",
+    "Bash(git push -f *)",
+    "Bash(git clean -f*)",
+    "Bash(git checkout -- *)",
+    "Read(./.env)",
+    "Read(./.env.local)",
+    "Read(./.env.*.local)",
+    "Read(~/.ssh/**)",
+    "Read(~/.aws/credentials)",
+)
 
 
 def _hook_command(script: str) -> str:
@@ -1508,6 +1533,7 @@ _SETTINGS_HOOKS: list[tuple[str, str | None, str]] = [
     ("SessionStart", "compact", _COMPACT_HOOK),
     ("PostToolUse", "Write|Edit|MultiEdit", f"{_COMPACT_HOOK} record"),
     ("PreCompact", None, f"{_COMPACT_HOOK} instruct"),
+    ("Stop", None, _STOP_HOOK),
 ]
 
 
@@ -1553,6 +1579,46 @@ def _register_gate_hook(repo_path: Path) -> None:
         settings_path.parent.mkdir(parents=True, exist_ok=True)
         settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
         print("  settings.json: registered the skill-edit gate and the reader/resume hooks")
+
+
+def _register_deny_rules(repo_path: Path, enabled: bool) -> None:
+    """Add (or, when disabled, remove) init's starter deny rules in settings.json.
+
+    Only the exact strings in _DENY_RULES are ours: a rule the host wrote, even
+    one that overlaps, is never removed.
+    """
+    settings_path = repo_path / ".claude" / "settings.json"
+    settings = _read_settings(settings_path)
+    if settings is None:
+        print("  settings.json: unparseable — skipping deny rules")
+        return
+    perms = settings.get("permissions", {})
+    deny = perms.get("deny", []) if isinstance(perms, dict) else None
+    if not isinstance(perms, dict) or not isinstance(deny, list):
+        print("  settings.json: unexpected 'permissions' value — skipping deny rules")
+        return
+    if enabled:
+        missing = [r for r in _DENY_RULES if r not in deny]
+        if not missing:
+            return
+        deny.extend(missing)
+        msg = f"added {len(missing)} starter deny rule(s) (deny-rules)"
+    else:
+        kept = [r for r in deny if r not in _DENY_RULES]
+        if len(kept) == len(deny):
+            return
+        deny[:] = kept
+        msg = "removed the starter deny rules (deny-rules = false)"
+    perms["deny"] = deny
+    if not deny:
+        perms.pop("deny")
+    if perms:
+        settings["permissions"] = perms
+    else:
+        settings.pop("permissions", None)
+    settings_path.parent.mkdir(parents=True, exist_ok=True)
+    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    print(f"  settings.json: {msg}")
 
 
 def _retire_plugin_declaration(repo_path: Path) -> None:
@@ -2526,6 +2592,9 @@ def init_base(
     # session — then retire a plugin declaration an older init may have written.
     _vendor_skills(repo_path, silent=silent, profile=skills_profile, sections=sections)
     _register_gate_hook(repo_path)
+    _register_deny_rules(
+        repo_path, _config_value(_home(repo_path) / "config.toml", "deny-rules") is not False
+    )
     _retire_plugin_declaration(repo_path)
 
     # CLAUDE.md, and the README's credit line
@@ -2600,6 +2669,16 @@ def _strip_settings(settings: dict, repo_path: Path) -> list[str]:
     if window and settings.get("autoCompactWindow") == window:
         del settings["autoCompactWindow"]
         removed.append("autoCompactWindow")
+    perms = settings.get("permissions")
+    if isinstance(perms, dict) and isinstance(perms.get("deny"), list):
+        ours_deny = [r for r in perms["deny"] if r in _DENY_RULES]
+        if ours_deny:
+            perms["deny"] = [r for r in perms["deny"] if r not in _DENY_RULES]
+            removed += [f"deny rule {r}" for r in ours_deny]
+            if not perms["deny"]:
+                del perms["deny"]
+            if not perms:
+                del settings["permissions"]
     return removed
 
 

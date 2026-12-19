@@ -18,6 +18,29 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.62.0] - 2026-12-19
+
+- **Session-end gate.** `/init` now registers a `Stop` hook
+  (`bin/stop_gate.sh`). When a session stops with changes the gate has not
+  passed on, it runs your `preflight-gate` (else `host-gate`) and blocks the
+  stop on failure, with the tail of the output, so "done" means the gate
+  passed. It does nothing when nothing changed, when the same tree already
+  passed, or when no gate is declared, and it lets the stop through after two
+  blocks on the same tree. New setting `stop-gate` (`auto` | `off`, default
+  `auto`).
+- **Starter deny rules.** `/init` writes a narrow `permissions.deny` set into
+  `.claude/settings.json` for actions that can't be undone: `git reset --hard`,
+  `git push --force`/`-f` (`--force-with-lease` is still allowed),
+  `git clean -f…`, `git checkout -- …`, and reads of `.env`, `.env.local`,
+  `.env.*.local`, `~/.ssh/` and `~/.aws/credentials`. Deny rules are checked
+  before auto mode's classifier. Your own rules are never touched. New setting
+  `deny-rules` (default `true`; `false` removes the starter set).
+- **New reference `permissions.md`.** Covers deny vs ask vs auto mode, and how
+  to set auto mode's trusted environment. Auto mode ignores `autoMode` in a
+  committed `.claude/settings.json`, so that step is yours: run
+  `/auto-mode-setup` or edit `~/.claude/settings.json`.
+- **skill-workshop** points to `/doctor prompt-audit` as input to its audit.
+
 ## [5.61.0] - 2026-12-18
 
 - **`showcase` recommends reelspec for the README demo.** `scaffold --demo` now
