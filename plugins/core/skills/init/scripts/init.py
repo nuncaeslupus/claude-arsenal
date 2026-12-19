@@ -1657,9 +1657,7 @@ def _deny_rules_enabled(config: Path) -> bool | None:
     if value is None:
         return True
     if not isinstance(value, bool):
-        print(
-            f"  deny-rules must be true or false, got {value!r} — deny rules left as they are"
-        )
+        print(f"  deny-rules must be true or false, got {value!r} — deny rules left as they are")
         return None
     return value
 
