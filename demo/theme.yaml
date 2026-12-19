@@ -1,0 +1,13 @@
+name: claude-arsenal
+extends: default
+palette:
+  bg: "#16181d"      # docs/hero.svg + social-preview.svg background
+  panel: "#22252c"   # their grid-line / card colour
+  ink: "#e9e4da"     # their headline text
+  dim: "#8a8f99"     # their muted text
+  accent: "#e07a45"  # their orange accent
+  accent2: "#d97756" # docs/logo.svg mark colour
+  userBubble: "#a9552f"  # darkened accent so white text reads
+brand:
+  lock: [palette]
+  allow: [bg, transition, pace, layout, motion]

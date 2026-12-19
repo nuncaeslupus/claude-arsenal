@@ -1,0 +1,49 @@
+version: 1
+title: claude-arsenal in 30 seconds
+description: >-
+  An agent takes the next queue task, a board moves it open, claimed, done as its gate passes,
+  then the skills and the two install commands.
+preset: readme-gif
+theme: theme.yaml
+defaults: { transition: fade, bg: { type: grid, motion: none } }
+scenes:
+  - title: { text: claude-arsenal, sub: "Your agent ships like a team" }
+  - dur: 6
+    canvas:
+      elements:
+        - { id: win, type: frame-window, skin: macos-dark, at: [60, 20, 680, 410], title: Claude Code }
+        - { id: ask, type: prompt-box, in: win, at: [24, 300, 632, 70], placeholder: "Message…" }
+        - { id: reply, type: agent-message, in: win, at: [24, 20, 632, 60], name: Claude, text: "Next task is picked by a script, not guessed." }
+        - { id: tool, type: tool-call, in: win, at: [24, 110, 632, 120], name: task_select.py, args: "queue: 3 tasks", status: running }
+      timeline:
+        - { at: 0.3, target: ask, action: type, text: "Take the next task." }
+        - { at: +0.4, target: ask, action: send }
+        - { at: +0.3, target: tool, action: pop-in }
+        - { at: +0.8, target: tool, action: set, status: done, result: "Add a --json flag to the CLI (t-aaaa1111), gate: true" }
+        - { at: +0.5, target: reply, action: stream }
+  - board:
+      title: Open, claimed, done
+      data:
+        columns: [Open, Claimed, Done]
+        steps: ["3 tasks, each with a gate", "claim_task.sh: won", "gate_run.sh: passed", "PR merged, next task unblocked"]
+        cards:
+          - { id: t-aaaa1111, title: Add a --json flag to the CLI, stages: [Open, Claimed, Claimed, Done] }
+          - { id: t-bbbb2222, title: Document the JSON output, stages: [Open, Open, Open, Open] }
+          - { id: t-cccc3333, title: Cache the config lookup, stages: [Open, Open, Open, Open] }
+  - features:
+      title: "{{skills}} skills, one workflow"
+      items:
+        - { title: /specify, text: Understand the problem first }
+        - { title: /design, text: "Contracts, risks, gated tasks" }
+        - { title: /execution, text: "Tests first, through to a PR" }
+  - dur: 6.5
+    terminal:
+      title: Install it in two commands
+      layout: full
+      lines:
+        - { cmd: "/plugin marketplace add nuncaeslupus/claude-arsenal" }
+        - { cmd: "/plugin install core@claude-arsenal" }
+  - outro:
+      text: claude-arsenal
+      cmd: "/plugin install core@claude-arsenal"
+      url: github.com/nuncaeslupus/claude-arsenal
