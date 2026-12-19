@@ -251,6 +251,9 @@ clean:  ## remove caches and __pycache__
 	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build *.egg-info
 	find . -type d -name __pycache__ -exec rm -rf {} +
 
-demo:  ## render the README promo video, demo/demo.gif + demo.mp4 (needs node, playwright, ffmpeg)
+REELSPEC ?= git+https://github.com/nuncaeslupus/reelspec
+
+demo:  ## render the README promo video, demo/demo.gif + demo.mp4 (needs uv, Chromium, ffmpeg)
 	python3 demo/prep.py
-	node demo/promo.cjs demo/storyboard.json --out demo/demo --gif-width 800 --var skills=$$(cat demo/build/skill_count.txt)
+	uvx --from "$(REELSPEC)" reelspec render demo/board.yaml -o demo/demo \
+	  --format gif,mp4 --var skills=$$(cat demo/build/skill_count.txt)
