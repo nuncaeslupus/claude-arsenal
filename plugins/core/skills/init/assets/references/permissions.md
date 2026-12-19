@@ -24,9 +24,11 @@ blocked. Vendored scripts that run these commands themselves
 (`worker_postcheck.sh`) are not affected: a rule matches Claude's own tool call,
 not a program it starts.
 
-- Add your own rules beside them; `/init` only adds or removes its exact strings.
-- `deny-rules = false` in `arsenal/config.toml` removes the starter set on the
-  next `/init`.
+- Add your own rules beside them. Each starter rule is offered once, so one
+  you delete stays deleted. `/init` records what it added in
+  `.claude/arsenal-deny-rules.json` and only ever removes those.
+- `deny-rules = false` (a top-level key in `arsenal/config.toml`, above any
+  `[table]`) removes the starter set on the next `/init`.
 - A denied call is final for the session. Do not rephrase the command to get
   around it (`git -C . reset --hard` is still the same action): ask the user.
 
@@ -67,7 +69,8 @@ else `host-gate`) and blocks the stop with exit 2 on failure, printing the tail
 of the output. It is silent when nothing changed, when the same tree already
 passed, or when no gate is declared.
 
-When it blocks: fix what the gate reports and stop again. If it cannot pass in
-this environment (a missing toolchain, an outage), say so in the reply; after
-two blocks on the same tree the stop goes through. `stop-gate = "off"` turns it
-off for the repo.
+When it blocks: fix what the gate reports and stop again. If the tree is red
+on purpose (a test-first red step, a question for the user) or the gate cannot
+pass in this environment, say so in the reply and stop again. After two blocks
+in one session it stays quiet until the gate passes. `stop-gate = "off"` turns
+it off for the repo.

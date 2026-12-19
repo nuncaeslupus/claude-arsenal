@@ -1581,11 +1581,31 @@ def _register_gate_hook(repo_path: Path) -> None:
         print("  settings.json: registered the skill-edit gate and the reader/resume hooks")
 
 
-def _register_deny_rules(repo_path: Path, enabled: bool) -> None:
-    """Add (or, when disabled, remove) init's starter deny rules in settings.json.
+# Which starter rules init offered and which it actually added, so a host can
+# drop one rule without init writing it back, and so removal (deny-rules =
+# false, --uninstall) never deletes a rule the host had written itself.
+_DENY_RECORD = ".claude/arsenal-deny-rules.json"
 
-    Only the exact strings in _DENY_RULES are ours: a rule the host wrote, even
-    one that overlaps, is never removed.
+
+def _read_deny_record(repo_path: Path) -> dict[str, list[str]]:
+    try:
+        raw = json.loads((repo_path / _DENY_RECORD).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"offered": [], "added": []}
+    if not isinstance(raw, dict):
+        return {"offered": [], "added": []}
+    return {
+        k: [r for r in raw.get(k, []) if isinstance(r, str)] if isinstance(raw.get(k), list) else []
+        for k in ("offered", "added")
+    }
+
+
+def _register_deny_rules(repo_path: Path, enabled: bool) -> None:
+    """Offer init's starter deny rules once each, or withdraw the ones it added.
+
+    A rule is offered once: one the host deletes afterwards is not written back.
+    Withdrawing removes only rules init itself added, never one the host wrote,
+    even when the strings are equal.
     """
     settings_path = repo_path / ".claude" / "settings.json"
     settings = _read_settings(settings_path)
@@ -1597,28 +1617,51 @@ def _register_deny_rules(repo_path: Path, enabled: bool) -> None:
     if not isinstance(perms, dict) or not isinstance(deny, list):
         print("  settings.json: unexpected 'permissions' value — skipping deny rules")
         return
+    record = _read_deny_record(repo_path)
     if enabled:
-        missing = [r for r in _DENY_RULES if r not in deny]
-        if not missing:
+        new = [r for r in _DENY_RULES if r not in record["offered"]]
+        if not new:
             return
-        deny.extend(missing)
-        msg = f"added {len(missing)} starter deny rule(s) (deny-rules)"
+        added = [r for r in new if r not in deny]
+        deny.extend(added)
+        record["offered"] += new
+        record["added"] += added
+        msg = f"added {len(added)} starter deny rule(s) (deny-rules)"
     else:
-        kept = [r for r in deny if r not in _DENY_RULES]
-        if len(kept) == len(deny):
+        if not record["offered"]:
             return
-        deny[:] = kept
+        deny[:] = [r for r in deny if r not in record["added"]]
+        record = {"offered": [], "added": []}
         msg = "removed the starter deny rules (deny-rules = false)"
-    perms["deny"] = deny
-    if not deny:
-        perms.pop("deny")
+    if deny:
+        perms["deny"] = deny
+    else:
+        perms.pop("deny", None)
     if perms:
         settings["permissions"] = perms
     else:
         settings.pop("permissions", None)
     settings_path.parent.mkdir(parents=True, exist_ok=True)
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    record_path = repo_path / _DENY_RECORD
+    if record["offered"]:
+        record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    else:
+        record_path.unlink(missing_ok=True)
     print(f"  settings.json: {msg}")
+
+
+def _deny_rules_enabled(config: Path) -> bool | None:
+    """`deny-rules` from config.toml: True when unset, None (leave as is) when not a bool."""
+    value = _config_value(config, "deny-rules")
+    if value is None:
+        return True
+    if not isinstance(value, bool):
+        print(
+            f"  deny-rules must be true or false, got {value!r} — leaving the deny rules as they are"
+        )
+        return None
+    return value
 
 
 def _retire_plugin_declaration(repo_path: Path) -> None:
@@ -2592,9 +2635,9 @@ def init_base(
     # session — then retire a plugin declaration an older init may have written.
     _vendor_skills(repo_path, silent=silent, profile=skills_profile, sections=sections)
     _register_gate_hook(repo_path)
-    _register_deny_rules(
-        repo_path, _config_value(_home(repo_path) / "config.toml", "deny-rules") is not False
-    )
+    deny_rules = _deny_rules_enabled(_home(repo_path) / "config.toml")
+    if deny_rules is not None:
+        _register_deny_rules(repo_path, deny_rules)
     _retire_plugin_declaration(repo_path)
 
     # CLAUDE.md, and the README's credit line
@@ -2670,10 +2713,11 @@ def _strip_settings(settings: dict, repo_path: Path) -> list[str]:
         del settings["autoCompactWindow"]
         removed.append("autoCompactWindow")
     perms = settings.get("permissions")
-    if isinstance(perms, dict) and isinstance(perms.get("deny"), list):
-        ours_deny = [r for r in perms["deny"] if r in _DENY_RULES]
+    added = _read_deny_record(repo_path)["added"]
+    if added and isinstance(perms, dict) and isinstance(perms.get("deny"), list):
+        ours_deny = [r for r in perms["deny"] if r in added]
         if ours_deny:
-            perms["deny"] = [r for r in perms["deny"] if r not in _DENY_RULES]
+            perms["deny"] = [r for r in perms["deny"] if r not in added]
             removed += [f"deny rule {r}" for r in ours_deny]
             if not perms["deny"]:
                 del perms["deny"]
@@ -2760,6 +2804,9 @@ def uninstall(repo_path: Path, bundle_override: Path | None = None, apply: bool 
 
             what = "the whole file" if not settings else ", ".join(stripped)
             remove.append((f"{rel(settings_path)}: {what}", write_settings))
+    deny_record = repo_path / _DENY_RECORD
+    if deny_record.is_file():
+        remove.append((rel(deny_record), deny_record.unlink))
 
     # 4. The managed CLAUDE.md block and the README badge, if untouched.
     claude_md = repo_path / "CLAUDE.md"

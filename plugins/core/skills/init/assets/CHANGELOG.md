@@ -25,15 +25,17 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
   passed on, it runs your `preflight-gate` (else `host-gate`) and blocks the
   stop on failure, with the tail of the output, so "done" means the gate
   passed. It does nothing when nothing changed, when the same tree already
-  passed, or when no gate is declared, and it lets the stop through after two
-  blocks on the same tree. New setting `stop-gate` (`auto` | `off`, default
+  passed, or when no gate is declared. After two blocks in one session it
+  stays quiet until the gate passes, so a tree that is red on purpose (a
+  test-first step, a question for you) doesn't hold the session. New setting `stop-gate` (`auto` | `off`, default
   `auto`).
 - **Starter deny rules.** `/init` writes a narrow `permissions.deny` set into
   `.claude/settings.json` for actions that can't be undone: `git reset --hard`,
   `git push --force`/`-f` (`--force-with-lease` is still allowed),
   `git clean -f…`, `git checkout -- …`, and reads of `.env`, `.env.local`,
   `.env.*.local`, `~/.ssh/` and `~/.aws/credentials`. Deny rules are checked
-  before auto mode's classifier. Your own rules are never touched. New setting
+  before auto mode's classifier. Each rule is offered once, so one you delete
+  stays deleted, and your own rules are never removed. New setting
   `deny-rules` (default `true`; `false` removes the starter set).
 - **New reference `permissions.md`.** Covers deny vs ask vs auto mode, and how
   to set auto mode's trusted environment. Auto mode ignores `autoMode` in a
