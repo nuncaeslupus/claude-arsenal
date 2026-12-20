@@ -18,6 +18,15 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.65.0] - 2026-12-20
+
+- `showcase scaffold --hero` writes a README hero generator: by default the
+  engineering-sheet `tools/hero.py` (grid, zone marks, logo and two-tone wordmark,
+  a code panel, the result, a title block), filled from `docs/hero.toml`.
+  `--hero <path>` copies your own generator instead. New setting `hero` in
+  `arsenal/config.toml` (`"sheet"`, a path, or `"off"`) keeps your style for the
+  next repo.
+
 ## [5.64.0] - 2026-12-20
 
 - `showcase` audit flags two more gaps: `hero image` (no still image above the
