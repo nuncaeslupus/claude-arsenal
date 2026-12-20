@@ -33,7 +33,7 @@ for want in "GAP  ci badge" "GAP  scorecard workflow" "GAP  scorecard badge" "GA
     "GAP  actions pinned: 1 not pinned" "GAP  CODE_OF_CONDUCT" "GAP  CONTRIBUTING" "GAP  SECURITY" \
     "GAP  CHANGELOG" "GAP  CITATION.cff" "GAP  context7.json" "GAP  glama.json" "GAP  llms.txt" \
     "GAP  AGENTS.md/CLAUDE.md" "GAP  why this, not X" "GAP  demo image" "GAP  provenance" "GAP  issue templates" \
-    "GAP  token permissions" "GAP  fuzz harness" "GAP  signed releases"; do
+    "GAP  token permissions" "GAP  fuzz harness" "GAP  signed releases" "GAP  hero image" "GAP  dependency updates"; do
     [[ "${out}" == *"${want}"* ]] || fail "audit missing '${want}': ${out}"
 done
 [[ "${out}" == *"./local"* ]] && fail "local action reported: ${out}"
@@ -44,10 +44,11 @@ python3 "${SC}" audit --repo-path "${r}" --json | python3 -c 'import json,sys; d
 # --- 2: scaffold --------------------------------------------------------------
 echo "keep me" > "${r}/context7.json"
 out=$(python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --description 'A "quoted" thing.') || fail "scaffold exit non-zero: ${out}"
-for f in CODE_OF_CONDUCT.md .github/workflows/scorecard.yml .github/workflows/sign-release.yml CITATION.cff glama.json; do
+for f in CODE_OF_CONDUCT.md .github/workflows/scorecard.yml .github/workflows/sign-release.yml .github/workflows/codeql.yml .github/dependabot.yml CITATION.cff glama.json; do
     [[ -f "${r}/${f}" ]] || fail "scaffold did not write ${f}: ${out}"
 done
 [[ "$(cat "${r}/context7.json")" == "keep me" ]] || fail "scaffold overwrote context7.json"
+grep -q 'matrix.language }}' "${r}/.github/workflows/codeql.yml" || fail "codeql.yml not verbatim"
 cmp -s "${r}/CODE_OF_CONDUCT.md" "${SCRIPT_DIR}/../skills/showcase/assets/CODE_OF_CONDUCT.md" || fail "CoC not verbatim"
 grep -q 'github.com/o/r' "${r}/CITATION.cff" || fail "repo not substituted"
 grep -q '"o"' "${r}/glama.json" || fail "owner not substituted in glama.json"
@@ -56,7 +57,7 @@ python3 "${SC}" scaffold --repo-path "${r}" --repo o/r | grep -q '^wrote' && fai
 
 # --- 3: second audit ----------------------------------------------------------
 out=$(python3 "${SC}" audit --repo-path "${r}")
-for want in "PASS CODE_OF_CONDUCT" "PASS scorecard workflow" "PASS signed releases" "PASS CITATION.cff" "PASS context7.json" "PASS glama.json"; do
+for want in "PASS CODE_OF_CONDUCT" "PASS scorecard workflow" "PASS dependency updates" "PASS codeql workflow" "PASS signed releases" "PASS CITATION.cff" "PASS context7.json" "PASS glama.json"; do
     [[ "${out}" == *"${want}"* ]] || fail "second audit missing '${want}': ${out}"
 done
 
@@ -67,6 +68,7 @@ cat > "${r}/README.md" <<'MD'
 [![Scorecard](https://api.scorecard.dev/projects/github.com/o/r/badge)](https://scorecard.dev/viewer/?uri=github.com/o/r)
 [![Built with](https://img.shields.io/badge/built-x-blue)](https://github.com/o/other)
 [![DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/o/r)
+<img src="docs/hero.png" alt="hero">
 ![demo](docs/demo.gif)
 ## Why this, not X
 MD
@@ -82,7 +84,7 @@ sed -i.bak '/^## Quick start$/d; /^## Example$/d' "${r}/README.md"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "PASS readme order" "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
     "PASS ci badge" "PASS scorecard badge" "PASS deepwiki badge" "PASS actions pinned" \
-    "PASS why this, not X" "PASS demo image" "PASS codeql workflow"; do
+    "PASS why this, not X" "PASS demo image" "PASS codeql workflow" "PASS hero image" "PASS dependency updates"; do
     [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"
 done
 
