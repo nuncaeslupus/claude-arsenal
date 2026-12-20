@@ -156,4 +156,23 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 python3 "${SC}" scaffold --repo-path "${r}" --repo o/r --demo >/dev/null
 [[ "$(grep -c '^demo' "${r}/arsenal/config.toml")" == 1 ]] || fail "duplicate demo key: $(cat "${r}/arsenal/config.toml")"
 
+# --- 9: --hero writes the sheet generator, records the style, honours your own ---
+h=$(mktemp -d); trap 'rm -rf "${h}"' RETURN 2>/dev/null || true
+out=$(python3 "${SC}" scaffold --repo-path "${h}" --repo o/hx --hero) || fail "scaffold --hero failed: ${out}"
+for f in tools/hero.py tools/claude-arsenal-logo.svg docs/hero.toml; do
+    [[ -f "${h}/${f}" ]] || fail "--hero did not write ${f}: ${out}"
+done
+grep -q 'head = "hx"' "${h}/docs/hero.toml" || fail "name not substituted in hero.toml"
+python3 -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "${h}/docs/hero.toml" || fail "hero.toml is not TOML"
+grep -q '^hero = "sheet"' "${h}/arsenal/config.toml" || fail "hero style not recorded"
+python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "${h}/tools/hero.py" || fail "hero.py does not parse"
+h2=$(mktemp -d)
+printf 'print("my style")\n' > "${h}/mine.py"
+out=$(python3 "${SC}" scaffold --repo-path "${h2}" --repo o/hy --hero "${h}/mine.py") || fail "own style failed: ${out}"
+cmp -s "${h}/mine.py" "${h2}/tools/hero.py" || fail "own style not copied: ${out}"
+[[ -f "${h2}/docs/hero.toml" ]] && fail "own style also wrote the sheet's hero.toml"
+out=$(python3 "${SC}" scaffold --repo-path "${h2}" --repo o/hy --hero nope.py)
+[[ "${out}" == *"error  --hero nope.py"* ]] || fail "missing style file not reported: ${out}"
+rm -rf "${h}" "${h2}"
+
 echo "PASS: showcase_test"
