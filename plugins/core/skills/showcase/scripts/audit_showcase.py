@@ -615,8 +615,8 @@ def scaffold(
         else:
             plan.append(("demo/board.yaml", None, "board.yaml", "demo/board.yaml"))
     style = hero or hero_setting(root)
-    src = root / Path(str(style)).expanduser() if style not in (None, "sheet", "off") else None
-    own = src is not None and src.is_file()
+    own_src = root / Path(str(style)).expanduser() if style not in (None, "sheet", "off") else None
+    own = own_src is not None and own_src.is_file()
     if hero and style not in ("sheet", "off") and not own:
         return [f"error  --hero {style}: no such file (use `sheet`, or a path to your generator)"]
     if style == "sheet":
@@ -631,9 +631,9 @@ def scaffold(
             ("docs/hero.toml", None, "hero.toml", "docs/hero.toml"),
         ]
     out: list[str] = []
-    if own and not (root / "tools/hero.py").exists():
+    if own and own_src is not None and not (root / "tools/hero.py").exists():
         (root / "tools").mkdir(exist_ok=True)
-        shutil.copyfile(src, root / "tools/hero.py")  # type: ignore[arg-type]
+        shutil.copyfile(own_src, root / "tools/hero.py")
         out.append(f"wrote  tools/hero.py (your own style, from {style})")
     for label, existing, asset, dest in plan:
         if existing or (root / dest).exists():

@@ -116,7 +116,9 @@ def wordmark() -> list[str]:
     n, t = CFG["name"], CFG["text"]
     logo = ROOT / n["logo"] if n.get("logo") else None
     tx = LX + LOGO + round(0.25 * WORD) if logo and logo.is_file() else LX
-    out = [nested(logo, LX, round(BASE - 0.727 * WORD / 2 - LOGO / 2), LOGO)] if tx != LX else []
+    out = []
+    if logo is not None and tx != LX:
+        out.append(nested(logo, LX, round(BASE - 0.727 * WORD / 2 - LOGO / 2), LOGO))
     out += [
         f'<text x="{tx}" y="{BASE}" font-family="{SANS}" font-size="{WORD}" font-weight="800" '
         f'letter-spacing="-3"><tspan fill="{C["ink"]}">{escape(n["head"])}</tspan>'
@@ -259,7 +261,7 @@ def chromium() -> str:
 
 
 def shoot(src: str, out: Path) -> None:
-    from PIL import Image
+    from PIL import Image  # type: ignore[import-not-found, unused-ignore]
 
     with tempfile.TemporaryDirectory() as tmp:
         html = Path(tmp) / "shot.html"
