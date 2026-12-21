@@ -323,6 +323,8 @@ if [ ${#PY[@]} -gt 0 ]; then
     git -C "$pic" add -A && git -C "$pic" commit -qm v2
     out="$(cd "$pic" && python3 "$CHECK" reviewed --all)"
     cmd="${out#*bake the text that was reviewed: }"; cmd="${cmd%%$'\n'*}"
+    # run it with whichever interpreter has markdown here (CI may lack uv)
+    cmd="${cmd//uv run --with markdown python3/${PY[*]}}"
     (cd "$pic" && bash -c "$cmd") >"$tmp/pic.log" 2>&1 || fail "the advised bake command failed: $cmd: $(cat "$tmp/pic.log")"
     grep -q 'data:image/png;base64' "$pic"/docs/round/*-reviewed.html || fail "the reviewed copy lost its picture: $(cat "$tmp/pic.log")"
     [ ! -e "$pic/tmp/as-reviewed" ] || fail "the advised command left its worktree behind"

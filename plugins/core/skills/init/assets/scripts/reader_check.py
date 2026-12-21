@@ -489,7 +489,7 @@ def _bake_advice(root: Path, rel: str) -> str:
         "the document has moved on; bake the text that was reviewed: "
         f"git worktree add --detach {tree} {commit} && "
         f"{{ {bake_command(rel, shlex.quote(f'{tree}/{source}'))}; "
-        f"git worktree remove --force {tree}; }}"
+        f"rc=$?; git worktree remove --force {tree}; (exit $rc); }}"
     )
 
 
