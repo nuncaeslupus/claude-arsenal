@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 
@@ -123,13 +124,19 @@ def _records(value: object) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)]
 
 
+def _config_file(repo_root: Path) -> Path:
+    """The host config, resolved the way arsenal_config does (ARSENAL_HOME relocates it)."""
+    home = os.environ.get("ARSENAL_HOME") or arsenal_config.DEFAULTS["home"]
+    return arsenal_config._config_path(repo_root, str(home))
+
+
 def read_policy(repo_root: Path) -> str:
     """`merge-policy` from arsenal/config.toml, or the bundle default.
 
     Read here rather than shelled out to `arsenal_config.py` so a fleet audit of
     forty PRs is one file read and not forty subprocesses.
     """
-    config = repo_root / "arsenal" / "config.toml"
+    config = _config_file(repo_root)
     if not config.is_file():
         return "after-ci"
     try:
@@ -149,7 +156,7 @@ def read_reviewer_identity(repo_root: Path) -> str:
     never quietly read as the default — a typo for `distinct-login` that fell
     back to `distinct-session` would silently loosen who may clear a PR.
     """
-    config = repo_root / "arsenal" / "config.toml"
+    config = _config_file(repo_root)
     if not config.is_file():
         return "distinct-session"
     try:
@@ -172,7 +179,7 @@ def read_review_cfg(repo_root: Path) -> dict[str, Any] | None:
     `[review]` table is read on its own first, so a host with no preset is never
     held to validation of keys pr_audit did not read before.
     """
-    config = repo_root / "arsenal" / "config.toml"
+    config = _config_file(repo_root)
     if not config.is_file():
         return None
     try:
