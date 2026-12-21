@@ -176,6 +176,25 @@ run --policy after-ci --claims "${tmp}/claims.json" | grep >/dev/null "no open P
     || fail "the table should carry the stale-claim section too"
 echo "PASS: stale claims are the ones with no open PR and no recency"
 
+# A task's PR is on `arsenal/<id>-<slug>` (open_task_pr.sh) or a retry `<id>.a<N>`,
+# so the last segment is not the bare id, and a retry claim carries the `.a<N>`.
+cat > "${tmp}/prs.json" <<JSON
+[{"number":7,"title":"x","created_at":"2026-09-14T00:00:00Z",
+  "head":{"sha":"${HEAD}","ref":"arsenal/t-1-fix-x"},"checks":[],"reviews":[],"threads":[]},
+ {"number":8,"title":"y","created_at":"2026-09-14T00:00:00Z",
+  "head":{"sha":"${HEAD}","ref":"arsenal/t-2.a2"},"checks":[],"reviews":[],"threads":[]}]
+JSON
+cat > "${tmp}/claims.json" <<'JSON'
+[{"ref":"arsenal/claims/t-1","task_id":"t-1","created_at":"2020-01-01T00:00:00Z"},
+ {"ref":"arsenal/claims/t-2.a2","task_id":"t-2.a2","created_at":"2020-01-01T00:00:00Z"},
+ {"ref":"arsenal/claims/t-10","task_id":"t-10","created_at":"2020-01-01T00:00:00Z"}]
+JSON
+named=$(run --policy after-ci --claims "${tmp}/claims.json" --json \
+    | python3 -c "import json,sys;print(' '.join(c['task_id'] for c in json.load(sys.stdin)['stale_claims']))")
+[[ "${named}" == "t-10" ]] \
+    || fail "slugged and retry branches are live claims; only t-10 is stale, got '${named}'"
+echo "PASS: stale_claims matches slugged and retry branches"
+
 # --- risk tiers: who has to approve (review.preset) ----------------------------
 mkdir -p "${tmp}/tiered/arsenal"
 trun() { python3 "${AUDIT}" --repo-root "${tmp}/tiered" --prs "${tmp}/prs.json" --policy after-review "$@"; }
