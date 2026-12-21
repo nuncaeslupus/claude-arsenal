@@ -258,5 +258,15 @@ run --policy after-ci >/dev/null 2>&1
 [[ $? -eq 2 ]] || fail "a JSON object is not an array of PR records"
 echo "PASS: bad payloads exit 2"
 
+# --- a relocated host tree is read, not skipped -----------------------------
+# ARSENAL_HOME moves config.toml; reading only arsenal/ made a relocated
+# `merge-policy = "never"` fall back to after-ci and clear the PR.
+mkdir -p "${tmp}/moved/.arsenal"
+printf 'merge-policy = "never"\n' > "${tmp}/moved/.arsenal/config.toml"
+pr '"checks":[{"name":"ci","status":"completed","conclusion":"success","head_sha":"'"${HEAD}"'"}],"reviews":[],"threads":[]'
+ARSENAL_HOME=.arsenal python3 "${AUDIT}" --repo-root "${tmp}/moved" --prs "${tmp}/prs.json" --require-ready >/dev/null 2>&1
+[[ $? -eq 3 ]] || fail "a relocated merge-policy never must exit 3 under --require-ready"
+echo "PASS: read_policy honours ARSENAL_HOME"
+
 echo "PASS: pr_audit_test — conditions are evaluated against the head, once"
 exit 0
