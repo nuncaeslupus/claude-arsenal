@@ -1,7 +1,11 @@
 # Changelog
 
 All notable **user-visible** changes to claude-arsenal are recorded here, one
-`## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
+`## [5.66.1] - 2026-12-21
+
+- **Claims no longer break when the default branch ref is missing.** `claim_task.sh` and `claim_review.sh` now anchor on HEAD with a clean one-line sha instead of sending invalid JSON when `origin/<default>` has not been fetched (#721).
+
+## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
 "User-visible" means what a downstream consumer would want to know about
 before or after updating — a new skill, a new flag, a new option, a breaking
 change — not an internal refactor, a doc fix, or a test.
