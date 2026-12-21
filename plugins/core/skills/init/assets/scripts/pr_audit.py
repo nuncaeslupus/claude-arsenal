@@ -716,8 +716,10 @@ def _branch_is_task(segment: str, task_id: str) -> bool:
     """
     if not task_id:
         return False
-    return segment == task_id or segment.startswith(f"{task_id}-") or bool(
-        re.fullmatch(rf"{re.escape(task_id)}\.a\d+(-.*)?", segment)
+    return (
+        segment == task_id
+        or segment.startswith(f"{task_id}-")
+        or bool(re.fullmatch(rf"{re.escape(task_id)}\.a\d+(-.*)?", segment))
     )
 
 
