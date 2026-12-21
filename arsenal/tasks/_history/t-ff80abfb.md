@@ -4,6 +4,7 @@ title: "pin_check rewrites CRLF files as LF and counts a pytest collection error
 label: "pin_check CRLF and exit codes"
 priority: 10
 tags: [BUG]
+status: merged
 ---
 
 `plugins/core/skills/pin-check/scripts/pin_check.py`:
