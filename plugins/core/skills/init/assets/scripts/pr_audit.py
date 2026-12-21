@@ -683,6 +683,19 @@ def audit_pr(
     return result
 
 
+def _branch_is_task(segment: str, task_id: str) -> bool:
+    """Whether the last branch segment names `task_id`.
+
+    open_task_pr.sh cuts `arsenal/<id>-<slug>` and a retry is `<id>.a<N>`, so the
+    id is a prefix ending at `-` or `.a<N>`, not the whole segment.
+    """
+    if not task_id:
+        return False
+    return segment == task_id or segment.startswith(f"{task_id}-") or bool(
+        re.fullmatch(rf"{re.escape(task_id)}\.a\d+(-.*)?", segment)
+    )
+
+
 def stale_claims(
     claims: Iterable[dict[str, Any]], audits: list[dict[str, Any]], stale_hours: float
 ) -> list[dict[str, Any]]:
@@ -693,13 +706,15 @@ def stale_claims(
     next ref. The cost is that the ref outlives the work, so nothing anywhere
     says "this task is claimed and no session is on it". This does.
     """
-    open_tasks = {a.get("branch", "").rsplit("/", 1)[-1] for a in audits}
+    segments = [str(a.get("branch", "")).rsplit("/", 1)[-1] for a in audits]
     open_prs = {a.get("number") for a in audits}
     stale = []
     for claim in claims:
         task_id = str(claim.get("task_id") or claim.get("ref", "").rsplit("/", 1)[-1])
+        # A retry claim is `<id>.a<N>`; its work is on the same task's branch.
+        base_id = re.sub(r"\.a\d+$", "", task_id)
         age = _age_hours(claim.get("created_at"))
-        if claim.get("pr") in open_prs or task_id in open_tasks:
+        if claim.get("pr") in open_prs or any(_branch_is_task(seg, base_id) for seg in segments):
             continue
         if age is None or age < stale_hours:
             continue
