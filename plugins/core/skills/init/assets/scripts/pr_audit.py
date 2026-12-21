@@ -528,6 +528,24 @@ def review_state(
     return marker
 
 
+def _latest_reviews(reviews: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each reviewer's latest decisive review, as GitHub reads them.
+
+    A reviewer who requested changes and then approved (or the converse) has one
+    standing verdict, the later one. A DISMISSED review withdraws the earlier
+    verdict. Reviews arrive oldest first; one with no login stands alone.
+    """
+    latest: dict[Any, dict[str, Any]] = {}
+    for index, review in enumerate(reviews):
+        if review.get("state") not in REVIEW_VERDICTS | {"DISMISSED"}:
+            continue
+        login = _dig(review, "user", "login")
+        key = ("login", login) if login else ("anon", index)
+        latest.pop(key, None)
+        latest[key] = review
+    return [r for r in latest.values() if r.get("state") in REVIEW_VERDICTS]
+
+
 def _github_review_state(pr: dict[str, Any], head: str) -> tuple[str, str]:
     """(state, detail) from GitHub's own reviews and threads on `head`.
 
@@ -552,7 +570,7 @@ def _github_review_state(pr: dict[str, Any], head: str) -> tuple[str, str]:
     open_threads = [t for t in threads if not t.get("resolved")]
     caveat = "" if known else "; thread state unavailable on this channel"
 
-    reviews = [r for r in _records(pr.get("reviews")) if r.get("state") in REVIEW_VERDICTS]
+    reviews = _latest_reviews(_records(pr.get("reviews")))
     if not reviews:
         # Open threads with no verdict is still "nobody has reviewed this": the
         # unresolved count is the more useful thing to say about it.

@@ -1,7 +1,11 @@
 # Changelog
 
 All notable **user-visible** changes to claude-arsenal are recorded here, one
-`## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
+`## [5.66.1] - 2026-12-21
+
+- **`pr_audit` reads each reviewer's latest review.** An approval after changes-requested from the same reviewer no longer blocks the PR, and the converse now does (#722).
+
+## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
 "User-visible" means what a downstream consumer would want to know about
 before or after updating — a new skill, a new flag, a new option, a breaking
 change — not an internal refactor, a doc fix, or a test.
