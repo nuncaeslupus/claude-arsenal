@@ -1,7 +1,11 @@
 # Changelog
 
 All notable **user-visible** changes to claude-arsenal are recorded here, one
-`## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
+`## [5.66.1] - 2026-12-21
+
+- **`host_setup.sh` no longer loses or corrupts the worker's files.** Non-ASCII paths are reverted and restored, `eol=crlf` and LFS-style files come back byte-for-byte, and a failed revert or restore now exits 1 instead of printing `ok` (#720).
+
+## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
 "User-visible" means what a downstream consumer would want to know about
 before or after updating — a new skill, a new flag, a new option, a breaking
 change — not an internal refactor, a doc fix, or a test.
