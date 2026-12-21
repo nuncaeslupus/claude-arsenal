@@ -18,6 +18,14 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.67.0] - 2026-12-21
+
+- **A notes export without its reviewed copy now fails `fast_gate.sh`**, at both levels and even with no gate declared, so it is caught before a PR without adding anything to `host-gate`. Only exports the branch brings are checked.
+- **The session is told to bake an export as it lands**: the reader hook now also runs on Bash (a copied or unzipped export), registered by `/init`.
+- **The failure names the reviewed text.** When the document has moved on, it prints the `git show` command that recovers the version the export annotates.
+- **New settings:** `review-index` (a page that must link every `-reviewed.md`, the config form of `--index`) and `export-dirs` (folders searched beside Downloads for exports the repo does not hold; `ARSENAL_EXPORT_DIRS` adds more).
+- Exports under `tests/**/fixtures` are no longer reported as unbaked reviews.
+
 ## [5.66.1] - 2026-12-21
 
 - **Claims no longer break when the default branch ref is missing.** `claim_task.sh` and `claim_review.sh` now anchor on HEAD with a clean one-line sha instead of sending invalid JSON when `origin/<default>` has not been fetched (#721).

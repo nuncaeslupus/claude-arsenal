@@ -120,4 +120,20 @@ test_full_gate_twice_same_tree_runs_once
 test_receipt_ignored_after_edit
 test_selected_paths_with_other_edits_write_no_receipt
 
+# --- an unbaked notes export fails the gate, whatever level runs (#703) ------
+cfg 'host-gate = "true"'
+commit_all "before the export"
+git -C "${repo}" branch -f base
+export_md="${repo}/yourproject-spec-v1-2026-01-05-0900-notes.md"
+echo n > "${export_md}"; commit_all "export"
+out=$(run) && fail "the default level passed an unbaked export: ${out}"
+[[ "${out}" == *"no reviewed copy"* && "${out}" == *"gate: host-gate failed"* ]] || fail "unbaked export not named: ${out}"
+out=$(run --full) && fail "--full passed an unbaked export: ${out}"
+cfg 'host-gate = "none"'
+out=$(run) && fail "with no gate declared an unbaked export must still fail: ${out}"
+cfg 'host-gate = "true"'
+echo r > "${export_md%-notes.md}-reviewed.md"; commit_all "bake"
+out=$(run --full) || fail "the baked tree should pass: ${out}"
+echo "PASS: an unbaked notes export fails fast_gate until baked"
+
 echo "PASS: fast_gate_test"
