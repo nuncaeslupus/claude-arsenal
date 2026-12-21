@@ -276,6 +276,103 @@ case "$out" in *"diseño/yourproject-spec-v1"*) ;; *) fail "reviewed did not nam
 [ "$rc" = 2 ] || fail "reviewed --base on a missing ref exited $rc, not 2"
 echo "PASS: a notes export without its reviewed copy, or a copy the index does not link, fails"
 
+# --- 4c: fixtures, review-index, the source hint, export folders, the hook (#703) ---
+ex="$tmp/ex/yourproject"; mkdir -p "$ex/docs/round" "$ex/tests/fixtures" "$ex/arsenal"
+git -C "$ex" init -q -b main
+git -C "$ex" config user.email t@example.com; git -C "$ex" config user.name t; git -C "$ex" config commit.gpgsign false
+echo n > "$ex/tests/fixtures/yourproject-spec-v1-2026-01-05-0900-notes.md"
+git -C "$ex" add -A && git -C "$ex" commit -qm fixture
+out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" || fail "reviewed flagged a test fixture as a review: $out"
+
+# the export's digest names the text it annotates, after that text has moved on
+printf '# Screens\n\nas reviewed\n' > "$ex/docs/round/screens.md"
+git -C "$ex" add -A && git -C "$ex" commit -qm v1
+rev="$(git -C "$ex" rev-parse --short HEAD)"
+sha="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$ex/docs/round/screens.md")"
+exp="docs/round/yourproject-screens-v1-2026-01-05-0900-notes.md"
+printf '<!-- review-notes {"v":1,"source":"%s","items":{}} -->\n' "$sha" > "$ex/$exp"
+out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" && fail "reviewed passed an unbaked export: $out"
+case "$out" in *"--input docs/round/screens.md "*) ;; *) fail "reviewed did not name the unchanged source: $out" ;; esac
+printf '# Screens\n\nrewritten\n' > "$ex/docs/round/screens.md"
+git -C "$ex" add -A && git -C "$ex" commit -qm v2
+out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" && fail "reviewed passed an unbaked export: $out"
+case "$out" in *"git worktree add --detach tmp/as-reviewed $rev "*"--input tmp/as-reviewed/docs/round/screens.md "*"git worktree remove"*) ;; *) fail "no worktree hint for the reviewed text: $out" ;; esac
+case "$out" in *"uv run --with markdown python3 claude-arsenal/scripts/create_reader.py"*) ;; *) fail "bake command lacks the markdown package: $out" ;; esac
+# the same from a .zip export
+python3 - "$ex/${exp%.md}.zip" "$ex/$exp" <<'PYEOF'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.write(sys.argv[2], "notes.md")
+PYEOF
+rm "$ex/$exp"
+out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" && fail "reviewed passed an unbaked .zip: $out"
+case "$out" in *"tmp/as-reviewed $rev "*) ;; *) fail "no worktree hint from a .zip export: $out" ;; esac
+
+# the advised command bakes a copy whose relative pictures still resolve
+if [ ${#PY[@]} -gt 0 ]; then
+    pic="$tmp/pic/yourproject"; mkdir -p "$pic/docs/round/shots" "$pic/claude-arsenal"
+    cp -r "$assets/scripts" "$pic/claude-arsenal/scripts"
+    git -C "$pic" init -q -b main
+    git -C "$pic" config user.email t@example.com; git -C "$pic" config user.name t; git -C "$pic" config commit.gpgsign false
+    python3 -c 'import base64,sys; open(sys.argv[1],"wb").write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="))' "$pic/docs/round/shots/s01.png"
+    printf '# Screens\n\n## One\n\n![s](shots/s01.png)\n' > "$pic/docs/round/screens.md"
+    git -C "$pic" add -A && git -C "$pic" commit -qm v1
+    sha="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$pic/docs/round/screens.md")"
+    printf '<!-- review-notes {"v":1,"source":"%s","items":{}} -->\n' "$sha" > "$pic/$exp"
+    printf '# Screens\n\nrewritten\n' > "$pic/docs/round/screens.md"
+    git -C "$pic" add -A && git -C "$pic" commit -qm v2
+    out="$(cd "$pic" && python3 "$CHECK" reviewed --all)"
+    cmd="${out#*bake the text that was reviewed: }"; cmd="${cmd%%$'\n'*}"
+    # run it with whichever interpreter has markdown here (CI may lack uv)
+    cmd="${cmd//uv run --with markdown python3/${PY[*]}}"
+    (cd "$pic" && bash -c "$cmd") >"$tmp/pic.log" 2>&1 || fail "the advised bake command failed: $cmd: $(cat "$tmp/pic.log")"
+    grep -q 'data:image/png;base64' "$pic"/docs/round/*-reviewed.html || fail "the reviewed copy lost its picture: $(cat "$tmp/pic.log")"
+    [ ! -e "$pic/tmp/as-reviewed" ] || fail "the advised command left its worktree behind"
+    (cd "$pic" && python3 "$CHECK" reviewed --all >/dev/null) || fail "the advised command did not satisfy the check: $(ls "$pic/docs/round")"
+    echo "PASS: the advised bake recovers the reviewed tree, pictures included"
+fi
+
+# review-index in config.toml does what --index does
+echo r > "$ex/docs/round/yourproject-screens-v1-2026-01-09-1200-reviewed.md"
+: > "$ex/docs/reviews.md"
+printf 'review-index = "docs/reviews.md"\n' > "$ex/arsenal/config.toml"
+for cmd in reviewed branch; do
+    out="$(cd "$ex" && python3 "$CHECK" "$cmd" --all)" && fail "$cmd ignored review-index: $out"
+    case "$out" in *"not linked from docs/reviews.md"*) ;; *) fail "$cmd did not report the unlinked copy: $out" ;; esac
+done
+printf '[s](round/yourproject-screens-v1-2026-01-09-1200-reviewed.md)\n' > "$ex/docs/reviews.md"
+out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" || fail "reviewed refused a linked copy under review-index: $out"
+printf 'review-index = 3\n' > "$ex/arsenal/config.toml"
+(cd "$ex" && python3 "$CHECK" reviewed --all >/dev/null 2>&1); rc=$?
+[ "$rc" = 2 ] || fail "an invalid review-index exited $rc, not 2"
+echo "PASS: fixtures are not reviews, the source is found, and review-index is read"
+
+# extra export folders, from config.toml and the environment
+mkdir -p "$tmp/shared-a" "$tmp/shared-b" "$tmp/nohome"
+echo n > "$tmp/shared-a/yourproject-spec-v3-2026-01-05-0900-notes.md"
+echo n > "$tmp/shared-b/yourproject-spec-v2-2026-01-05-0900-notes.md"
+printf 'export-dirs = ["%s"]\n' "$tmp/shared-a" > "$ex/arsenal/config.toml"
+out="$(cd "$ex" && HOME="$tmp/nohome" XDG_DOWNLOAD_DIR= ARSENAL_EXPORT_DIRS="$tmp/shared-b" python3 "$CHECK" downloads)"
+case "$out" in *shared-a*) ;; *) fail "downloads missed the configured export folder: $out" ;; esac
+case "$out" in *shared-b*) ;; *) fail "downloads missed ARSENAL_EXPORT_DIRS: $out" ;; esac
+rm "$ex/arsenal/config.toml"
+echo "PASS: downloads looks in the extra export folders"
+
+# the hook: an export landing in the tree, by Write or by a shell copy
+rm "$ex/docs/round/"*-reviewed.md "$ex/docs/round/"*.zip
+echo n > "$ex/$exp"
+out="$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s"}}' "$ex/$exp" | CLAUDE_PROJECT_DIR="$ex" bash "$HOOK")"
+case "$out" in *additionalContext*"--bake"*) ;; *) fail "hook silent on a written export: $out" ;; esac
+bhook() { printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" | CLAUDE_PROJECT_DIR="$ex" bash "$HOOK" bash; }
+out="$(bhook "cp /shared/yourproject-screens-v1-2026-01-05-0900-notes.md docs/round/")"
+case "$out" in *additionalContext*"$exp"*"--bake"*) ;; *) fail "hook silent on a copied export: $out" ;; esac
+out="$(bhook "cat status/plan.md")"
+[ -z "$out" ] || fail "the Bash hook fired on a command that names no export: $out"
+echo r > "$ex/docs/round/yourproject-screens-v1-2026-01-09-1200-reviewed.md"
+out="$(bhook "ls docs/round/*-notes.md")"
+[ -z "$out" ] || fail "the hook fired on a baked export: $out"
+echo "PASS: the hook asks for the bake when an export lands"
+
 # --- 5: init registers the hook and scaffolds no unused specs/ plans/ ---
 target="$tmp/consumer"; mkdir -p "$target"; git -C "$target" init -q
 ARSENAL_UPSTREAM_CHECK=0 python3 "$init_py" --repo-path "$target" >/dev/null 2>&1 || fail "init exited non-zero"
@@ -283,13 +380,13 @@ python3 - "$target/.claude/settings.json" <<'PY' || fail "reader hook not regist
 import json, sys
 post = json.load(open(sys.argv[1]))["hooks"]["PostToolUse"]
 hit = [e for e in post if "reader_hook.sh" in json.dumps(e)]
-assert hit and hit[0]["matcher"] == "Write|Edit|MultiEdit", post
-assert "CLAUDE_PROJECT_DIR" in hit[0]["hooks"][0]["command"], hit
+assert [e["matcher"] for e in hit] == ["Write|Edit|MultiEdit", "Bash"], post
+assert all("CLAUDE_PROJECT_DIR" in e["hooks"][0]["command"] for e in hit), hit
 PY
 [ -x "$target/claude-arsenal/bin/reader_hook.sh" ] || fail "reader_hook.sh not installed"
 [ ! -d "$target/arsenal/specs" ] && [ ! -d "$target/arsenal/plans" ] || fail "init still scaffolds arsenal/specs or arsenal/plans"
 grep -q "status/specification.md" "$target/CLAUDE.md" || fail "CLAUDE.md does not name where specs go"
 ARSENAL_UPSTREAM_CHECK=0 python3 "$init_py" --repo-path "$target" >/dev/null 2>&1 || fail "init re-run failed"
 n="$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))).count("reader_hook.sh"))' "$target/.claude/settings.json")"
-[ "$n" = 1 ] || fail "re-running init registered the reader hook $n times"
-echo "PASS: init registers the reader hook once and names the spec/plan locations"
+[ "$n" = 2 ] || fail "re-running init left $n reader hook entries, not 2"
+echo "PASS: init registers the reader hooks once and names the spec/plan locations"

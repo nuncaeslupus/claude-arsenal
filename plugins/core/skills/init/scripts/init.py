@@ -1531,6 +1531,8 @@ _SETTINGS_HOOKS: list[tuple[str, str | None, str]] = [
     ("PreToolUse", "Edit|Write|MultiEdit|Bash", _GATE_HOOK),
     ("PostToolUse", "Skill", _MARK_HOOK),
     ("PostToolUse", "Write|Edit|MultiEdit", _READER_HOOK),
+    # A notes export copied into the tree arrives by shell, not by Write.
+    ("PostToolUse", "Bash", f"{_READER_HOOK} bash"),
     ("UserPromptSubmit", None, _MARK_PROMPT_HOOK),
     ("SessionStart", "compact", _COMPACT_HOOK),
     ("PostToolUse", "Write|Edit|MultiEdit", f"{_COMPACT_HOOK} record"),
