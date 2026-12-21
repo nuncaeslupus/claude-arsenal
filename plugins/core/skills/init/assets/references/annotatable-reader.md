@@ -27,9 +27,9 @@ Two mechanisms make this hold without anyone remembering it:
   `host-gate` in `arsenal/config.toml`. The same gate fails on a notes export, at
   any path, with no `--bake`d `-reviewed.md` beside it (below; exports under
   `tests/**/fixtures` are test data). When the export's source digest finds the reviewed
-  text in history, the message gives the `git show` to recover it.
-- **Before every PR** — `bin/fast_gate.sh` runs `reader_check.py reviewed`, only the
-  export half. `review-index = "<page>"` in `arsenal/config.toml` (or `--index <page>`)
+  text in history, the message gives the `git worktree` command that bakes it.
+- **Review rounds and PRs** — `bin/fast_gate.sh` runs `reader_check.py reviewed`, only the
+  export half, skipped with a warning when no base resolves. `review-index = "<page>"` in `arsenal/config.toml` (or `--index <page>`)
   also fails on a `-reviewed.md` your page of review rounds does not link.
 - **On arrival** — the same hook, on Write and on a Bash command naming `-notes`, tells
   the session to bake a new export before editing the document. `reader_check.py

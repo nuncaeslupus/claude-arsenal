@@ -136,4 +136,25 @@ echo r > "${export_md%-notes.md}-reviewed.md"; commit_all "bake"
 out=$(run --full) || fail "the baked tree should pass: ${out}"
 echo "PASS: an unbaked notes export fails fast_gate until baked"
 
+# --- no resolvable base: skip the review check, never fail or check everything -
+src="${tmp}/upstream"
+git init -q -b main "${src}" && git -C "${src}" config user.email t@example.com && git -C "${src}" config user.name t
+mkdir -p "${src}/arsenal"; printf 'host-gate = "true"\n' > "${src}/arsenal/config.toml"
+git -C "${src}" add -A && git -C "${src}" commit -qm base && git -C "${src}" checkout -qb feature
+echo f > "${src}/f.txt"; git -C "${src}" add -A && git -C "${src}" commit -qm feature
+git -C "${src}" checkout -q main; echo m > "${src}/m.txt"; git -C "${src}" add -A && git -C "${src}" commit -qm main
+git clone -q --depth 1 --no-single-branch --branch feature "file://${src}" "${tmp}/shallow" || fail "shallow clone"
+out=$(cd "${tmp}/shallow" && bash "${FAST}" 2>&1) || fail "a shallow clone with no merge-base must not fail the gate: ${out}"
+[[ "${out}" == *"review-record check skipped"* && "${out}" == *"gate: host-gate passed"* ]] || fail "shallow skip not announced: ${out}"
+echo "PASS: a shallow clone skips the review check with a warning"
+
+trunk="${tmp}/trunk"
+git init -q -b trunk "${trunk}" && git -C "${trunk}" config user.email t@example.com && git -C "${trunk}" config user.name t
+mkdir -p "${trunk}/arsenal"; printf 'host-gate = "true"\n' > "${trunk}/arsenal/config.toml"
+echo n > "${trunk}/yourproject-spec-v1-2026-01-05-0900-notes.md"
+git -C "${trunk}" add -A && git -C "${trunk}" commit -qm "old export"
+out=$(cd "${trunk}" && bash "${FAST}" 2>&1) || fail "with no base ref an old export must not fail the gate: ${out}"
+[[ "${out}" == *"review-record check skipped"* ]] || fail "no-base skip not announced: ${out}"
+echo "PASS: with no base ref the gate never checks the whole tree"
+
 echo "PASS: fast_gate_test"

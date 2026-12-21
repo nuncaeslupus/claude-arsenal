@@ -165,13 +165,8 @@ skill_rc=0
 bash "${SCRIPT_DIR}/skill_rubric.sh" <<<"${changed}" || skill_rc=$?
 # Review records, same footing: an export with no reviewed copy fails (#703).
 if [[ -f "${BUNDLE_SCRIPTS}/reader_check.py" ]]; then
-    review_rc=0
-    review_out="$(python3 "${BUNDLE_SCRIPTS}/reader_check.py" reviewed \
-        ${ARSENAL_GATE_BASE:+--base "${ARSENAL_GATE_BASE}"} 2>&1)" || review_rc=$?
-    if (( review_rc != 0 )); then
-        printf '%s\n' "${review_out}" >&2
-        skill_rc="${review_rc}"
-    fi
+    python3 "${BUNDLE_SCRIPTS}/reader_check.py" reviewed --gate \
+        ${ARSENAL_GATE_BASE:+--base "${ARSENAL_GATE_BASE}"} >&2 || skill_rc=$?
 fi
 if (( NO_GATE )); then
     echo "gate: none"

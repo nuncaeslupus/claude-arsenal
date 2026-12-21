@@ -27,6 +27,10 @@ the check keys on the path, not on who wrote it.
                                          -reviewed.md that FILE does not link
                                          (default: `review-index` in config.toml).
                                          `branch` and fast_gate.sh run it too.
+                                         --gate (fast_gate.sh): silent when clean,
+                                         and skipped with a warning, exit 0, when
+                                         the changed files cannot be listed against
+                                         a base (never the whole tree).
                                          Exports under tests/**/fixtures are test
                                          data, not reviews.
     reader_check.py downloads [--all]    Reviewer exports sitting in a Downloads
@@ -128,12 +132,12 @@ def reader_candidates(rel: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+CREATE_READER = "uv run --with markdown python3 claude-arsenal/scripts/create_reader.py"
+
+
 def regenerate_command(rel: str) -> str:
     parent = PurePosixPath(rel.replace("\\", "/")).parent
-    return (
-        "uv run --with markdown python3 claude-arsenal/scripts/create_reader.py "
-        f"--input {rel} --output-dir {parent}"
-    )
+    return f"{CREATE_READER} --input {rel} --output-dir {parent}"
 
 
 def _git(root: Path, *args: str) -> str | None:
@@ -400,7 +404,7 @@ def unindexed_reviewed(root: Path, files: list[str], index: str) -> list[str]:
 
 def bake_command(rel: str, source: str = "<the document as reviewed>") -> str:
     return (
-        f"python3 claude-arsenal/scripts/create_reader.py --input {source} "
+        f"{CREATE_READER} --input {source} "
         f"--notes {rel} --bake --output-dir {PurePosixPath(rel).parent}"
     )
 
@@ -479,10 +483,13 @@ def _bake_advice(root: Path, rel: str) -> str:
     commit, source = found
     if commit is None:
         return f"bake it: {bake_command(rel, shlex.quote(source))}"
-    old = shlex.quote(f"tmp/as-reviewed/{PurePosixPath(source).name}")
+    # The whole tree, not just the document: its relative pictures and clips must resolve.
+    tree = "tmp/as-reviewed"
     return (
-        "the document has moved on; bake the text that was reviewed: mkdir -p tmp/as-reviewed "
-        f"&& git show {shlex.quote(f'{commit}:{source}')} > {old} && {bake_command(rel, old)}"
+        "the document has moved on; bake the text that was reviewed: "
+        f"git worktree add --detach {tree} {commit} && "
+        f"{{ {bake_command(rel, shlex.quote(f'{tree}/{source}'))}; "
+        f"git worktree remove --force {tree}; }}"
     )
 
 
@@ -498,6 +505,34 @@ def reviewed(root: Path, base: str | None, all_files: bool, index: str | None) -
             problems += 1
             print(f"  ✗ {rel}: not linked from {index}")
     return problems
+
+
+def reviewed_cmd(
+    root: Path, base: str | None, all_files: bool, index: str | None, gate: bool
+) -> int:
+    top = _git(root, "rev-parse", "--show-toplevel")
+    if top is None:
+        print("reader_check: not a git repository", file=sys.stderr)
+        return 2
+    root = Path(top.strip())
+    base = base or (None if all_files else _default_base(root))
+    skipped = "reader_check: review-record check skipped:"
+    if gate and base is None:
+        print(f"{skipped} no base branch to compare with", file=sys.stderr)
+        return 0
+    try:
+        n = reviewed(root, base, all_files, index)
+    except RuntimeError as exc:
+        if gate:
+            print(f"{skipped} {exc} (shallow clone?)", file=sys.stderr)
+            return 0
+        print(f"reader_check: cannot list the changed files: {exc}", file=sys.stderr)
+        return 2
+    if n:
+        print(f"reader_check: {n} review record(s) incomplete")
+    elif not gate:
+        print("reader_check: every notes export has its reviewed copy")
+    return 1 if n else 0
 
 
 # ---------------------------------------------------------------- downloads
@@ -626,6 +661,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--base", help="ref to diff against (default: the remote default branch)")
     r.add_argument("--all", action="store_true", help="check every export, changed or not")
     r.add_argument("--index", help="file that must link every -reviewed.md (e.g. a reviews page)")
+    r.add_argument("--gate", action="store_true", help="skip, don't fail, when no base resolves")
     d = sub.add_parser("downloads", help="reviewer exports left in a Downloads folder")
     d.add_argument("--all", action="store_true", help="any project's exports, not only this one's")
     args = parser.parse_args(argv)
@@ -643,20 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "branch":
         return branch(root, args.base, args.all, args.index)
     if args.cmd == "reviewed":
-        top = _git(root, "rev-parse", "--show-toplevel")
-        if top is None:
-            print("reader_check: not a git repository", file=sys.stderr)
-            return 2
-        root = Path(top.strip())
-        base = args.base or (None if args.all else _default_base(root))
-        try:
-            n = reviewed(root, base, args.all, args.index)
-        except RuntimeError as exc:
-            print(f"reader_check: cannot list the changed files: {exc}", file=sys.stderr)
-            return 2
-        ok = "every notes export has its reviewed copy"
-        print(f"reader_check: {n} review record(s) incomplete" if n else f"reader_check: {ok}")
-        return 1 if n else 0
+        return reviewed_cmd(root, args.base, args.all, args.index, args.gate)
     for line in downloads_warnings(root, args.all):
         print(f"  ⚠ {line}")
     return 0

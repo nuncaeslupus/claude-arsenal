@@ -296,7 +296,8 @@ case "$out" in *"--input docs/round/screens.md "*) ;; *) fail "reviewed did not 
 printf '# Screens\n\nrewritten\n' > "$ex/docs/round/screens.md"
 git -C "$ex" add -A && git -C "$ex" commit -qm v2
 out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" && fail "reviewed passed an unbaked export: $out"
-case "$out" in *"git show $rev"*":docs/round/screens.md"*) ;; *) fail "no git show hint for the reviewed text: $out" ;; esac
+case "$out" in *"git worktree add --detach tmp/as-reviewed $rev "*"--input tmp/as-reviewed/docs/round/screens.md "*"git worktree remove"*) ;; *) fail "no worktree hint for the reviewed text: $out" ;; esac
+case "$out" in *"uv run --with markdown python3 claude-arsenal/scripts/create_reader.py"*) ;; *) fail "bake command lacks the markdown package: $out" ;; esac
 # the same from a .zip export
 python3 - "$ex/${exp%.md}.zip" "$ex/$exp" <<'PYEOF'
 import sys, zipfile
@@ -305,7 +306,29 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
 PYEOF
 rm "$ex/$exp"
 out="$(cd "$ex" && python3 "$CHECK" reviewed --all)" && fail "reviewed passed an unbaked .zip: $out"
-case "$out" in *"git show $rev"*) ;; *) fail "no git show hint from a .zip export: $out" ;; esac
+case "$out" in *"tmp/as-reviewed $rev "*) ;; *) fail "no worktree hint from a .zip export: $out" ;; esac
+
+# the advised command bakes a copy whose relative pictures still resolve
+if [ ${#PY[@]} -gt 0 ]; then
+    pic="$tmp/pic/yourproject"; mkdir -p "$pic/docs/round/shots" "$pic/claude-arsenal"
+    cp -r "$assets/scripts" "$pic/claude-arsenal/scripts"
+    git -C "$pic" init -q -b main
+    git -C "$pic" config user.email t@example.com; git -C "$pic" config user.name t; git -C "$pic" config commit.gpgsign false
+    python3 -c 'import base64,sys; open(sys.argv[1],"wb").write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="))' "$pic/docs/round/shots/s01.png"
+    printf '# Screens\n\n## One\n\n![s](shots/s01.png)\n' > "$pic/docs/round/screens.md"
+    git -C "$pic" add -A && git -C "$pic" commit -qm v1
+    sha="$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$pic/docs/round/screens.md")"
+    printf '<!-- review-notes {"v":1,"source":"%s","items":{}} -->\n' "$sha" > "$pic/$exp"
+    printf '# Screens\n\nrewritten\n' > "$pic/docs/round/screens.md"
+    git -C "$pic" add -A && git -C "$pic" commit -qm v2
+    out="$(cd "$pic" && python3 "$CHECK" reviewed --all)"
+    cmd="${out#*bake the text that was reviewed: }"; cmd="${cmd%%$'\n'*}"
+    (cd "$pic" && bash -c "$cmd") >"$tmp/pic.log" 2>&1 || fail "the advised bake command failed: $cmd: $(cat "$tmp/pic.log")"
+    grep -q 'data:image/png;base64' "$pic"/docs/round/*-reviewed.html || fail "the reviewed copy lost its picture: $(cat "$tmp/pic.log")"
+    [ ! -e "$pic/tmp/as-reviewed" ] || fail "the advised command left its worktree behind"
+    (cd "$pic" && python3 "$CHECK" reviewed --all >/dev/null) || fail "the advised command did not satisfy the check: $(ls "$pic/docs/round")"
+    echo "PASS: the advised bake recovers the reviewed tree, pictures included"
+fi
 
 # review-index in config.toml does what --index does
 echo r > "$ex/docs/round/yourproject-screens-v1-2026-01-09-1200-reviewed.md"
