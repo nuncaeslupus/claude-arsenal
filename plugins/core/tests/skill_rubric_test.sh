@@ -100,4 +100,25 @@ perl -pi -e 's/skill-authoring = "on"/skill-authoring = "off"/' "${repo}/arsenal
 out=$(run) || fail "skill-authoring = off still ran the rubric: ${out}"
 echo "PASS: evals findings are advisory; skill-authoring = off skips the rubric"
 
+# --- 6: a host skill at the repo root, skills/<name>/, is checked too (#737) -----
+perl -pi -e 's/skill-authoring = "off"/skill-authoring = "on"/' "${repo}/arsenal/config.toml"
+rm -rf "${repo}/.claude/skills/my-tool"
+mkdir -p "${repo}/skills/prod"
+printf -- '---\nname: Prod\n---\nx\n' > "${repo}/skills/prod/SKILL.md"
+out=$(run) && fail "a root-level host skill failing validate.py passed the gate: ${out}"
+[[ "${out}" == *"skills/prod FAILED"* ]] || fail "root-level failure not named: ${out}"
+cat > "${repo}/skills/prod/SKILL.md" <<'EOF'
+---
+name: prod
+description: Formats the release notes of this repo. Use when the user drafts release notes. Not for changelogs.
+---
+
+# prod
+
+Run the formatter on the draft and paste its output.
+EOF
+out=$(run) || fail "a valid root-level host skill failed the gate: ${out}"
+[[ "${out}" == *"skill_rubric: skills/prod passed"* ]] || fail "rubric did not run on skills/prod: ${out}"
+echo "PASS: a root-level skills/<name>/ host skill reaches the rubric"
+
 echo "PASS: skill_rubric_test"

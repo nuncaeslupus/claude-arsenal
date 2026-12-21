@@ -1,7 +1,11 @@
 # Changelog
 
 All notable **user-visible** changes to claude-arsenal are recorded here, one
-`## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
+`## [5.66.1] - 2026-12-21
+
+- **Host skills at `skills/<name>/` are now checked.** A product skill at the repo root gets the skill-workshop rubric in `fast_gate.sh` and the load-skill-workshop guard on edits, like `.claude/skills/` and `plugins/*/skills/`; `/init` vendors skill-workshop for such a repo (#737).
+
+## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
 "User-visible" means what a downstream consumer would want to know about
 before or after updating — a new skill, a new flag, a new option, a breaking
 change — not an internal refactor, a doc fix, or a test.
