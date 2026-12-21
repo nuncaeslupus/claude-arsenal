@@ -258,5 +258,23 @@ run --policy after-ci >/dev/null 2>&1
 [[ $? -eq 2 ]] || fail "a JSON object is not an array of PR records"
 echo "PASS: bad payloads exit 2"
 
+# --- the latest review per reviewer decides ---------------------------------
+# CHANGES_REQUESTED then APPROVED from one reviewer is an approval, as on GitHub;
+# the converse is a block; a dismissal withdraws the earlier verdict.
+rv() { printf '{"state":"%s","commit_id":"%s","user":{"login":"%s"}}' "$1" "${HEAD}" "$2"; }
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv APPROVED alice)]"
+[[ "$(run --policy after-ci --json | state review)" == "clear" ]] \
+    || fail "an approval after changes-requested from the same reviewer must clear"
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv APPROVED alice),$(rv CHANGES_REQUESTED alice)]"
+[[ "$(run --policy after-ci --json | state review)" == "changes-requested" ]] \
+    || fail "changes-requested after an approval from the same reviewer must block"
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv APPROVED bob)]"
+[[ "$(run --policy after-ci --json | state review)" == "changes-requested" ]] \
+    || fail "another reviewer's approval must not clear alice's changes-requested"
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv DISMISSED alice),$(rv APPROVED bob)]"
+[[ "$(run --policy after-ci --json | state review)" == "clear" ]] \
+    || fail "a dismissed changes-requested must stop blocking"
+echo "PASS: latest review per reviewer decides"
+
 echo "PASS: pr_audit_test — conditions are evaluated against the head, once"
 exit 0
