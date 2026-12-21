@@ -1,7 +1,11 @@
 # Changelog
 
 All notable **user-visible** changes to claude-arsenal are recorded here, one
-`## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
+`## [5.66.1] - 2026-12-21
+
+- **`pin-check` no longer lies.** A CRLF source keeps its bytes through the revert cycle, and a mutation that breaks the import or collection (pytest exit 2-5) is reported INCONCLUSIVE rather than PINNED (#724).
+
+## [X.Y.Z]` section per version bump (see root `CLAUDE.md` § Versioning).
 "User-visible" means what a downstream consumer would want to know about
 before or after updating — a new skill, a new flag, a new option, a breaking
 change — not an internal refactor, a doc fix, or a test.

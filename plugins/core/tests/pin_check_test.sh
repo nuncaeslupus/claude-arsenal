@@ -46,6 +46,9 @@ with log.open("a", encoding="utf-8") as fh:
              f"{'CACHE' if any(src.parent.rglob('__pycache__')) else 'CLEAN'}\n")
 if os.environ.get("STUB_ALWAYS_RED") == "1":
     sys.exit(1)
+err = os.environ.get("STUB_ERROR_IF")
+if err and err in text:
+    sys.exit(2)  # pytest's "interrupted / collection error" exit
 sys.exit(1 if os.environ["STUB_RED_IF"] in text else 0)
 PY
 
@@ -151,6 +154,23 @@ assert d['verdict']=='PINNED', d
 assert d['exit']==0 and d['occurrences']==1, d
 " "${out}" || fail "--json should carry verdict/exit/occurrences: ${out}"
 echo "PASS: --json reports the verdict, the exit code and the occurrence count"
+
+# --- CRLF bytes survive, and a collection error is not a pin ----------------
+# Text-mode read/write turned a CRLF file into LF and still reported `restored`;
+# and any non-zero pytest exit read as a failing test, so a mutation that broke
+# the import (exit 2) was confirmed as PINNED.
+reset
+printf 'VALUE = "asynchronous"\r\nOTHER = 1\r\n' > "${SRC}"
+want=$(od -An -c "${SRC}")
+out=$(run); rc=$?
+[[ ${rc} -eq 0 && "$(od -An -c "${SRC}")" == "${want}" ]] \
+    || fail "a CRLF source must come back byte-identical (rc=${rc}): $(od -An -c "${SRC}")"
+reset
+out=$(STUB_ERROR_IF='VALUE = "async"' run); rc=$?
+[[ ${rc} -eq 4 ]] && grep -q "^INCONCLUSIVE" <<<"${out}" && grep -qi "exit 2" <<<"${out}" \
+    || fail "a collection error under the mutation must be INCONCLUSIVE, got ${rc}: ${out}"
+intact "collection error"
+echo "PASS: pin_check keeps CRLF bytes and rejects collection errors"
 
 echo "PASS: pin_check_test — one claim, one mutation, and no confident wrong answer"
 exit 0
