@@ -176,6 +176,25 @@ run --policy after-ci --claims "${tmp}/claims.json" | grep >/dev/null "no open P
     || fail "the table should carry the stale-claim section too"
 echo "PASS: stale claims are the ones with no open PR and no recency"
 
+# A task's PR is on `arsenal/<id>-<slug>` (open_task_pr.sh) or a retry `<id>.a<N>`,
+# so the last segment is not the bare id, and a retry claim carries the `.a<N>`.
+cat > "${tmp}/prs.json" <<JSON
+[{"number":7,"title":"x","created_at":"2026-09-14T00:00:00Z",
+  "head":{"sha":"${HEAD}","ref":"arsenal/t-1-fix-x"},"checks":[],"reviews":[],"threads":[]},
+ {"number":8,"title":"y","created_at":"2026-09-14T00:00:00Z",
+  "head":{"sha":"${HEAD}","ref":"arsenal/t-2.a2"},"checks":[],"reviews":[],"threads":[]}]
+JSON
+cat > "${tmp}/claims.json" <<'JSON'
+[{"ref":"arsenal/claims/t-1","task_id":"t-1","created_at":"2020-01-01T00:00:00Z"},
+ {"ref":"arsenal/claims/t-2.a2","task_id":"t-2.a2","created_at":"2020-01-01T00:00:00Z"},
+ {"ref":"arsenal/claims/t-10","task_id":"t-10","created_at":"2020-01-01T00:00:00Z"}]
+JSON
+named=$(run --policy after-ci --claims "${tmp}/claims.json" --json \
+    | python3 -c "import json,sys;print(' '.join(c['task_id'] for c in json.load(sys.stdin)['stale_claims']))")
+[[ "${named}" == "t-10" ]] \
+    || fail "slugged and retry branches are live claims; only t-10 is stale, got '${named}'"
+echo "PASS: stale_claims matches slugged and retry branches"
+
 # --- risk tiers: who has to approve (review.preset) ----------------------------
 mkdir -p "${tmp}/tiered/arsenal"
 trun() { python3 "${AUDIT}" --repo-root "${tmp}/tiered" --prs "${tmp}/prs.json" --policy after-review "$@"; }
@@ -257,6 +276,34 @@ printf '{"number":1}\n' > "${tmp}/prs.json"
 run --policy after-ci >/dev/null 2>&1
 [[ $? -eq 2 ]] || fail "a JSON object is not an array of PR records"
 echo "PASS: bad payloads exit 2"
+
+# --- the latest review per reviewer decides ---------------------------------
+# CHANGES_REQUESTED then APPROVED from one reviewer is an approval, as on GitHub;
+# the converse is a block; a dismissal withdraws the earlier verdict.
+rv() { printf '{"state":"%s","commit_id":"%s","user":{"login":"%s"}}' "$1" "${HEAD}" "$2"; }
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv APPROVED alice)]"
+[[ "$(run --policy after-ci --json | state review)" == "clear" ]] \
+    || fail "an approval after changes-requested from the same reviewer must clear"
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv APPROVED alice),$(rv CHANGES_REQUESTED alice)]"
+[[ "$(run --policy after-ci --json | state review)" == "changes-requested" ]] \
+    || fail "changes-requested after an approval from the same reviewer must block"
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv APPROVED bob)]"
+[[ "$(run --policy after-ci --json | state review)" == "changes-requested" ]] \
+    || fail "another reviewer's approval must not clear alice's changes-requested"
+pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv DISMISSED alice),$(rv APPROVED bob)]"
+[[ "$(run --policy after-ci --json | state review)" == "clear" ]] \
+    || fail "a dismissed changes-requested must stop blocking"
+echo "PASS: latest review per reviewer decides"
+
+# --- a relocated host tree is read, not skipped -----------------------------
+# ARSENAL_HOME moves config.toml; reading only arsenal/ made a relocated
+# `merge-policy = "never"` fall back to after-ci and clear the PR.
+mkdir -p "${tmp}/moved/.arsenal"
+printf 'merge-policy = "never"\n' > "${tmp}/moved/.arsenal/config.toml"
+pr '"checks":[{"name":"ci","status":"completed","conclusion":"success","head_sha":"'"${HEAD}"'"}],"reviews":[],"threads":[]'
+ARSENAL_HOME=.arsenal python3 "${AUDIT}" --repo-root "${tmp}/moved" --prs "${tmp}/prs.json" --require-ready >/dev/null 2>&1
+[[ $? -eq 3 ]] || fail "a relocated merge-policy never must exit 3 under --require-ready"
+echo "PASS: read_policy honours ARSENAL_HOME"
 
 echo "PASS: pr_audit_test — conditions are evaluated against the head, once"
 exit 0

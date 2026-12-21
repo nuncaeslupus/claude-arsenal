@@ -1490,7 +1490,9 @@ def _authors_skills(dest: Path) -> bool:
         and (d / "SKILL.md").is_file()
         and not (d / _VENDOR_MARKER).is_file()
     ]
-    return bool(own) or any(repo.glob("plugins/*/skills/*/SKILL.md"))
+    return bool(own) or any(
+        any(repo.glob(pattern)) for pattern in ("plugins/*/skills/*/SKILL.md", "skills/*/SKILL.md")
+    )
 
 
 def _skill_workshop_extra(repo_path: Path, dest: Path, silent: bool) -> dict[str, Path | None]:

@@ -117,4 +117,25 @@ grep -q '403' <<<"${hint}" || fail "#502: the manual hint must explain a 403: ${
 grep -q "branch '[^']*/t-manual'" <<<"${hint}" || fail "#502: the hint must name the branch: ${hint}"
 echo "PASS: a manual claim explains 403 and names the branch to create"
 
+# --- a missing default ref must not leak into the anchor -------------------
+#     `git rev-parse <missing-ref>` echoes the ref name on stdout (rc=128), so
+#     the HEAD fallback produced a two-line sha and an invalid request body.
+git rev-parse --verify -q refs/remotes/origin/main >/dev/null && fail "setup: origin/main must be absent"
+rm -f "${payload}"
+cat > "${STUB}" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    --slug)   echo "o/r" ;;
+    --detect) echo "rest" ;;
+    --api)    printf '%s' "${4:-}" > "${CLAIM_STUB_PAYLOAD}"; echo '{}'; exit 0 ;;
+esac
+EOF
+CLAIM_STUB_PAYLOAD="${payload}" run t-anchor >/dev/null 2>&1
+python3 -c '
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+assert re.fullmatch(r"[0-9a-f]{40}", d["sha"]), d
+' "${payload}" || fail "a missing default ref must still yield a one-line sha anchor: $(cat "${payload}")"
+echo "PASS: missing default ref still yields one-line anchor"
+
 echo "PASS: claim_task_test — all gates passed"

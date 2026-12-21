@@ -48,12 +48,16 @@ case "${1:-}" in
     --api)
         [[ "${STUB_CHANNEL:-rest}" == "none" ]] && exit 5
         case "$3" in
-            */pulls/[0-9]*/reviews) cat "${STUB_DIR}/reviews.json" ;;
+            */pulls/[0-9]*/reviews*)
+                case "$3" in *page=2*) cat "${STUB_DIR}/reviews.p2.json" 2>/dev/null || echo '[]' ;;
+                             *) cat "${STUB_DIR}/reviews.json" ;; esac ;;
             */issues/[0-9]*/comments*) cat "${STUB_DIR}/comments.json" 2>/dev/null || exit 4 ;;
             */pulls/[0-9]*/commits*)   cat "${STUB_DIR}/commits.json" 2>/dev/null || exit 4 ;;
             */pulls/[0-9]*/files*)     cat "${STUB_DIR}/files.json" 2>/dev/null || exit 4 ;;
             */pulls/[0-9]*)         cat "${STUB_DIR}/pr.json" ;;
-            */check-runs)           cat "${STUB_DIR}/checks.json" 2>/dev/null || exit 4 ;;
+            */check-runs*)
+                case "$3" in *page=2*) cat "${STUB_DIR}/checks.p2.json" 2>/dev/null || echo '{"check_runs":[]}' ;;
+                             *) cat "${STUB_DIR}/checks.json" 2>/dev/null || exit 4 ;; esac ;;
             *) exit 4 ;;
         esac
         ;;
@@ -212,6 +216,51 @@ STUB_DIR="${tmp}" bash "${READY}" >/dev/null 2>&1
 STUB_DIR="${tmp}" bash "${READY}" not-a-number >/dev/null 2>&1
 [[ $? -eq 2 ]] || fail "a non-numeric pr should exit 2"
 echo "PASS: usage errors exit 2, distinct from not-ready"
+
+# --- every page is read, and a failed thread query fails closed --------------
+# A matrix CI has more than 30 runs; a failing one on page 2 read as green. And a
+# GraphQL query that failed read as "no thread state", which does not block.
+world "${HEAD}"
+python3 - "${tmp}" "${HEAD}" <<'PY'
+import json, sys
+tmp, head = sys.argv[1:3]
+ok = {"name": "ci", "status": "completed", "conclusion": "success", "head_sha": head}
+json.dump({"check_runs": [dict(ok, name=f"m{i}") for i in range(100)]}, open(f"{tmp}/checks.json", "w"))
+json.dump({"check_runs": [dict(ok, name="m100", conclusion="failure")]}, open(f"{tmp}/checks.p2.json", "w"))
+PY
+out=$(run 42); rc=$?
+[[ ${rc} -eq 1 ]] && grep -qi "fail" <<<"${out}" \
+    || fail "a failing check run on page 2 must block: rc=${rc} ${out}"
+world "${HEAD}"; rm -f "${tmp}/checks.p2.json"
+python3 - "${tmp}" "${HEAD}" <<'PY'
+import json, sys
+tmp, head = sys.argv[1:3]
+rv = {"state": "COMMENTED", "commit_id": head, "user": {"login": "a"}}
+json.dump([dict(rv) for _ in range(100)], open(f"{tmp}/reviews.json", "w"))
+json.dump([{"state": "CHANGES_REQUESTED", "commit_id": head, "user": {"login": "b"}}],
+          open(f"{tmp}/reviews.p2.json", "w"))
+PY
+out=$(run 42); rc=$?
+grep -q "review: changes-requested" <<<"${out}" \
+    || fail "a changes-requested review on page 2 must be read: rc=${rc} ${out}"
+rm -f "${tmp}/reviews.p2.json"; printf '[]\n' > "${tmp}/reviews.json"
+world "${HEAD}"
+mkdir -p "${tmp}/fakebin"
+cat > "${tmp}/fakebin/gh" <<'GH'
+#!/usr/bin/env bash
+[[ -n "${FAKE_GH_FAIL:-}" ]] && exit 1
+printf '%s\n' '{"id":"T1","resolved":true}' '{"id":"T2","resolved":false}'
+GH
+chmod +x "${tmp}/fakebin/gh"
+out=$(PATH="${tmp}/fakebin:${PATH}" STUB_CHANNEL=gh run 42); rc=$?
+grep -q "review: unresolved" <<<"${out}" \
+    || fail "an open thread read through GraphQL must be read: rc=${rc} ${out}"
+out=$(FAKE_GH_FAIL=1 PATH="${tmp}/fakebin:${PATH}" STUB_CHANNEL=gh run 42); rc=$?
+[[ ${rc} -eq 2 ]] && grep -qi "review threads" <<<"${out}" \
+    || fail "a failed thread query must fail closed, not read as no threads: rc=${rc} ${out}"
+out=$(STUB_CHANNEL=rest run 42); rc=$?
+[[ ${rc} -eq 0 ]] || fail "no GraphQL channel must stay non-blocking: rc=${rc} ${out}"
+echo "PASS: merge_ready reads every page and fails closed on threads"
 
 echo "PASS: merge_ready_test — one fetch, one evaluator, no silent pass"
 exit 0

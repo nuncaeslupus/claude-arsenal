@@ -104,5 +104,26 @@ grep -q "^won refs/heads/arsenal/reviews/42-abc1234\$" <<<"${out}" \
     || fail "a sha not present locally must still be claimable: ${out}"
 echo "PASS: an abbreviated or unfetched sha still claims"
 
+# --- a missing default ref must not leak into the anchor -------------------
+# `git rev-parse <missing-ref>` prints the ref name to stdout (rc=128), so the
+# fallback produced a two-line anchor and an invalid request body.
+cat > "${BIN}/github_channel.sh" <<'STUB'
+#!/usr/bin/env bash
+case "${1:-}" in
+    --slug)   echo "o/r" ;;
+    --detect) echo "rest" ;;
+    --api)    printf '%s' "$4" > "${REVIEW_STUB_PAYLOAD}"; echo '{}'; exit 0 ;;
+esac
+STUB
+chmod +x "${BIN}/github_channel.sh"
+git rev-parse --verify -q refs/remotes/origin/main >/dev/null && fail "setup: origin/main must be absent"
+REVIEW_STUB_PAYLOAD="${tmp}/review.json" run 42 "abc1234" >/dev/null 2>&1
+python3 -c '
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+assert re.fullmatch(r"[0-9a-f]{40}", d["sha"]), d
+' "${tmp}/review.json" || fail "a missing default ref must still yield a one-line sha anchor: $(cat "${tmp}/review.json")"
+echo "PASS: missing default ref still yields one-line anchor"
+
 echo "PASS: claim_review_test — one reader per head, and no silent skips"
 exit 0

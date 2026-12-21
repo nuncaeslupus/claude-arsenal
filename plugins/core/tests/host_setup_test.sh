@@ -192,5 +192,49 @@ if [[ ${code} -ne 2 ]]; then
 fi
 echo "PASS: outside a git repository the script refuses rather than guessing a root"
 
+# 8. Non-ASCII names, eol/clean filters and failed cleanups.
+#    git C-quotes a non-ASCII path in `diff --name-only`, so churn on it was never
+#    reverted; snapshotting through a clean filter and restoring raw bytes handed
+#    back a worker's filtered file in its stored form; and a revert or restore that
+#    failed only echoed, then the script printed ok and exited 0.
+fx="${tmpdir}/fx"
+new_fx() {
+    rm -rf "${fx}"; mkdir -p "${fx}/arsenal"
+    (
+        cd "${fx}" || exit 1
+        git init -q . && git config user.email t@example.com && git config user.name t
+        printf '*.dat text eol=crlf\n' > .gitattributes
+        printf 'v1\n' > "café.lock"; printf 'worker\n' > keep.dat; printf 'src\n' > app.txt
+        git add -A && git commit -qm init
+    ) || { echo "FAIL: could not build the filter fixture" >&2; exit 1; }
+}
+fx_setup() {  # fx_setup '<host-setup command>'
+    printf 'host-setup = "%s"\n' "$1" > "${fx}/arsenal/config.toml"
+    (cd "${fx}" && bash "${HOST_SETUP}" >"${tmpdir}/out" 2>"${tmpdir}/err")
+}
+new_fx
+printf 'edited by the worker\r\n' > "${fx}/keep.dat"
+fx_setup "echo churn > 'café.lock'; echo clobbered > keep.dat"; code=$?
+[[ ${code} -eq 0 ]] || { echo "FAIL: a clean run should exit 0, got ${code}: $(cat "${tmpdir}/err")" >&2; exit 1; }
+[[ "$(cat "${fx}/café.lock")" == "v1" ]] \
+    || { echo "FAIL: churn on a non-ASCII path must be reverted, got '$(cat "${fx}/café.lock")'" >&2; exit 1; }
+[[ "$(od -An -c "${fx}/keep.dat" | tr -s ' ')" == "$(printf 'edited by the worker\r\n' | od -An -c | tr -s ' ')" ]] \
+    || { echo "FAIL: an eol=crlf file must come back as the worker's bytes, got '$(od -An -c "${fx}/keep.dat")'" >&2; exit 1; }
+
+new_fx   # a revert that cannot happen (index.lock) must not read as ok
+fx_setup "echo churn > app.txt; touch .git/index.lock"; code=$?
+rm -f "${fx}/.git/index.lock"
+[[ ${code} -ne 0 ]] && grep -q "could not revert" "${tmpdir}/err" \
+    || { echo "FAIL: a failed revert must exit non-zero, got ${code}: $(cat "${tmpdir}/err")" >&2; exit 1; }
+grep -q "host_setup: ok" "${tmpdir}/out" "${tmpdir}/err" \
+    && { echo "FAIL: a failed revert must not print ok" >&2; exit 1; }
+
+new_fx   # a restore that cannot happen (path replaced by a directory)
+printf 'edited by the worker\n' > "${fx}/app.txt"
+fx_setup "rm app.txt; mkdir app.txt; echo x > app.txt/f"; code=$?
+[[ ${code} -ne 0 ]] && grep -q "could NOT be put back" "${tmpdir}/err" \
+    || { echo "FAIL: a failed restore must exit non-zero, got ${code}: $(cat "${tmpdir}/err")" >&2; exit 1; }
+echo "PASS: host_setup restores non-ASCII, filtered and failed paths"
+
 echo "PASS: host_setup_test — all gates passed"
 exit 0
