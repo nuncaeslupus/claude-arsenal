@@ -106,5 +106,29 @@ else
     echo "SKIP: no .pre-commit-config.yaml (vendored copy)" >&2
 fi
 
+# Gate 5: a host's own product skill at the repo root, `skills/<name>/`, is gated
+# too (#737) — as an absolute path inside the project and as a relative one — while
+# a `skills/` dir outside the project root, in a dependency, or in the vendored
+# claude-arsenal/ tree is not the host's.
+proj="${tmp}/proj"
+mkdir -p "${proj}"
+export CLAUDE_PROJECT_DIR="${proj}"
+SESSION3="sess-root-$$"   # never marked loaded
+gate() {  # gate <file_path> -> exit status of the check hook
+    printf '%s' "{\"session_id\":\"${SESSION3}\",\"tool_input\":{\"file_path\":\"$1\"}}" \
+        | bash "${CHECK}" >/dev/null 2>&1
+}
+for blocked in "${proj}/skills/x/SKILL.md" "skills/x/SKILL.md" "${proj}/skills/x/references/a.md"; do
+    if gate "${blocked}"; then fail "an edit to ${blocked} must be blocked until skill-workshop loads"; fi
+done
+for open in "${tmp}/elsewhere/skills/x/SKILL.md" "${proj}/node_modules/p/skills/x/SKILL.md" \
+            "${proj}/claude-arsenal/skills/x/SKILL.md" "${proj}/docs/skills/x.md" "${proj}/skills.md"; do
+    gate "${open}" || fail "an edit to ${open} is not a host skill and must be allowed"
+done
+BASH_PAYLOAD="{\"session_id\":\"${SESSION3}\",\"cwd\":\"${proj}\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"sed -i s/a/b/ skills/x/SKILL.md\"}}"
+target="$(printf '%s' "${BASH_PAYLOAD}" | python3 "${HOOKS}/gate_target.py")"
+[[ "${target}" == "${proj}/skills/x/SKILL.md" ]] || fail "a Bash write to skills/x/SKILL.md must be a gate target, got '${target}'"
+echo "PASS: a host skill at skills/<name>/ is gated; other skills/ dirs are not"
+
 echo "PASS: skill_gate_namespace_test — all gates passed"
 exit 0
