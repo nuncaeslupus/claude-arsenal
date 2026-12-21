@@ -364,6 +364,21 @@ perl -0pi -e 's/^\*\*Revision\*\*: 3\n[^\n]*\n//m' "${tmp}/status/specification.
 run_reader --input status/specification.md --output-dir status --name "Widget Overhaul" >/dev/null \
     || fail "regenerating the unrevisioned reader failed"
 
+# --- 10a: a clip in a screens review plays in place, and the GitHub copy links it ---
+#     `![what moves](shots/x.webm)` is written like a picture; the page shows a muted,
+#     looping <video> with controls, embedded so it travels with the HTML.
+mkdir -p "${tmp}/clips/shots"
+printf 'not really webm' > "${tmp}/clips/shots/s01.webm"
+printf '# Clips\n\n## S01 · Open\n\nThe panel opens.\n\n![panel opening](shots/s01.webm)\n' > "${tmp}/clips/screens.md"
+run_reader --input clips/screens.md --output-dir clips --name Clips >/dev/null || fail "a screens reader with a clip failed"
+CLIP_HTML="${tmp}/clips/yourproject-screens-v1-${today}-reader.html"
+grep -q '<video class="clip" src="data:video/webm;base64,[^"]*" aria-label="panel opening"' "${CLIP_HTML}" \
+    || fail "the clip was not embedded as a <video>"
+grep -q '<video class="clip"[^>]* muted loop playsinline controls' "${CLIP_HTML}" || fail "the clip lost muted/loop/controls"
+grep -q 'prefers-reduced-motion' "${CLIP_HTML}" || fail "the page starts clips even under reduced motion"
+grep -q '\[▶ panel opening\](yourproject-screens-v1-[^)]*-img/[^)]*\.webm)' "${CLIP_HTML%.html}.md" \
+    || fail "the GitHub copy does not link the clip: $(grep -n webm "${CLIP_HTML%.html}.md")"
+
 # --- 10: a screens review: pictures inline, notes bake, a wrong export is refused ---
 #     The page is opened from Downloads or a phone, where `shots/s01.png` resolves
 #     to nothing, so the picture has to travel inside the HTML.

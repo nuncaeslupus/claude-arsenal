@@ -18,6 +18,17 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.66.0] - 2026-12-21
+
+- **Screens reviews can show motion.** Write a clip like a picture,
+  `![the panel opening](clips/s07.webm)`, under the screenshot it explains: a
+  `.webm`, `.mp4` or `.mov` plays in place as a muted loop with pause and replay,
+  and waits for Play under reduced motion. The reader embeds it, warns past 2 MB,
+  and the GitHub copy links it. An animated WebP now stays animated in the GitHub
+  copy instead of being flattened to one JPEG frame. `annotatable-reader.md` has the
+  recipe: CSS-animate the mockup and record it, or render a guided flow with a
+  demo-as-code tool such as reelspec.
+
 ## [5.65.0] - 2026-12-20
 
 - `showcase scaffold --hero` writes a README hero generator: by default the
