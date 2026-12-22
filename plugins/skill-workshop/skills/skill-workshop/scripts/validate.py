@@ -176,6 +176,8 @@ CANONICAL_ARGS = {
     "--demo",
     "--hero",
     "--force",
+    # A server to start and inspect (tool-server).
+    "--command",
     # Output / verbosity
     "--json",
     "--format",
