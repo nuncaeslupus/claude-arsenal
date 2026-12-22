@@ -11,14 +11,15 @@ defaults: { transition: fade, pace: hold, bg: { type: solid, colors: [bg] } }
 scenes:
   # The name in the centre, then up to make room for what it does.
   - id: why
-    dur: 5
+    dur: 7
     pace: hold
     canvas:
       size: [800, 450]
       elements:
         - { id: logo, type: image, src: logo.svg, at: [360, 185, 80, 80] }
         - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#e9e4da;white-space:nowrap">claude-<span style="color:#e07a45">arsenal</span></div>' }, at: [232, 185, 445, 80] }
-        - { id: big, type: text, text: "From brainstorm to release", font: heading, size: 34, weight: 700, align: center, at: [30, 236, 740, 96] }
+        - { id: big, type: text, text: "The toolkit that makes your AI agent\nwork like an engineer", font: heading, size: 34, weight: 700, align: center, at: [30, 216, 740, 96] }
+        - { id: tag, type: text, text: "From brainstorm to release", font: heading, size: 30, weight: 800, align: center, color: accent, at: [30, 340, 740, 44] }
       timeline:
         - { at: 0.1, target: logo, action: pop-in, dur: 0.5 }
         - { at: 0.9, target: logo, action: animate, to: { at: [134, 185] }, dur: 0.5, ease: in-out }
@@ -26,6 +27,7 @@ scenes:
         - { at: 2.1, target: logo, action: animate, to: { at: [134, 104] }, dur: 0.5, ease: in-out }
         - { at: 2.1, target: name, action: animate, to: { at: [232, 104] }, dur: 0.5, ease: in-out }
         - { at: 2.6, target: big, action: slide-in, from: bottom, by: 30, dur: 0.5 }
+        - { at: 4.4, target: tag, action: pop-in, dur: 0.4 }
 
   # The wrong way: code first, and nobody can tell if it works.
   - id: without
