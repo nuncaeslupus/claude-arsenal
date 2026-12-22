@@ -1,7 +1,6 @@
 ---
 name: tool-server
 description: Designs, audits and publishes MCP servers — tool names, descriptions, schemas, errors, security, server.json, and the MCP Registry, Glama and mcprush listings with their badges. Use when the user builds an MCP server, or wants one listed or scored higher. Not for README layout (showcase) or the PyPI release (pypi-release).
-allowed-tools: Bash(python3 *audit_mcp_server.py *)
 argument-hint: "design|audit|publish [server command]"
 user-invocable: true
 metadata:
@@ -27,15 +26,16 @@ directory's complaint about it. The README's layout and badge row belong to the
 Load [tool design](references/tool-design.md) when adding, renaming or
 describing a tool. The decisions that are costly to change later:
 
-- **Tools follow tasks, not endpoints.** Three to fifteen tools, each with a
+- **Follow tasks, not endpoints.** Aim for three to fifteen tools, each with a
   purpose no sibling shares. Include the tool an agent needs to discover valid
   input (an example, a schema, a list of allowed values); reviewers count its
   absence as a gap.
-- **Names are `verb_noun`** in one style: `render_document`, not `render`.
+- **Name tools `verb_noun`** in one style: `render_document`, not `render`.
   Settle them before the first release, because a rename breaks callers.
-- **Reads and writes are separate tools**, each with `readOnlyHint` set and,
-  on a write, `destructiveHint`.
-- **Bad input is a tool result with `isError: true`** that says what to change.
+- **Separate reads from writes**, and set `readOnlyHint` on every tool and
+  `destructiveHint` on each write.
+- **Answer bad input with a tool result** that has `isError: true` and says what
+  to change.
   A protocol error rarely reaches the model.
 
 Load [security](references/security.md) when a tool takes a path, a URL, a
@@ -47,8 +47,11 @@ command or a query, holds state between calls, or is served over HTTP.
 python3 "${CLAUDE_SKILL_DIR}/scripts/audit_mcp_server.py" --command "yourproject-mcp" --repo-path .
 ```
 
-It starts the stdio server, lists its tools without calling any, and checks the
-packaging. `GAP` lines are to fix; `NOTE` lines need a judgement. Use
+Starting the server runs its code with this session's access, so for a project
+that is not the user's own, read the code first or audit a saved answer instead.
+
+The script lists the server's tools without calling any, and checks the
+packaging. Fix each `GAP` line; decide on each `NOTE` line. Use
 `--input tools.json` for a saved `tools/list` answer (a remote server), leave
 `--repo-path` out to skip packaging, and add `--fail-on-gaps` in CI.
 
@@ -79,10 +82,12 @@ uvx tdqs@0.1.0 lint --command "yourproject-mcp"
 Load [directories](references/directories.md) before the first listing, when
 adding a registry job, or when claiming a listing. In order:
 
-1. **Package release** with the ownership marker already in it, since the
-   registry reads the marker from the published package.
-2. **Official MCP Registry**: `server.json` and a CI job after the package
-   upload. Other directories read from it, so it comes first.
+1. **Package release**, for a server that ships as a package, with the ownership
+   marker already in it. The registry reads the marker from the published
+   package, so look for it there and not only in the source. A remote-only
+   server skips this: its endpoint has to be up instead.
+2. **Official MCP Registry**: `server.json` and a CI job, after the package
+   upload if there is one. Other directories read from it, so it comes first.
 3. **The directories that suit the server**: recommend a short list from the
    "Which ones" table and let the user choose. Glama comes first for an
    open-source server that runs locally.

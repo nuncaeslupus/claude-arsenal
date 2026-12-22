@@ -34,7 +34,8 @@ Recommend in this order, and stop where the effort outweighs the audience:
 
 ## Official MCP Registry
 
-Docs: `modelcontextprotocol.io/registry`. In preview, so formats may change.
+Publish here first: other directories copy from it. It is in preview, so check
+formats at `modelcontextprotocol.io/registry`.
 
 `server.json` holds the name (`io.github.OWNER/yourproject`), a description of at
 most 100 characters, the version, and the packages. The registry proves that the
@@ -80,13 +81,14 @@ names. Pin the publisher and check its hash, since it runs with that identity:
       - run: ./mcp-publisher publish
 ```
 
-Add a test that `server.json`'s versions equal the package's. "Package
+Add a test that each package version in `server.json` equals the package's. The
+outer version may differ, for a release that changes only the listing. "Package
 validation failed" means that the package is not up yet or lacks the marker.
 
 ## Glama
 
-Methodology: `glama.ai/mcp/methodology`. It often imports a public repository by
-itself; look for the listing first.
+Look for an existing listing first: Glama often imports a public repository by
+itself. Its scoring method is at `glama.ai/mcp/methodology`.
 
 1. Commit `glama.json` naming the maintainers' GitHub logins:
    `{"$schema": "https://glama.ai/mcp/schemas/server.json", "maintainers": ["OWNER"]}`.
@@ -106,8 +108,8 @@ failed build removes the server from search.
 
 ## mcprush
 
-Docs: `mcprush.com/docs`. The badge shows a security grade, not description
-quality: 0 to 100, where A is 90 or more, B 80, C 70, D 60. An open-source
+The badge shows a security grade, not description quality
+(`mcprush.com/docs`): 0 to 100, where A is 90 or more, B 80, C 70, D 60. An open-source
 checker scans the published package and source for hidden characters, text that
 steers the model, risky combinations of abilities, vulnerable dependencies and
 embedded secrets. One confirmed critical finding caps the grade at F.

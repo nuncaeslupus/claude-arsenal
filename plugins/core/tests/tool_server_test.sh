@@ -59,6 +59,10 @@ for line in sys.stdin:
         continue
     if mode == "asking":
         print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "method": "ping"}), flush=True)
+        if json.loads(sys.stdin.readline()).get("result") != {}:
+            sys.exit("the ping was not answered")
+    while mode == "chatty":  # talks for ever and never answers
+        print('{"jsonrpc": "2.0", "method": "notifications/message"}', flush=True)
     reply = {"jsonrpc": "2.0", "id": message["id"]}
     if message["method"] == "initialize":
         if mode == "stateless":
@@ -108,10 +112,30 @@ out=$(run endless); [[ $? -eq 2 ]] || fail "endless pages: ${out}"
 has "${out}" "repeats the cursor"
 out=$(run silent 1); [[ $? -eq 2 ]] || fail "silent server: ${out}"
 has "${out}" "no answer to initialize"
+out=$(run chatty 1); [[ $? -eq 2 ]] || fail "chatty server: ${out}"
+has "${out}" "no answer to initialize"
 out=$(python3 "${AUDIT}" --command "${tmp}/absent" 2>&1); [[ $? -eq 2 ]] || fail "absent server: ${out}"
 grep -q Traceback <<<"${out}" && fail "absent server gives a traceback"
 echo '{"tools": "x"}' > "${tmp}/broken.json"
 python3 "${AUDIT}" --input "${tmp}/broken.json" >/dev/null 2>&1; [[ $? -eq 2 ]] || fail "broken input accepted"
+
+for broken in '[{"name": "get_item", "annotations": [1]}]' '[{"name": 3}]'; do
+    out=$(python3 "${AUDIT}" --input - 2>&1 <<<"${broken}"); [[ $? -eq 2 ]] || fail "accepted ${broken}"
+    grep -q Traceback <<<"${out}" && fail "traceback on ${broken}"
+done
+has "$(python3 "${AUDIT}" --input - <<<'[{"name": "get_item\n"}]')" "GAP  tool names valid"
+python3 - "${AUDIT}" <<'PY' || fail "a server that never reads blocks the write"
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("audit", sys.argv[1])
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+session = audit.Stdio([sys.executable, "-c", "import time; time.sleep(60)"], 1)
+try:
+    session.send({"method": "x" * 1_000_000})
+except audit.ServerError:
+    sys.exit(0)
+sys.exit(1)
+PY
 
 # --- 3: the packaging ------------------------------------------------------------
 repo="${tmp}/repo"; mkdir -p "${repo}/.github/workflows"
@@ -141,8 +165,22 @@ out=$(audit_repo); has "${out}" "NOTE Dockerfile: starts with a URL"; has "${out
 cp "${tmp}/Dockerfile" "${repo}/Dockerfile"
 
 sed -i.bak 's/"version": "1.2.0",$/"version": "1.1.0",/' "${repo}/server.json"
+out=$(audit_repo); has "${out}" "NOTE registry version: 1.1.0"; has "${out}" "0 gap(s)"
+mv "${repo}/server.json.bak" "${repo}/server.json"
+sed -i.bak 's/"version": "1.2.0"}/"version": "1.1.0"}/' "${repo}/server.json"
 has "$(audit_repo)" "GAP  pypi version: disagree: 1.1.0, 1.2.0"
 mv "${repo}/server.json.bak" "${repo}/server.json"
+
+# another directory's file is optional, and an odd shape is a finding, not a crash
+mv "${repo}/glama.json" "${tmp}/glama.json"
+out=$(audit_repo); has "${out}" "NOTE glama.json: missing"; has "${out}" "0 gap(s)"
+echo '{"maintainers": 1}' > "${repo}/glama.json"
+has "$(audit_repo)" "GAP  glama.json: names no maintainers"
+mv "${tmp}/glama.json" "${repo}/glama.json"
+cp "${repo}/server.json" "${tmp}/server.json"
+echo '{"name": "io.github.owner/yourproject", "description": "x", "version": "1", "packages": 1}' > "${repo}/server.json"
+has "$(audit_repo)" "packages is not a list of objects"
+cp "${tmp}/server.json" "${repo}/server.json"
 
 # the registry takes one exact version; `x` inside a prerelease tag is no range
 for version in '^1.2.0' '1.x' 'latest'; do
@@ -150,9 +188,11 @@ for version in '^1.2.0' '1.x' 'latest'; do
     has "$(audit_repo)" "not one exact version: ${version}"
     mv "${repo}/server.json.bak" "${repo}/server.json"
 done
-sed -i.bak 's/"version": "1.2.0"/"version": "1.2.0-next.1"/g' "${repo}/server.json"
-grep -qF "not one exact" <<<"$(audit_repo)" && fail "a prerelease is taken for a range"
-mv "${repo}/server.json.bak" "${repo}/server.json"
+for version in '1.2.0-next.1' '1.2.0+build.x'; do
+    sed -i.bak "s/\"version\": \"1.2.0\"/\"version\": \"${version}\"/g" "${repo}/server.json"
+    grep -qF "not one exact" <<<"$(audit_repo)" && fail "${version} is taken for a range"
+    mv "${repo}/server.json.bak" "${repo}/server.json"
+done
 
 printf 'mcp-name: io.github.owner/yourproject.\n' > "${repo}/README.md"
 has "$(audit_repo)" "GAP  pypi ownership"
@@ -167,5 +207,7 @@ printf '<!-- mcp-name: io.github.owner/yourproject -->\n' > "${repo}/README.md"
 has "$(audit_repo)" "GAP  cargo ownership"
 printf -- '- mcp-name: io.github.owner/yourproject\n' > "${repo}/README.md"
 has "$(audit_repo)" "PASS cargo ownership"
+printf 'readme = "CRATE.md"\n' >> "${repo}/Cargo.toml"; echo '# yourproject' > "${repo}/CRATE.md"
+has "$(audit_repo)" "GAP  cargo ownership"
 
 echo "PASS: tool_server_test"

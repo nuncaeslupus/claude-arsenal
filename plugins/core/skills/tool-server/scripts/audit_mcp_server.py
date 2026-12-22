@@ -32,13 +32,13 @@ from typing import Any
 Result = tuple[str, str, str]  # level, check, detail
 Tool = dict[str, Any]
 
-NAME_CHARS = re.compile(r"^[A-Za-z0-9_.-]+$")
+NAME_CHARS = re.compile(r"[A-Za-z0-9_.-]+")  # used with fullmatch
 # The spec allows 128; the strictest client directory found allows 64.
 MAX_NAME = 64
 MIN_DESCRIPTION = 60  # a starting value: shorter cannot say what, when and what comes back
 WRITE_WORDS = {"create", "delete", "remove", "update", "write", "set", "send", "insert", "drop"}
-VERSION_RANGE = re.compile(r"[\^~<>=*|\s]|(^|\.)[xX](\.|$)|^latest$")
-SERVER_NAME = re.compile(r"^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$")
+RANGE_MARKS = re.compile(r"[\^~<>=*|\s]")
+SERVER_NAME = re.compile(r"[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+")
 PROTOCOL = "2025-11-25"  # the last revision with an `initialize` handshake
 STATELESS_PROTOCOL = "2026-07-28"  # carries the version in each request's `_meta`
 
@@ -78,21 +78,31 @@ class Stdio:
     def send(self, message: dict[str, Any]) -> None:
         if self.proc.stdin is None:
             raise ServerError("the server has no input pipe")
+        # A full pipe blocks the write for good, so a server that never reads is
+        # killed at the deadline, which turns the write into a broken pipe.
+        guard = threading.Timer(self.timeout, self.proc.kill)
+        guard.start()
         try:
             self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
             self.proc.stdin.flush()
         except OSError as error:
-            raise ServerError("the server closed its input") from error
+            raise ServerError("the server closed its input or stopped reading it") from error
+        finally:
+            guard.cancel()
 
     def request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         self.next_id += 1
         self.send({"id": self.next_id, "method": method, "params": params})
         deadline = time.monotonic() + self.timeout
         while True:
+            left = deadline - time.monotonic()
             try:
-                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+                # Checked first: a queue that always holds a message never times out.
+                line = self.lines.get(timeout=left) if left > 0 else ""
             except queue.Empty:
-                raise ServerError(f"no answer to {method} in {self.timeout:g}s") from None
+                line = ""
+            if line == "":
+                raise ServerError(f"no answer to {method} in {self.timeout:g}s")
             if line is None:
                 raise ServerError(f"the server exited before answering {method}")
             try:
@@ -102,13 +112,22 @@ class Stdio:
                     f"stdout carries something that is not JSON-RPC: {line.strip()[:80]!r} "
                     "(logs belong on stderr)"
                 ) from None
-            # A server may send its own requests, numbered from 1 as well.
-            if (
-                isinstance(message, dict)
-                and message.get("id") == self.next_id
-                and "method" not in message
-            ):
+            if not isinstance(message, dict):
+                continue
+            if "method" in message:  # the server's own, numbered from 1 as well
+                if "id" in message:
+                    self.answer(message)
+            elif message.get("id") == self.next_id:
                 return message
+
+    def answer(self, message: dict[str, Any]) -> None:
+        """A server may wait for its ping before it goes on; the rest is unsupported."""
+        reply: dict[str, Any] = {"id": message["id"]}
+        if message["method"] == "ping":
+            reply["result"] = {}
+        else:
+            reply["error"] = {"code": -32601, "message": "not supported by this client"}
+        self.send(reply)
 
     def close(self) -> None:
         with contextlib.suppress(OSError):
@@ -132,7 +151,9 @@ def list_tools(session: Stdio, meta: dict[str, Any]) -> list[Tool]:
         answer = session.request("tools/list", params)
         if "error" in answer:
             raise ServerError(f"tools/list failed: {answer['error']}")
-        page = answer.get("result") or {}
+        page = answer.get("result")
+        if not isinstance(page, dict):
+            raise ServerError("tools/list answered with no result object")
         tools += tools_from(page)
         cursor = page.get("nextCursor")
         if not cursor:
@@ -174,8 +195,13 @@ def tools_from(data: object) -> list[Tool]:
     if isinstance(data, dict):
         inner = data.get("result")
         data = (inner if isinstance(inner, dict) else data).get("tools")
-    if not isinstance(data, list) or not all(isinstance(t, dict) and t.get("name") for t in data):
+    if not isinstance(data, list) or not all(
+        isinstance(t, dict) and isinstance(t.get("name"), str) and t["name"] for t in data
+    ):
         raise ServerError("expected a tools/list result or an array of tools with names")
+    for tool in data:
+        if not isinstance(tool.get("annotations") or {}, dict):
+            raise ServerError(f"{tool['name']}: annotations is not an object")
     return data
 
 
@@ -209,7 +235,7 @@ def undescribed(schema: object) -> list[str]:
 
 def check_names(names: list[str]) -> list[Result]:
     res: list[Result] = []
-    bad = [n for n in names if not NAME_CHARS.match(n) or len(n) > MAX_NAME]
+    bad = [n for n in names if not NAME_CHARS.fullmatch(n) or len(n) > MAX_NAME]
     dupes = sorted({n for n in names if names.count(n) > 1})
     if bad or dupes:
         res.append(("GAP", "tool names valid", f"invalid or over {MAX_NAME}: {bad + dupes}"))
@@ -370,22 +396,35 @@ def read(path: Path) -> str:
         return ""
 
 
-def load_json(path: Path) -> Any:
+def load_json(path: Path) -> dict[str, Any] | None:
+    """The object in a JSON file, or None when it is absent, broken or no object."""
     try:
-        return json.loads(read(path))
+        data = json.loads(read(path))
     except ValueError:
         return None
+    return data if isinstance(data, dict) else None
 
 
-def load_toml(path: Path) -> dict[str, Any]:
+def load_table(path: Path, table: str) -> dict[str, Any]:
     try:
-        return tomllib.loads(read(path))
+        found = tomllib.loads(read(path)).get(table)
     except tomllib.TOMLDecodeError:
         return {}
+    return found if isinstance(found, dict) else {}
 
 
-def readme(root: Path) -> str:
-    declared = load_toml(root / "pyproject.toml").get("project", {}).get("readme")
+def is_range(version: str) -> bool:
+    """`^1.2`, `1.x`, `latest`; but `1.2.3+build.x` is one exact version."""
+    core = re.split(r"[-+]", version)[0].lower().split(".")
+    return bool(RANGE_MARKS.search(version)) or "x" in core or version == "latest"
+
+
+def readme(root: Path, kind: str = "pypi") -> str:
+    """The README the package publishes: each manifest can name its own."""
+    if kind == "cargo":
+        declared = load_table(root / "Cargo.toml", "package").get("readme")
+    else:
+        declared = load_table(root / "pyproject.toml", "project").get("readme")
     if isinstance(declared, dict):
         declared = declared.get("file")
     for name in (declared, "README.md", "README.rst", "README"):
@@ -398,11 +437,11 @@ def package_version(root: Path, kind: str) -> str | None:
     """The version the package manifest declares, or None when it is computed."""
     value: object = None
     if kind == "pypi":
-        value = load_toml(root / "pyproject.toml").get("project", {}).get("version")
+        value = load_table(root / "pyproject.toml", "project").get("version")
     elif kind == "npm":
         value = (load_json(root / "package.json") or {}).get("version")
     elif kind == "cargo":
-        value = load_toml(root / "Cargo.toml").get("package", {}).get("version")
+        value = load_table(root / "Cargo.toml", "package").get("version")
     return value if isinstance(value, str) else None
 
 
@@ -413,15 +452,16 @@ def ownership_problem(root: Path, package: dict[str, Any], server: str) -> str |
     if kind in ("pypi", "nuget"):
         return None if token.search(readme(root)) else f"README has no `mcp-name: {server}` line"
     if kind == "cargo":  # crates.io strips HTML comments
-        visible = re.sub(r"<!--.*?-->", "", readme(root), flags=re.S)
+        visible = re.sub(r"<!--.*?-->", "", readme(root, kind), flags=re.S)
         return None if token.search(visible) else f"README has no visible `mcp-name: {server}`"
     if kind == "npm":
         found = (load_json(root / "package.json") or {}).get("mcpName")
         return None if found == server else f"package.json mcpName is {found!r}, not {server!r}"
     if kind == "oci":
         label = "io.modelcontextprotocol.server.name"
-        docker = read(root / "Dockerfile")
-        return None if label in docker and server in docker else f"Dockerfile has no LABEL {label}"
+        pair = rf"{re.escape(label)}[\"']?\s*[= ]\s*[\"']?{re.escape(server)}(?=[\"'\s]|$)"
+        found = re.search(pair, read(root / "Dockerfile"))
+        return None if found else f"Dockerfile has no LABEL {label}={server}"
     if kind == "mcpb":
         if "mcp" not in str(package.get("identifier")):
             return "the package URL must contain `mcp`"
@@ -434,21 +474,24 @@ def check_server_json(root: Path) -> list[Result]:
     if not path.is_file():
         return [("GAP", "server.json", "missing; the official MCP Registry needs it")]
     data = load_json(path)
-    if not isinstance(data, dict):
+    if data is None:
         return [("GAP", "server.json", "not a JSON object")]
     res: list[Result] = []
     name, version = str(data.get("name") or ""), data.get("version")
     summary = str(data.get("description") or "")
-    packages = [p for p in data.get("packages") or [] if isinstance(p, dict)]
+    listed = data.get("packages") or []
+    packages = [p for p in listed if isinstance(p, dict)] if isinstance(listed, list) else []
     versions = [version, *(p.get("version") for p in packages)]
     problems = []
-    if not SERVER_NAME.match(name):
+    if listed and (not isinstance(listed, list) or len(packages) != len(listed)):
+        problems.append("packages is not a list of objects")
+    if not SERVER_NAME.fullmatch(name):
         problems.append(f"name {name!r} is not namespace/name")
     if not 1 <= len(summary) <= 100:
         problems.append(f"description is {len(summary)} characters, 1 to 100 allowed")
     if not version:
         problems.append("no version")
-    ranges = {str(v) for v in versions if v and VERSION_RANGE.search(str(v))}
+    ranges = {str(v) for v in versions if v and is_range(str(v))}
     if ranges:
         problems.append(f"not one exact version: {', '.join(sorted(ranges))}")
     res.append(
@@ -461,18 +504,27 @@ def check_server_json(root: Path) -> list[Result]:
     for package in packages:
         kind = str(package.get("registryType"))
         declared = package_version(root, kind)
-        seen = {str(v) for v in (version, package.get("version"), declared) if v}
+        seen = {str(v) for v in (package.get("version"), declared) if v}
         if len(seen) > 1:
             res.append(("GAP", f"{kind} version", f"disagree: {', '.join(sorted(seen))}"))
         elif declared is None and kind in ("pypi", "npm", "cargo"):
             res.append(("NOTE", f"{kind} version", "computed at build; check it by hand"))
         else:
             res.append(("PASS", f"{kind} version", ", ".join(seen)))
+        if version and package.get("version") and version != package["version"]:
+            detail = (
+                f"{version}, {kind} package {package['version']}; fine for a metadata-only release"
+            )
+            res.append(("NOTE", "registry version", detail))
         problem = ownership_problem(root, package, name)
         res.append(
             ("GAP", f"{kind} ownership", problem)
             if problem
-            else ("PASS", f"{kind} ownership", "the registry can verify it")
+            else (
+                "PASS",
+                f"{kind} ownership",
+                "marked in the source; the registry reads the published package",
+            )
         )
     return res
 
@@ -493,17 +545,25 @@ def check_workflows(root: Path) -> Result:
             problems.append(f"{name} logs in with OIDC but lacks `id-token: write`")
     if problems:
         return ("GAP", "registry publish job", "; ".join(problems))
-    return ("PASS", "registry publish job", ", ".join(using))
+    names = ", ".join(using)
+    return (
+        "NOTE",
+        "registry publish job",
+        f"{names}: check that the hash test guards the download",
+    )
 
 
 def check_repo(root: Path) -> list[Result]:
     res = check_server_json(root)
     res.append(check_workflows(root))
     glama = load_json(root / "glama.json")
-    if isinstance(glama, dict) and glama.get("maintainers"):
-        res.append(("PASS", "glama.json", ", ".join(map(str, glama["maintainers"]))))
+    maintainers = glama.get("maintainers") if glama else None
+    if isinstance(maintainers, list) and maintainers:
+        res.append(("PASS", "glama.json", ", ".join(map(str, maintainers))))
+    elif (root / "glama.json").exists():
+        res.append(("GAP", "glama.json", "names no maintainers"))
     else:
-        res.append(("GAP", "glama.json", "missing, or names no maintainers"))
+        res.append(("NOTE", "glama.json", "missing; needed only to be listed on Glama"))
     docker = read(root / "Dockerfile")
     if not docker:
         res.append(("NOTE", "Dockerfile", "none; directories that build the server must guess"))
