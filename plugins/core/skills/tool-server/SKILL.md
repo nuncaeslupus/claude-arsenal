@@ -1,0 +1,127 @@
+---
+name: tool-server
+description: Designs, audits and publishes MCP servers — tool names, descriptions, schemas, errors, security, server.json, and the MCP Registry, Glama and mcprush listings with their badges. Use when the user builds an MCP server, or wants one listed or scored higher. Not for README layout (showcase) or the PyPI release (pypi-release).
+allowed-tools: Bash(python3 *audit_mcp_server.py *)
+argument-hint: "design|audit|publish [server command]"
+user-invocable: true
+metadata:
+  section: publish
+---
+
+# tool-server
+
+Gets an MCP server that an agent uses correctly, then gets it listed and scored.
+The order matters: directories score the tool definitions of a published
+version, so every description fixed after publishing costs another release.
+
+CANARY: tool-server-loaded-2026-12-22-44224a64-a3d54c38a50ae542
+
+## When to load
+
+Load to design a new server, to review an existing one, or to answer a
+directory's complaint about it. The README's layout and badge row belong to the
+`showcase` skill, the package upload to `pypi-release`.
+
+## Step 1 — Design the tools
+
+Load [tool design](references/tool-design.md) when adding, renaming or
+describing a tool. The decisions that are costly to change later:
+
+- **Tools follow tasks, not endpoints.** Three to fifteen tools, each with a
+  purpose no sibling shares. Include the tool an agent needs to discover valid
+  input (an example, a schema, a list of allowed values); reviewers count its
+  absence as a gap.
+- **Names are `verb_noun`** in one style: `render_document`, not `render`.
+  Settle them before the first release, because a rename breaks callers.
+- **Reads and writes are separate tools**, each with `readOnlyHint` set and,
+  on a write, `destructiveHint`.
+- **Bad input is a tool result with `isError: true`** that says what to change.
+  A protocol error rarely reaches the model.
+
+Load [security](references/security.md) when a tool takes a path, a URL, a
+command or a query, holds state between calls, or is served over HTTP.
+
+## Step 2 — Audit
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/scripts/audit_mcp_server.py" --command "yourproject-mcp" --repo-path .
+```
+
+It starts the stdio server, lists its tools without calling any, and checks the
+packaging. `GAP` lines are to fix; `NOTE` lines need a judgement. Use
+`--input tools.json` for a saved `tools/list` answer (a remote server), leave
+`--repo-path` out to skip packaging, and add `--fail-on-gaps` in CI.
+
+Then run the open-source linter behind Glama's score, which needs no key:
+
+```bash
+uvx tdqs@0.1.0 lint --command "yourproject-mcp"
+```
+
+### What the scripts cannot see
+
+- **Descriptions against behaviour.** Read each one beside its code. Score it
+  with the rubric in tool design; the lowest-scoring tool weighs most.
+- **Failure paths.** Call every tool with a missing field, a wrong type, an
+  unknown value and an oversized input. Each answers with `isError: true`, a
+  bounded message and no traceback. Keep these calls as tests.
+- **Output schemas.** Check real results against each declared `outputSchema`;
+  the protocol requires them to conform.
+- **Real use.** Give an agent a few multi-step tasks with only this server and
+  read the transcript. Wrong tool chosen: fix the purpose. Invalid arguments:
+  fix the parameter text or add an example value.
+
+## Step 3 — Publish
+
+Load [directories](references/directories.md) before the first listing, when
+adding a registry job, or when claiming a listing. In order:
+
+1. **Package release** with the ownership marker already in it, since the
+   registry reads the marker from the published package.
+2. **Official MCP Registry**: `server.json` and a CI job after the package
+   upload. Other directories read from it, so it comes first.
+3. **Glama**, then the others that suit the server's transport.
+4. **Badges**, only once the listing is live; hand the row to `showcase`.
+
+Re-run Step 2 with `--repo-path .` until it reports no gaps, then release.
+
+### Steps only the owner can take
+
+List these for the user with the link and what to enter, and carry on with the
+rest: creating directory accounts, claiming a listing, pressing Glama's
+**Deploy** and **Make Release**, setting up trusted publishing, accepting a
+directory's terms.
+
+## Step 4 — Answer a directory's review
+
+Fix what the review names, in the definition or the code, and release again.
+
+| Complaint | Fix |
+|---|---|
+| Names inconsistent or vague | one `verb_noun` pattern across the set |
+| No way to discover valid input | add a tool returning an example or the schema |
+| Two tools overlap | say in both when to use the other, or merge them |
+| Parameters stuck at the baseline | add format, an example value, and how arguments interact |
+| Behaviour thin | add cost, limits, side effects and what a refusal looks like |
+| Too long | drop what the schema, annotations or output schema already say |
+| Tools not detected | the directory's build failed; read its build log first |
+| Security finding | fix the code; if it is a false positive, tell the directory |
+
+Do not reword a description only to get past a scanner. The text is what agents
+act on, and one that hides a capability is worse than a low grade.
+
+## Gotchas
+
+- **A log line on stdout breaks a stdio server.** The client parses stdout as
+  JSON-RPC, so send logs to stderr; the audit names the offending line.
+- **The registry entry runs the package's own command.** `uvx yourproject`
+  finds only a script named like the package, so an extra script such as
+  `yourproject-mcp` needs a subcommand (`yourproject mcp`) or `--from`.
+- **An optional dependency hides the server.** When MCP support is an extra,
+  `server.json` needs `--from 'yourproject[mcp]'` in `runtimeArguments`, or the
+  server dies on import for everyone who installs from the registry.
+- **A claim token belongs to one flow.** A directory that already imported the
+  server issues a different token under "claim" than under "new listing". Look
+  for an existing listing first, or the check fails with a valid-looking file.
+- **A GitHub release is not a Glama release.** Its "no release" warning stays
+  until a build made in its own admin page is released there.

@@ -18,6 +18,11 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.68.0] - 2026-12-22
+
+- **New skill `tool-server`: design, audit and publish MCP servers.** It covers tool names, descriptions, schemas, errors and security, then the official MCP Registry, Glama and mcprush: what each one checks, how to claim a listing and add its badge, and how to answer its review. It is in the `publish` section, which is off by default (`publish = true` under `[skills]` in `arsenal/config.toml`).
+- **`audit_mcp_server.py`** starts a stdio server, lists its tools without calling any, and reports gaps in names, descriptions, annotations and parameters; with `--repo-path` it also checks `server.json`, version agreement, the registry's ownership marker, the publish job, `glama.json` and the `Dockerfile`. `--fail-on-gaps` makes it a CI check.
+
 ## [5.67.0] - 2026-12-21
 
 - **A notes export without its reviewed copy now fails `fast_gate.sh`**, at both levels, even with no gate declared, so review rounds catch it without adding anything to `host-gate`; `open_task_pr.sh` runs `fast_gate.sh` only when a `host-gate` is declared. Only exports the branch brings are checked; with no base to compare with (a shallow clone, no default branch) the check is skipped with a warning.
