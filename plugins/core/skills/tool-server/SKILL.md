@@ -67,6 +67,9 @@ uvx tdqs@0.1.0 lint --command "yourproject-mcp"
   bounded message and no traceback. Keep these calls as tests.
 - **Output schemas.** Check real results against each declared `outputSchema`;
   the protocol requires them to conform.
+- **Protocol conformance**, for an HTTP server: `npx
+  @modelcontextprotocol/conformance server --url http://localhost:3000/mcp`. For
+  any transport, MCP Inspector shows what a client receives.
 - **Real use.** Give an agent a few multi-step tasks with only this server and
   read the transcript. Wrong tool chosen: fix the purpose. Invalid arguments:
   fix the parameter text or add an example value.
@@ -80,7 +83,8 @@ adding a registry job, or when claiming a listing. In order:
    registry reads the marker from the published package.
 2. **Official MCP Registry**: `server.json` and a CI job after the package
    upload. Other directories read from it, so it comes first.
-3. **Glama**, then the others that suit the server's transport.
+3. **Glama**, then the others that suit the server's transport. A local (stdio)
+   server reaches the AI clients' own directories only inside a plugin, if at all.
 4. **Badges**, only once the listing is live; hand the row to `showcase`.
 
 Re-run Step 2 with `--repo-path .` until it reports no gaps, then release.
@@ -90,7 +94,7 @@ Re-run Step 2 with `--repo-path .` until it reports no gaps, then release.
 List these for the user with the link and what to enter, and carry on with the
 rest: creating directory accounts, claiming a listing, pressing Glama's
 **Deploy** and **Make Release**, setting up trusted publishing, accepting a
-directory's terms.
+directory's terms, paying for a listing.
 
 ## Step 4 — Answer a directory's review
 
@@ -112,6 +116,8 @@ act on, and one that hides a capability is worse than a low grade.
 
 ## Gotchas
 
+- **Directories open, close and move.** Open the live page before promising a
+  listing; a search result or cached copy may describe a route that has closed.
 - **A log line on stdout breaks a stdio server.** The client parses stdout as
   JSON-RPC, so send logs to stderr; the audit names the offending line.
 - **The registry entry runs the package's own command.** `uvx yourproject`

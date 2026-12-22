@@ -89,17 +89,32 @@ how each rule matches: the answer to a finding is to fix the server.
 (stored copy, 2026-10-28). Name pattern and the 100-character description limit
 come from the
 [2025-12-11 schema](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json).
+Version rules (exact, final once published), remotes and moderation come from the
+registry's own pages on versioning, remote servers and moderation policy.
 The official workflow downloads the latest `mcp-publisher` unverified; the skill
 pins it and checks its hash, because the job holds an OIDC identity.
 
 ## Other directories
 
-| Directory | Source | Confidence |
+*Live* means the page was opened in a browser on 2026-12-22.
+
+| Directory | Source | What it says |
 |---|---|---|
-| Smithery | [publish docs](https://www.smithery.ai/docs/build/publish.md) | official; its score's criteria are not published there |
-| Docker MCP Catalog | [CONTRIBUTING](https://raw.githubusercontent.com/docker/mcp-registry/main/CONTRIBUTING.md) (stored copy, 2026-11-25) | official |
-| Claude connectors directory | [checklist](https://claude.com/docs/connectors/building/review-criteria.md) (stored copy, 2026-10-23) | official |
-| Glama, Smithery, mcp.so in practice | [one author's account](https://dev.to/kfuras/glama-clones-your-repo-smithery-proxies-your-http-mcpso-wants-a-markdown-line-18f5) | one person's afternoon; used only for "the start command cannot be a URL" |
+| PulseMCP | `pulsemcp.com/submit`, live | submissions and changes paused; publish to the official registry |
+| mcp.so | `mcp.so/submit`, live | one-time payment, two paid tiers; whether a free queue exists is not shown |
+| Smithery | site notice, live | hosting, API and publishing ended 2026-10-31; a curated directory remains |
+| Glama | the drawspec listing, live | scores on the main page; claiming is under **Admin** |
+| GitHub MCP Registry | staff answer, 2026-05-19 | curated; the official registry first |
+| Claude connectors | [checklist](https://claude.com/docs/connectors/building/review-criteria.md) (stored copy, 2026-10-23) | remote servers only; `.mcpb` listings deprecated |
+| Claude plugins | [submit a plugin](https://claude.com/docs/plugins/submit.md) (stored copy, 2026-10-19) | from a GitHub repository; each version is scanned |
+| ChatGPT and Codex | [app review](https://developers.openai.com/plugins/deploy/app-review.md) (stored copy, 2026-12-21) | public endpoint, three hints per tool, identity check |
+| Cursor | [plugin reference](https://cursor.com/docs/reference/plugins.md) and [marketplace security](https://cursor.com/help/security-and-privacy/marketplace-security.md) (stored copies, 2026-12-21 and 2026-12-20; both redirect to `docs.grok.com`) | plugins only, manual review of every update |
+| Docker MCP Catalog | [CONTRIBUTING](https://raw.githubusercontent.com/docker/mcp-registry/main/CONTRIBUTING.md) (stored copy, 2026-11-25) | pull request; no GPL |
+
+A cached copy of Smithery's publishing guide still described a route that had
+closed, which is why the skill tells the session to open the live page. That a
+start command cannot be a URL on Glama comes from
+[one author's account](https://dev.to/kfuras/glama-clones-your-repo-smithery-proxies-your-http-mcpso-wants-a-markdown-line-18f5).
 
 ## Tool design and security
 
@@ -112,9 +127,10 @@ pins it and checks its hash, because the job holds an OIDC identity.
 
 ## Open points
 
-- PulseMCP and mcp.so: submission rules not confirmed (PulseMCP's page could not
-  be read).
-- Smithery: no official list of what its quality score measures.
+- Claude Code is reported to cut tool descriptions and server instructions at
+  about 2,048 characters. Seen only in the titles of mirrored issue reports, not
+  in its documentation, so the skill does not state it.
+- The ChatGPT, Cursor and Claude routes were read, not tried.
 - Glama's licence and maintenance grades: labels seen, criteria not found.
 - The skill has not yet been used on a second server; what it misses there should
   come back into Step 4.

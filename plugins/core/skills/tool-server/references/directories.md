@@ -9,6 +9,7 @@ listing. These sites change often: open the linked page before relying on a step
 - [Official MCP Registry](#official-mcp-registry)
 - [Glama](#glama)
 - [mcprush](#mcprush)
+- [AI client directories](#ai-client-directories)
 - [Others](#others)
 
 ## Which ones
@@ -18,9 +19,8 @@ listing. These sites change often: open the linked page before relying on a step
 | Official MCP Registry | every server; others read from it | none |
 | Glama | open-source servers that start with no credentials | score |
 | mcprush | npm, PyPI or GitHub packages | score |
-| Smithery | remote servers, or a local `.mcpb` bundle | not checked |
+| Claude, ChatGPT, Cursor | users of that client; mostly remote servers | none found |
 | Docker MCP Catalog | servers with a Dockerfile and a permissive licence | none found |
-| Claude connectors directory | remote servers for your own service | none found |
 
 ## Official MCP Registry
 
@@ -39,6 +39,13 @@ package is yours by finding that name inside the **published** package:
 | MCPB | no marker; the URL contains `mcp`, and `fileSha256` is set |
 
 Put nothing directly after the name, not even a full stop, or it does not match.
+
+- A published version is final: a correction needs a new version number. Use an
+  exact semantic version, since ranges (`^1.2`, `1.x`) are refused and
+  `1.2.3-1` sorts before `1.2.3`.
+- `packages` and `remotes` can both be present. A remote must be publicly
+  reachable; use `streamable-http`, as SSE is deprecated.
+- Listing proves ownership, not quality. Other directories copy it about hourly.
 
 Publish from CI after the package upload. OIDC needs no secret for `io.github.*`
 names. Pin the publisher and check its hash, since it runs with that identity:
@@ -73,11 +80,11 @@ itself; look for the listing first.
 
 1. Commit `glama.json` naming the maintainers' GitHub logins:
    `{"$schema": "https://glama.ai/mcp/schemas/server.json", "maintainers": ["OWNER"]}`.
-2. Owner: claim the server from the listing's **Score** tab.
+2. Owner: claim the server from the listing's **Admin** tab, signed in with GitHub.
 3. Owner: in `/admin/dockerfile`, fill in the build steps and the start command,
    press **Deploy**, then **Make Release** once the test passes. Glama writes its
    own Dockerfile from this form; the repository's one is a reference.
-4. Read the score page, fix, release, deploy again.
+4. Read the scores on the listing's main page, fix, release, deploy again.
 
 The start command must launch a local stdio server; a URL is refused. The build
 has no database or secrets, so the server must list its tools without them. A
@@ -106,16 +113,31 @@ embedded secrets. One confirmed critical finding caps the grade at F.
 A person reviews each new listing, with a 48-hour target. A description that tells
 the model to do more than the tool does is rejected with no appeal.
 
+## AI client directories
+
+These review by hand or by automated scan, and all want the same groundwork:
+truthful hints on every tool, a privacy policy, a support contact, public
+documentation, and a test account that works without a second factor.
+
+| Client | Takes | Particular to it |
+|---|---|---|
+| Claude (`claude.com/docs/connectors/building`) | a remote HTTPS server as a connector; a local server inside a plugin, from a GitHub repository | `title` and hints on every tool, names up to 64 characters, OAuth 2.0 when login is needed, three example prompts. Desktop extension (`.mcpb`) listings are deprecated |
+| ChatGPT and Codex (`developers.openai.com/plugins`) | a public HTTPS server; local ones do not qualify | all three of `readOnlyHint`, `destructiveHint` and `openWorldHint` with a reason for each, verified publisher identity, five positive and three negative test cases |
+| Cursor (`cursor.com/marketplace/publish`) | a plugin in a public repository with `mcp.json` | open source, no binaries, secrets as declared variables; every update is reviewed again |
+
+Common refusals: reviewers cannot log in; a hint contradicts what the tool does;
+an answer carries user data, ids or debug fields that the privacy policy does not
+mention; a test case fails.
+
 ## Others
 
-- **Smithery** (`smithery.ai/docs/build/publish`): a public HTTPS address with
-  Streamable HTTP, or a local `.mcpb` bundle. A server needing login answers 401,
-  not 403. If its scan fails, serve `/.well-known/mcp/server-card.json`.
+- **GitHub MCP Registry** (`github.com/mcp`): curated. The server must be in the
+  official registry first; later versions then follow by themselves.
 - **Docker MCP Catalog** (`github.com/docker/mcp-registry`): a pull request with
   `server.yaml`, reviewed by Docker. GPL licences are not accepted. Add
   `tools.json` if the server cannot list tools unconfigured.
-- **Claude connectors directory** (`claude.com/docs/connectors/building`): remote
-  servers. Needs a `title` and hints on every tool, separate read and write tools,
-  names of 64 characters or fewer, test credentials and public documentation.
-- **mcp.so, PulseMCP and similar lists**: no published criteria were confirmed.
-  Check whether they already show the registry entry before submitting by hand.
+- **PulseMCP**: submissions and listing changes are paused. It asks authors to
+  publish to the official registry, which it reads.
+- **mcp.so**: the submission form asks for a one-time payment. Paying is the
+  owner's decision; look for an existing listing first.
+- **Smithery**: no longer hosts or accepts servers; it shows a curated set.

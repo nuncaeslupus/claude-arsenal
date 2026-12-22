@@ -88,6 +88,7 @@ out=$(run bad); [[ $? -eq 1 ]] || fail "bad server: expected exit 1: ${out}"
 has "${out}" "GAP  tool naming: not verb_noun, says no resource: render"
 has "${out}" "render: restates the name"
 has "${out}" "render: no readOnlyHint"
+has "${out}" "NOTE open-world hints: render"
 has "${out}" "delete_item: read-only, but the name says it writes"
 has "${out}" "GAP  parameter descriptions: render: x"
 has "${out}" "GAP  hidden characters: delete_item: U+200B"
@@ -127,6 +128,16 @@ out=$(audit_repo); has "${out}" "0 gap(s)"
 
 sed -i.bak 's/"version": "1.2.0",$/"version": "1.1.0",/' "${repo}/server.json"
 has "$(audit_repo)" "GAP  pypi version: disagree: 1.1.0, 1.2.0"
+mv "${repo}/server.json.bak" "${repo}/server.json"
+
+# the registry takes one exact version; `x` inside a prerelease tag is no range
+for version in '^1.2.0' '1.x' 'latest'; do
+    sed -i.bak "s/\"version\": \"1.2.0\"/\"version\": \"${version}\"/g" "${repo}/server.json"
+    has "$(audit_repo)" "not one exact version: ${version}"
+    mv "${repo}/server.json.bak" "${repo}/server.json"
+done
+sed -i.bak 's/"version": "1.2.0"/"version": "1.2.0-next.1"/g' "${repo}/server.json"
+grep -qF "not one exact" <<<"$(audit_repo)" && fail "a prerelease is taken for a range"
 mv "${repo}/server.json.bak" "${repo}/server.json"
 
 printf 'mcp-name: io.github.owner/yourproject.\n' > "${repo}/README.md"

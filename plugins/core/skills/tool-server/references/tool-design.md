@@ -9,6 +9,7 @@ Load when adding, renaming, describing or scoring an MCP tool.
 - [Descriptions](#descriptions)
 - [Schemas and annotations](#schemas-and-annotations)
 - [Results and errors](#results-and-errors)
+- [Server instructions](#server-instructions)
 - [How the quality score is built](#how-the-quality-score-is-built)
 
 ## Choosing the tools
@@ -60,9 +61,12 @@ Good: Draw the document as SVG, PNG or text. Use it when the document is ready
 - Describe every parameter with its format and an example value. Use `enum`,
   `minimum`, `maxLength` where a rule exists.
 - A tool with no parameters takes `{"type": "object", "additionalProperties": false}`.
-- Set `title` and `readOnlyHint` on every tool; on a write also
-  `destructiveHint`, `idempotentHint` and `openWorldHint`. Unset, clients assume
-  the worst: destructive and open-world.
+- Set `title`, `readOnlyHint` and `openWorldHint` on every tool; on a write also
+  `destructiveHint` and `idempotentHint`. Unset, clients assume the worst:
+  destructive and open-world. One client directory wants `destructiveHint` on
+  reads too, and setting it to false there does no harm.
+- `openWorldHint` is true when the tool reaches the internet or outside parties.
+  `destructiveHint` is true if any mode or default can cause a permanent loss.
 - Annotations are hints. Enforce read-only in the code or the credentials.
 - Declare `outputSchema` when the answer is structured, return it as
   `structuredContent`, and repeat it as serialized JSON in a text block for older
@@ -80,6 +84,14 @@ Good: Draw the document as SVG, PNG or text. Use it when the document is ready
 - Report every problem at once, up to a cap, and say how many were left out.
 - Catch unexpected exceptions too, as a short internal error with no traceback.
 - Keep protocol errors for an unknown tool or a malformed request.
+
+## Server instructions
+
+The optional `instructions` text reaches the model with the tool list. Use it for
+what no single description can hold: the order tools are used in, limits they
+share, how to page through results. Keep it short and factual. Leave out what the
+descriptions say, praise of the product, a persona, and any safety rule the code
+should enforce, since a client may ignore it.
 
 ## How the quality score is built
 

@@ -37,6 +37,7 @@ NAME_CHARS = re.compile(r"^[A-Za-z0-9_.-]+$")
 MAX_NAME = 64
 MIN_DESCRIPTION = 60  # a starting value: shorter cannot say what, when and what comes back
 WRITE_WORDS = {"create", "delete", "remove", "update", "write", "set", "send", "insert", "drop"}
+VERSION_RANGE = re.compile(r"[\^~<>=*|\s]|(^|\.)[xX](\.|$)|^latest$")
 SERVER_NAME = re.compile(r"^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$")
 PROTOCOL = "2025-11-25"  # the last revision with an `initialize` handshake
 STATELESS_PROTOCOL = "2026-07-28"  # carries the version in each request's `_meta`
@@ -294,6 +295,19 @@ def check_tools(tools: list[Tool], stable: bool | None) -> list[Result]:
     )
     res.append(
         per_tool(
+            "open-world hints",
+            {
+                t["name"]: None
+                if isinstance((t.get("annotations") or {}).get("openWorldHint"), bool)
+                else "no openWorldHint (clients assume true)"
+                for t in tools
+            },
+            "every tool says whether it reaches outside",
+            "NOTE",
+        )
+    )
+    res.append(
+        per_tool(
             "input schemas",
             {
                 t["name"]: None
@@ -416,6 +430,8 @@ def check_server_json(root: Path) -> list[Result]:
     res: list[Result] = []
     name, version = str(data.get("name") or ""), data.get("version")
     summary = str(data.get("description") or "")
+    packages = [p for p in data.get("packages") or [] if isinstance(p, dict)]
+    versions = [version, *(p.get("version") for p in packages)]
     problems = []
     if not SERVER_NAME.match(name):
         problems.append(f"name {name!r} is not namespace/name")
@@ -423,10 +439,12 @@ def check_server_json(root: Path) -> list[Result]:
         problems.append(f"description is {len(summary)} characters, 1 to 100 allowed")
     if not version:
         problems.append("no version")
+    ranges = {str(v) for v in versions if v and VERSION_RANGE.search(str(v))}
+    if ranges:
+        problems.append(f"not one exact version: {', '.join(sorted(ranges))}")
     res.append(
         ("GAP", "server.json", "; ".join(problems)) if problems else ("PASS", "server.json", name)
     )
-    packages = [p for p in data.get("packages") or [] if isinstance(p, dict)]
     if not packages:
         if not data.get("remotes"):
             res.append(("GAP", "registry package", "server.json has no packages and no remotes"))
