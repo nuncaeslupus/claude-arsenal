@@ -78,7 +78,7 @@
       "name": "publish",
       "default": false,
       "core": false,
-      "blurb": "getting a public repository safe and ready to share, and building and listing MCP servers",
+      "blurb": "getting a public repository safe to share, and building and listing MCP servers",
       "skills": [
         {
           "name": "public-ready",
