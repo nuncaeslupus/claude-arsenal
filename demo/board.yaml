@@ -1,94 +1,357 @@
-# README promo: one task, from an unproven "done" to a gate that a script runs.
-# demo/prep.py runs the real queue scripts; the gate output below is what gate_run.sh printed.
+# README promo: brainstorm, spec, plan, then a graph of tasks that agents build test first.
 version: 1
-title: "claude-arsenal: your agent has to prove it is done"
+title: "claude-arsenal: the toolbox that helps AI agents build projects the right way"
 description: >-
-  An agent says "done" with no proof. With claude-arsenal it takes the next queue task, a script
-  runs the task's gate, and only then does the board move it to done.
-preset: readme-gif
+  An idea becomes an approved specification (SDD) and a plan. The plan becomes a graph of tasks;
+  agents take the ones that are ready, write the test before the code (TDD), and a task is done
+  only when its checks pass, which opens the next ones.
+preset: readme-mp4 # up to 60 s; readme-gif stops at 30
 theme: theme.yaml
-defaults: { transition: fade, pace: hold, bg: { type: grid, motion: none } }
+defaults: { transition: fade, pace: hold, bg: { type: solid, colors: [bg] } }
 scenes:
-  # Why: what it is for.
+  # The name in the centre, then up to make room for what it does.
   - id: why
-    dur: 4.3
+    dur: 6
+    pace: hold
     canvas:
+      size: [800, 450]
       elements:
-        - { id: logo, type: image, src: logo.svg, at: [220, 62, 52, 52] }
-        - { id: name, type: text, text: claude-arsenal, font: heading, size: 36, weight: 800, at: [284, 62, 355, 52] }
-        - { id: big, type: text, text: "Your agent has to prove\nit is done", font: heading, size: 46, weight: 800, align: center, at: [30, 150, 740, 119] }
-        - { id: sub, type: text, text: "Specs before code, tests before implementations,\nand a script that checks every task.", size: 23, weight: 500, align: center, color: dim, at: [50, 299, 700, 72] }
+        - { id: logo, type: image, src: logo.svg, at: [360, 185, 80, 80] }
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#e9e4da;white-space:nowrap">claude-<span style="color:#e07a45">arsenal</span></div>' }, at: [232, 185, 445, 80] }
+        - { id: big, type: text, text: "The toolbox that helps AI agents\nbuild projects the right way", font: heading, size: 34, weight: 700, align: center, at: [30, 236, 740, 96] }
       timeline:
-        - { at: 0.1, target: logo, action: pop-in, dur: 0.4 }
-        - { at: 0.3, target: name, action: fade-in, dur: 0.4 }
-        - { at: 0.7, target: big, action: slide-in, from: bottom, by: 40, dur: 0.5 }
-        - { at: 1.3, target: sub, action: fade-in, dur: 0.5 }
-  # The problem: done, says who?
-  - id: problem
-    dur: 4.4
+        - { at: 0.1, target: logo, action: pop-in, dur: 0.5 }
+        - { at: 0.9, target: logo, action: animate, to: { at: [134, 185] }, dur: 0.5, ease: in-out }
+        - { at: 1.2, target: name, action: wipe-in, from: left, dur: 0.5, ease: in-out }
+        - { at: 2.1, target: logo, action: animate, to: { at: [134, 104] }, dur: 0.5, ease: in-out }
+        - { at: 2.1, target: name, action: animate, to: { at: [232, 104] }, dur: 0.5, ease: in-out }
+        - { at: 2.6, target: big, action: slide-in, from: bottom, by: 30, dur: 0.5 }
+
+  # The wrong way: code first, and nobody can tell if it works.
+  - id: without
+    dur: 5.4
+    pace: hold
     canvas:
+      size: [800, 450]
       elements:
-        - { id: head, type: text, text: "“Done” is easy to say", font: heading, size: 38, weight: 800, align: center, at: [0, 40, 800, 54] }
+        - { id: head, type: html, src: { html: '<div style="width:800px;height:52px;display:flex;align-items:center;justify-content:center;gap:14px;font:800 31px Inter,sans-serif;color:#e9e4da;white-space:nowrap"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#d93a3a" stroke="none"/><path d="M7 7l12 12M19 7L7 19"/></svg><span>Without claude-arsenal, AI rushes to code</span></div>' }, at: [0, 30, 800, 52] }
+        - { id: wrong, type: shape, kind: rect, radius: 14, fill: "#3a1720", stroke: "#d93a3a", stroke-width: 3, at: [96, 106, 608, 250] }
         - { id: win, type: card, at: [120, 130, 560, 120] }
-        - { id: a, type: agent-message, in: win, name: Agent, text: "Done! The new flag works.", at: [16, 12, 500, 80] }
-        - { id: b1, type: badge, text: "no tests run", color: accent, at: [150, 292] }
-        - { id: b2, type: badge, text: "no spec", color: accent, at: [338, 292] }
-        - { id: b3, type: badge, text: "nothing to check", color: accent, at: [486, 292] }
+        - { id: a, type: agent-message, in: win, name: Agent, text: "Done! The recipe app works.", at: [16, 12, 500, 80] }
+        - { id: b0, type: badge, text: "✗ no spec", color: "#ff6b6b", at: [177, 296] }
+        - { id: b1, type: badge, text: "✗ no tests", color: "#ff6b6b", at: [311, 296] }
+        - { id: b2, type: badge, text: "✗ nothing checked", color: "#ff6b6b", at: [452, 296] }
       timeline:
         - { at: 0.1, target: head, action: fade-in, dur: 0.4 }
-        - { at: 0.6, target: win, action: fade-in, dur: 0.3 }
-        - { at: 0.7, target: a, action: fade-in, dur: 0.3 }
-        - { at: 1.7, target: b1, action: pop-in, dur: 0.3 }
-        - { at: 2.1, target: b2, action: pop-in, dur: 0.3 }
-        - { at: 2.5, target: b3, action: pop-in, dur: 0.3 }
+        - { at: 0.4, target: wrong, action: fade-in, dur: 0.3 }
+        - { at: 0.7, target: win, action: fade-in, dur: 0.3 }
+        - { at: 0.9, target: a, action: fade-in, dur: 0.3 }
+        - { at: 2.0, target: b0, action: pop-in, dur: 0.3 }
+        - { at: 2.5, target: b1, action: pop-in, dur: 0.3 }
+        - { at: 3.0, target: b2, action: pop-in, dur: 0.3 }
     overlays: [{ type: footnote, text: "Illustration" }]
-  - dur: 5.7
+
+  # Spec-Driven Development: idea, approved spec, then a plan of small tasks.
+  - id: sdd
+    dur: 13.6
+    pace: hold
     canvas:
+      size: [800, 450]
       elements:
-        - { id: win, type: frame-window, skin: macos-dark, at: [60, 20, 680, 410], title: Claude Code }
-        - { id: ask, type: prompt-box, in: win, at: [24, 300, 632, 70], placeholder: "Message…" }
-        - { id: reply, type: agent-message, in: win, at: [24, 20, 632, 60], name: Claude, text: "A script picked it, not a guess." }
-        - { id: tool, type: tool-call, in: win, at: [24, 110, 632, 120], name: task_select.py, args: "queue: 3 tasks", status: running }
-      timeline:
-        - { at: 0.3, target: ask, action: type, text: "Take the next task." }
-        - { at: +0.4, target: ask, action: send }
-        - { at: +0.3, target: tool, action: pop-in }
-        - { at: +0.8, target: tool, action: set, status: done, result: "Add a --json flag to the CLI (t-aaaa1111), gate: true" }
-        - { at: +0.5, target: reply, action: stream }
-  # The gate: a command in the task file, run by a script (real output of demo/prep.py).
-  - id: gate
-    dur: 4.8
-    canvas:
-      elements:
-        - { id: head, type: text, text: "A script runs the task's check", font: heading, size: 36, weight: 800, align: center, at: [0, 34, 800, 50] }
-        - { id: win, type: frame-terminal, title: gate_run.sh, at: [100, 108, 600, 220] }
-        - { id: c1, type: text, font: code, size: 18, text: "$ gate_run.sh t-aaaa1111", at: [128, 156, 540, 26] }
-        - { id: c2, type: text, font: code, size: 18, color: dim, text: "{", at: [128, 186, 540, 26] }
-        - { id: c3, type: text, font: code, size: 18, color: dim, text: '    "theme": "dark"', at: [128, 212, 540, 26] }
-        - { id: c4, type: text, font: code, size: 18, color: dim, text: "}", at: [128, 238, 540, 26] }
-        - { id: c5, type: text, font: code, size: 20, weight: 700, color: accent, text: "gate: passed", at: [128, 272, 540, 30] }
-        - { id: ok, type: text, text: "No pass, no merge", font: heading, size: 30, weight: 800, align: center, color: accent, at: [0, 358, 800, 44] }
+        - { id: head, type: html, src: { html: '<div style="width:800px;height:52px;display:flex;align-items:center;justify-content:center;gap:14px;font:800 30px Inter,sans-serif;color:#e9e4da;white-space:nowrap"><svg width="44" height="44" viewBox="0 0 26 26" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="13" fill="#2f9e62" stroke="none"/><path d="M6 13l5 5 9-10"/></svg><span>With claude-arsenal, agree first, code later</span></div>' }, at: [0, 20, 800, 52] }
+        - { id: sdd, type: text, text: "SDD: Spec-Driven Development", font: heading, size: 28, weight: 700, align: center, color: "accent", at: [0, 78, 800, 38] }
+        - { id: s0, type: shape, kind: rect, radius: 22, fill: panel, stroke: dim, stroke-width: 2, at: [70, 136, 200, 44] }
+        - { id: st0, type: text, text: "1  Brainstorm", font: body, size: 20, weight: 700, align: center, color: "ink", at: [70, 145, 200, 28] }
+        - { id: s1, type: shape, kind: rect, radius: 22, fill: panel, stroke: dim, stroke-width: 2, at: [300, 136, 200, 44] }
+        - { id: st1, type: text, text: "2  Specification", font: body, size: 20, weight: 700, align: center, color: "ink", at: [300, 145, 200, 28] }
+        - { id: s2, type: shape, kind: rect, radius: 22, fill: panel, stroke: dim, stroke-width: 2, at: [530, 136, 200, 44] }
+        - { id: st2, type: text, text: "3  Plan", font: body, size: 20, weight: 700, align: center, color: "ink", at: [530, 145, 200, 28] }
+        - { id: k0, type: connector, from: s0.right, to: s1.left, arrow: end, stroke: dim }
+        - { id: k1, type: connector, from: s1.right, to: s2.left, arrow: end, stroke: dim }
+        - { id: ask, type: prompt-box, placeholder: "Tell your agent the idea…", at: [130, 210, 540, 66] }
+        - { id: q, type: bubble, from: assistant, text: "Who can add recipes?", at: [130, 300, 250, 46] }
+        - { id: an, type: bubble, from: user, text: "Only the family", at: [480, 360, 190, 46] }
+        - { id: doc, type: shape, kind: rect, radius: 10, fill: "#f4efe6", at: [220, 204, 360, 218] }
+        - { id: d0, type: text, text: "Recipe app", font: heading, size: 24, weight: 800, align: left, color: "#1b1d22", at: [246, 218, 300, 34] }
+        - { id: d1, type: text, text: "•  Goal: share family recipes", font: body, size: 19, weight: 500, align: left, color: "#1b1d22", at: [246, 262, 320, 28] }
+        - { id: d2, type: text, text: "•  Only the family can add", font: body, size: 19, weight: 500, align: left, color: "#1b1d22", at: [246, 296, 320, 28] }
+        - { id: d3, type: text, text: "•  Search by ingredient", font: body, size: 19, weight: 500, align: left, color: "#1b1d22", at: [246, 330, 320, 28] }
+        - { id: ap, type: sticker, text: "You approve ✓", at: [470, 340, 236, 50] }
+        - { id: p0, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [110, 214, 270, 42] }
+        - { id: pt0, type: text, text: "1   Data model", font: body, size: 20, weight: 600, align: left, color: "ink", at: [128, 221, 240, 28] }
+        - { id: g0, type: group, items: [p0, pt0] }
+        - { id: p1, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [110, 266, 270, 42] }
+        - { id: pt1, type: text, text: "2   Add recipe", font: body, size: 20, weight: 600, align: left, color: "ink", at: [128, 273, 240, 28] }
+        - { id: g1, type: group, items: [p1, pt1] }
+        - { id: p2, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [110, 318, 270, 42] }
+        - { id: pt2, type: text, text: "3   Log in", font: body, size: 20, weight: 600, align: left, color: "ink", at: [128, 325, 240, 28] }
+        - { id: g2, type: group, items: [p2, pt2] }
+        - { id: p3, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [110, 370, 270, 42] }
+        - { id: pt3, type: text, text: "4   Search", font: body, size: 20, weight: 600, align: left, color: "ink", at: [128, 377, 240, 28] }
+        - { id: g3, type: group, items: [p3, pt3] }
+        - { id: p4, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [420, 214, 270, 42] }
+        - { id: pt4, type: text, text: "5   Photos", font: body, size: 20, weight: 600, align: left, color: "ink", at: [438, 221, 240, 28] }
+        - { id: g4, type: group, items: [p4, pt4] }
+        - { id: p5, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [420, 266, 270, 42] }
+        - { id: pt5, type: text, text: "6   Share", font: body, size: 20, weight: 600, align: left, color: "ink", at: [438, 273, 240, 28] }
+        - { id: g5, type: group, items: [p5, pt5] }
+        - { id: p6, type: shape, kind: rect, radius: 8, fill: panel, stroke: dim, stroke-width: 1, at: [420, 318, 270, 42] }
+        - { id: pt6, type: text, text: "7   Release", font: body, size: 20, weight: 600, align: left, color: "ink", at: [438, 325, 240, 28] }
+        - { id: g6, type: group, items: [p6, pt6] }
       timeline:
         - { at: 0.1, target: head, action: fade-in, dur: 0.4 }
-        - { at: 0.6, target: c1, action: typewriter, dur: 0.8 }
-        - { at: 1.7, target: c2, action: fade-in, dur: 0.15 }
-        - { at: 1.7, target: c3, action: fade-in, dur: 0.15 }
-        - { at: 1.7, target: c4, action: fade-in, dur: 0.15 }
-        - { at: 2.1, target: c5, action: pop-in, dur: 0.3 }
-        - { at: 2.8, target: ok, action: fade-in, dur: 0.4 }
-  - dur: 7
-    board:
-      title: A task is done when its gate passes
-      data:
-        columns: [Open, Claimed, Done]
-        steps: ["3 tasks, each with a gate", "claim_task.sh: won", "gate_run.sh: passed", "PR merged, next task unblocked"]
-        cards:
-          - { id: t-aaaa1111, title: Add a --json flag to the CLI, stages: [Open, Claimed, Claimed, Done] }
-          - { id: t-bbbb2222, title: Document the JSON output, stages: [Open, Open, Open, Open] }
-          - { id: t-cccc3333, title: Cache the config lookup, stages: [Open, Open, Open, Open] }
-  - dur: 4.2
-    outro:
-      text: claude-arsenal
-      sub: "In Claude Code, after /plugin marketplace add nuncaeslupus/claude-arsenal"
-      cmd: "/plugin install core@claude-arsenal"
-      url: github.com/nuncaeslupus/claude-arsenal
+        - { at: 1.2, target: sdd, action: fade-in, dur: 0.4 }
+        - { at: 2.2, target: s0, action: fade-in, dur: 0.3 }
+        - { at: 2.2, target: st0, action: fade-in, dur: 0.3 }
+        - { at: 2.2, target: s1, action: fade-in, dur: 0.3 }
+        - { at: 2.2, target: st1, action: fade-in, dur: 0.3 }
+        - { at: 2.2, target: s2, action: fade-in, dur: 0.3 }
+        - { at: 2.2, target: st2, action: fade-in, dur: 0.3 }
+        - { at: 2.4, target: k0, action: draw, dur: 0.3 }
+        - { at: 2.4, target: k1, action: draw, dur: 0.3 }
+        - { at: 2.9, target: s0, action: animate, to: { fill: "#a9552f", stroke: accent }, dur: 0.4 }
+        - { at: 3.0, target: ask, action: fade-in, dur: 0.3 }
+        - { at: 3.3, target: ask, action: type, text: "An app to share family recipes", dur: 1.1 }
+        - { at: 4.8, target: q, action: pop-in, dur: 0.3 }
+        - { at: 5.5, target: an, action: pop-in, dur: 0.3 }
+        - { at: 6.5, target: ask, action: fade-out, dur: 0.2 }
+        - { at: 6.5, target: q, action: fade-out, dur: 0.2 }
+        - { at: 6.5, target: an, action: fade-out, dur: 0.2 }
+        - { at: 6.7, target: s1, action: animate, to: { fill: "#a9552f", stroke: accent }, dur: 0.4 }
+        - { at: 6.9, target: doc, action: slide-in, from: bottom, by: 30, dur: 0.4 }
+        - { at: 7.0, target: d0, action: fade-in, dur: 0.3 }
+        - { at: 7.3, target: d1, action: fade-in, dur: 0.3 }
+        - { at: 7.7, target: d2, action: fade-in, dur: 0.3 }
+        - { at: 8.1, target: d3, action: fade-in, dur: 0.3 }
+        - { at: 8.9, target: ap, action: stick, dur: 0.4 }
+        - { at: 10.1, target: doc, action: fade-out, dur: 0.2 }
+        - { at: 10.1, target: d0, action: fade-out, dur: 0.2 }
+        - { at: 10.1, target: d1, action: fade-out, dur: 0.2 }
+        - { at: 10.1, target: d2, action: fade-out, dur: 0.2 }
+        - { at: 10.1, target: d3, action: fade-out, dur: 0.2 }
+        - { at: 10.1, target: ap, action: fade-out, dur: 0.2 }
+        - { at: 10.3, target: s2, action: animate, to: { fill: "#a9552f", stroke: accent }, dur: 0.4 }
+        - { at: 10.6, target: g0, action: slide-in, from: left, by: 30, dur: 0.3 }
+        - { at: 10.8, target: g1, action: slide-in, from: left, by: 30, dur: 0.3 }
+        - { at: 10.9, target: g2, action: slide-in, from: left, by: 30, dur: 0.3 }
+        - { at: 11.0, target: g3, action: slide-in, from: left, by: 30, dur: 0.3 }
+        - { at: 11.2, target: g4, action: slide-in, from: left, by: 30, dur: 0.3 }
+        - { at: 11.3, target: g5, action: slide-in, from: left, by: 30, dur: 0.3 }
+        - { at: 11.5, target: g6, action: slide-in, from: left, by: 30, dur: 0.3 }
+
+  # The plan as a graph: ready tasks are taken, built test first, checked and returned done.
+  - id: graph
+    dur: 28.4
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: e0, type: connector, from: nA.right, to: nB.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e1, type: connector, from: nA.right, to: nC.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e2, type: connector, from: nB.right, to: nD.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e3, type: connector, from: nB.right, to: nF.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e4, type: connector, from: nC.right, to: nH.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e5, type: connector, from: nD.right, to: nG.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e6, type: connector, from: nF.right, to: nG.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: e7, type: connector, from: nH.right, to: nG.left, route: curve, arrow: end, stroke: dim, stroke-width: 2 }
+        - { id: nA, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [40, 200, 132, 52] }
+        - { id: tA, type: text, text: "Data model", font: body, size: 18, weight: 700, align: center, color: "ink", at: [40, 213, 132, 26] }
+        - { id: vA, type: shape, kind: ellipse, fill: "#ffffff", at: [156, 186, 30, 30] }
+        - { id: wA, type: icon, name: check, color: "#1f7a4a", at: [161, 191, 20, 20] }
+        - { id: okA, type: group, items: [vA, wA] }
+        - { id: nB, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [236, 130, 132, 52] }
+        - { id: tB, type: text, text: "Add recipe", font: body, size: 18, weight: 700, align: center, color: "ink", at: [236, 143, 132, 26] }
+        - { id: vB, type: shape, kind: ellipse, fill: "#ffffff", at: [352, 116, 30, 30] }
+        - { id: wB, type: icon, name: check, color: "#1f7a4a", at: [357, 121, 20, 20] }
+        - { id: okB, type: group, items: [vB, wB] }
+        - { id: nC, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [236, 280, 132, 52] }
+        - { id: tC, type: text, text: "Log in", font: body, size: 18, weight: 700, align: center, color: "ink", at: [236, 293, 132, 26] }
+        - { id: vC, type: shape, kind: ellipse, fill: "#ffffff", at: [352, 266, 30, 30] }
+        - { id: wC, type: icon, name: check, color: "#1f7a4a", at: [357, 271, 20, 20] }
+        - { id: okC, type: group, items: [vC, wC] }
+        - { id: nD, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [432, 95, 132, 52] }
+        - { id: tD, type: text, text: "Search", font: body, size: 18, weight: 700, align: center, color: "ink", at: [432, 108, 132, 26] }
+        - { id: vD, type: shape, kind: ellipse, fill: "#ffffff", at: [548, 81, 30, 30] }
+        - { id: wD, type: icon, name: check, color: "#1f7a4a", at: [553, 86, 20, 20] }
+        - { id: okD, type: group, items: [vD, wD] }
+        - { id: nF, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [432, 170, 132, 52] }
+        - { id: tF, type: text, text: "Photos", font: body, size: 18, weight: 700, align: center, color: "ink", at: [432, 183, 132, 26] }
+        - { id: vF, type: shape, kind: ellipse, fill: "#ffffff", at: [548, 156, 30, 30] }
+        - { id: wF, type: icon, name: check, color: "#1f7a4a", at: [553, 161, 20, 20] }
+        - { id: okF, type: group, items: [vF, wF] }
+        - { id: nH, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [432, 280, 132, 52] }
+        - { id: tH, type: text, text: "Share", font: body, size: 18, weight: 700, align: center, color: "ink", at: [432, 293, 132, 26] }
+        - { id: vH, type: shape, kind: ellipse, fill: "#ffffff", at: [548, 266, 30, 30] }
+        - { id: wH, type: icon, name: check, color: "#1f7a4a", at: [553, 271, 20, 20] }
+        - { id: okH, type: group, items: [vH, wH] }
+        - { id: nG, type: shape, kind: rect, radius: 10, fill: panel, stroke: "#4a4f5a", stroke-width: 3, at: [628, 200, 132, 52] }
+        - { id: tG, type: text, text: "Release", font: body, size: 18, weight: 700, align: center, color: "ink", at: [628, 213, 132, 26] }
+        - { id: vG, type: shape, kind: ellipse, fill: "#ffffff", at: [744, 186, 30, 30] }
+        - { id: wG, type: icon, name: check, color: "#1f7a4a", at: [749, 191, 20, 20] }
+        - { id: okG, type: group, items: [vG, wG] }
+        - { id: h0, type: text, text: "The plan becomes a graph of tasks", font: heading, size: 34, weight: 800, align: center, color: "ink", at: [0, 22, 800, 48] }
+        - { id: h1, type: text, text: "Agents take the tasks that are ready", font: heading, size: 34, weight: 800, align: center, color: "ink", at: [0, 22, 800, 48] }
+        - { id: h2, type: text, text: "Done opens the next tasks", font: heading, size: 34, weight: 800, align: center, color: "ink", at: [0, 22, 800, 48] }
+        - { id: h3, type: text, text: "Several agents at once, no overlaps", font: heading, size: 34, weight: 800, align: center, color: "ink", at: [0, 22, 800, 48] }
+        - { id: h4, type: text, text: "Built, tested and checked", font: heading, size: 34, weight: 800, align: center, color: "ink", at: [0, 22, 800, 48] }
+        - { id: w1, type: html, src: { html: '<div style="width:110px;height:32px;border-radius:16px;background:#5aa9e6;color:#16181d;font:700 16px/32px Inter,sans-serif;text-align:center">Agent 1</div>' }, at: [210, 392, 110, 32] }
+        - { id: w2, type: html, src: { html: '<div style="width:110px;height:32px;border-radius:16px;background:#c48be0;color:#16181d;font:700 16px/32px Inter,sans-serif;text-align:center">Agent 2</div>' }, at: [345, 392, 110, 32] }
+        - { id: w3, type: html, src: { html: '<div style="width:110px;height:32px;border-radius:16px;background:#e6c15a;color:#16181d;font:700 16px/32px Inter,sans-serif;text-align:center">Agent 3</div>' }, at: [480, 392, 110, 32] }
+        - { id: shade, type: shape, kind: rect, fill: "#16181d", at: [0, 0, 800, 450] }
+        - { id: z, type: shape, kind: rect, radius: 14, fill: panel, stroke: "#5aa9e6", stroke-width: 3, at: [40, 200, 132, 52] }
+        - { id: zn, type: text, text: "Data model", font: body, size: 18, weight: 600, align: left, color: "dim", at: [90, 58, 300, 26] }
+        - { id: zh, type: text, text: "TDD: Test-Driven Development", font: heading, size: 30, weight: 800, align: left, color: "accent", at: [90, 86, 620, 42] }
+        - { id: zc1, type: shape, kind: ellipse, fill: "#a9552f", at: [90, 158, 44, 44] }
+        - { id: zd1, type: text, text: "1", font: body, size: 20, weight: 800, align: center, color: "ink", at: [90, 166, 44, 30] }
+        - { id: zr1, type: text, text: "Write the test first", font: body, size: 24, weight: 700, align: left, color: "ink", at: [152, 164, 330, 34] }
+        - { id: zc2, type: shape, kind: ellipse, fill: "#a9552f", at: [90, 234, 44, 44] }
+        - { id: zd2, type: text, text: "2", font: body, size: 20, weight: 800, align: center, color: "ink", at: [90, 242, 44, 30] }
+        - { id: zr2, type: text, text: "Then write the code", font: body, size: 24, weight: 700, align: left, color: "ink", at: [152, 240, 330, 34] }
+        - { id: zc3, type: shape, kind: ellipse, fill: "#a9552f", at: [90, 310, 44, 44] }
+        - { id: zd3, type: text, text: "3", font: body, size: 20, weight: 800, align: center, color: "ink", at: [90, 318, 44, 30] }
+        - { id: zr3, type: text, text: "Checks decide it is done", font: body, size: 24, weight: 700, align: left, color: "ink", at: [152, 316, 330, 34] }
+        - { id: r1, type: badge, text: "✗ fails, as it should", color: "#ff6b6b", at: [500, 166] }
+        - { id: r2, type: badge, text: "✓ passes", color: "#5fd39a", at: [500, 242] }
+        - { id: c0, type: badge, text: "✓ tests", color: "#5fd39a", at: [152, 358] }
+        - { id: c1, type: badge, text: "✓ CI", color: "#5fd39a", at: [262, 358] }
+        - { id: c2, type: badge, text: "✓ review", color: "#5fd39a", at: [344, 358] }
+        - { id: st, type: sticker, text: "Done ✓", at: [540, 326, 160, 60] }
+      timeline:
+        - { at: 0.1, target: h0, action: fade-in, dur: 0.3 }
+        - { at: 0.4, target: nA, action: fade-in, dur: 0.3 }
+        - { at: 0.4, target: tA, action: fade-in, dur: 0.3 }
+        - { at: 0.7, target: e0, action: draw, dur: 0.4 }
+        - { at: 0.7, target: e1, action: draw, dur: 0.4 }
+        - { at: 0.8, target: nB, action: fade-in, dur: 0.3 }
+        - { at: 0.8, target: tB, action: fade-in, dur: 0.3 }
+        - { at: 0.8, target: nC, action: fade-in, dur: 0.3 }
+        - { at: 0.8, target: tC, action: fade-in, dur: 0.3 }
+        - { at: 1.1, target: e2, action: draw, dur: 0.4 }
+        - { at: 1.1, target: e3, action: draw, dur: 0.4 }
+        - { at: 1.1, target: e4, action: draw, dur: 0.4 }
+        - { at: 1.2, target: nD, action: fade-in, dur: 0.3 }
+        - { at: 1.2, target: tD, action: fade-in, dur: 0.3 }
+        - { at: 1.2, target: nF, action: fade-in, dur: 0.3 }
+        - { at: 1.2, target: tF, action: fade-in, dur: 0.3 }
+        - { at: 1.2, target: nH, action: fade-in, dur: 0.3 }
+        - { at: 1.2, target: tH, action: fade-in, dur: 0.3 }
+        - { at: 1.5, target: e5, action: draw, dur: 0.4 }
+        - { at: 1.5, target: e6, action: draw, dur: 0.4 }
+        - { at: 1.5, target: e7, action: draw, dur: 0.4 }
+        - { at: 1.6, target: nG, action: fade-in, dur: 0.3 }
+        - { at: 1.6, target: tG, action: fade-in, dur: 0.3 }
+        - { at: 2.7, target: w1, action: pop-in, dur: 0.3 }
+        - { at: 2.8, target: w2, action: pop-in, dur: 0.3 }
+        - { at: 2.9, target: h0, action: fade-out, dur: 0.2 }
+        - { at: 2.9, target: w3, action: pop-in, dur: 0.3 }
+        - { at: 3.2, target: h1, action: fade-in, dur: 0.3 }
+        - { at: 3.4, target: nA, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 3.9, target: w1, action: animate, to: { at: [51, 240] }, dur: 0.6, ease: in-out }
+        - { at: 4.6, target: nA, action: animate, to: { stroke: "#5aa9e6" }, dur: 0.2 }
+        - { at: 5.1, target: z, action: fade-in, dur: 0.1 }
+        - { at: 5.2, target: shade, action: fade-in, dur: 0.5 }
+        - { at: 5.2, target: z, action: animate, to: { at: [60, 40], size: [680, 370] }, dur: 0.6, ease: in-out }
+        - { at: 5.9, target: zn, action: fade-in, dur: 0.3 }
+        - { at: 5.9, target: zh, action: fade-in, dur: 0.3 }
+        - { at: 7.2, target: zc1, action: fade-in, dur: 0.3 }
+        - { at: 7.2, target: zd1, action: fade-in, dur: 0.3 }
+        - { at: 7.2, target: zr1, action: fade-in, dur: 0.3 }
+        - { at: 8.1, target: r1, action: pop-in, dur: 0.3 }
+        - { at: 9.2, target: zc2, action: fade-in, dur: 0.3 }
+        - { at: 9.2, target: zd2, action: fade-in, dur: 0.3 }
+        - { at: 9.2, target: zr2, action: fade-in, dur: 0.3 }
+        - { at: 10.1, target: r2, action: pop-in, dur: 0.3 }
+        - { at: 11.2, target: zc3, action: fade-in, dur: 0.3 }
+        - { at: 11.2, target: zd3, action: fade-in, dur: 0.3 }
+        - { at: 11.2, target: zr3, action: fade-in, dur: 0.3 }
+        - { at: 11.9, target: c0, action: pop-in, dur: 0.3 }
+        - { at: 12.3, target: c1, action: pop-in, dur: 0.3 }
+        - { at: 12.7, target: c2, action: pop-in, dur: 0.3 }
+        - { at: 13.4, target: st, action: stick, dur: 0.4 }
+        - { at: 14.5, target: zn, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zh, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zc1, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zd1, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zr1, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zc2, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zd2, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zr2, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zc3, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zd3, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: zr3, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: r1, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: r2, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: c0, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: c1, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: c2, action: fade-out, dur: 0.2 }
+        - { at: 14.5, target: st, action: fade-out, dur: 0.2 }
+        - { at: 14.7, target: z, action: animate, to: { at: [40, 200], size: [132, 52] }, dur: 0.6, ease: in-out }
+        - { at: 14.9, target: h1, action: fade-out, dur: 0.2 }
+        - { at: 14.9, target: shade, action: fade-out, dur: 0.4 }
+        - { at: 15.2, target: h2, action: fade-in, dur: 0.3 }
+        - { at: 15.3, target: z, action: fade-out, dur: 0.1 }
+        - { at: 15.4, target: nA, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 15.4, target: okA, action: pop-in, dur: 0.3 }
+        - { at: 16.0, target: nB, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 16.0, target: nC, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 16.7, target: w1, action: animate, to: { at: [247, 170] }, dur: 0.6, ease: in-out }
+        - { at: 16.7, target: w2, action: animate, to: { at: [247, 320] }, dur: 0.6, ease: in-out }
+        - { at: 17.1, target: h2, action: fade-out, dur: 0.2 }
+        - { at: 17.4, target: h3, action: fade-in, dur: 0.3 }
+        - { at: 17.4, target: nB, action: animate, to: { stroke: "#5aa9e6" }, dur: 0.2 }
+        - { at: 17.4, target: nC, action: animate, to: { stroke: "#c48be0" }, dur: 0.2 }
+        - { at: 18.7, target: nC, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 18.7, target: okC, action: pop-in, dur: 0.3 }
+        - { at: 19.0, target: nH, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 19.3, target: w2, action: animate, to: { at: [443, 320] }, dur: 0.6, ease: in-out }
+        - { at: 19.4, target: nB, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 19.4, target: okB, action: pop-in, dur: 0.3 }
+        - { at: 19.7, target: nD, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 19.7, target: nF, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 20.0, target: nH, action: animate, to: { stroke: "#c48be0" }, dur: 0.2 }
+        - { at: 20.1, target: w1, action: animate, to: { at: [443, 135] }, dur: 0.6, ease: in-out }
+        - { at: 20.1, target: w3, action: animate, to: { at: [443, 210] }, dur: 0.6, ease: in-out }
+        - { at: 20.8, target: nD, action: animate, to: { stroke: "#5aa9e6" }, dur: 0.2 }
+        - { at: 20.8, target: nF, action: animate, to: { stroke: "#e6c15a" }, dur: 0.2 }
+        - { at: 21.6, target: nH, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 21.6, target: okH, action: pop-in, dur: 0.3 }
+        - { at: 21.9, target: w2, action: animate, to: { at: [345, 392] }, dur: 0.6, ease: in-out }
+        - { at: 22.2, target: nD, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 22.2, target: okD, action: pop-in, dur: 0.3 }
+        - { at: 22.5, target: w1, action: animate, to: { at: [210, 392] }, dur: 0.6, ease: in-out }
+        - { at: 22.7, target: nF, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 22.7, target: okF, action: pop-in, dur: 0.3 }
+        - { at: 23.0, target: w3, action: animate, to: { at: [480, 392] }, dur: 0.6, ease: in-out }
+        - { at: 23.0, target: nG, action: animate, to: { stroke: accent }, dur: 0.3 }
+        - { at: 23.7, target: w2, action: animate, to: { at: [639, 240] }, dur: 0.6, ease: in-out }
+        - { at: 24.4, target: nG, action: animate, to: { stroke: "#c48be0" }, dur: 0.2 }
+        - { at: 25.6, target: nG, action: animate, to: { fill: "#18623b", stroke: "#3fae74" }, dur: 0.3 }
+        - { at: 25.6, target: okG, action: pop-in, dur: 0.3 }
+        - { at: 25.9, target: h3, action: fade-out, dur: 0.2 }
+        - { at: 25.9, target: w2, action: animate, to: { at: [345, 392] }, dur: 0.6, ease: in-out }
+        - { at: 26.2, target: h4, action: fade-in, dur: 0.3 }
+
+  # How to get it.
+  - id: try
+    dur: 6
+    pace: hold
+    canvas:
+      size: [800, 450]
+      elements:
+        - { id: logo, type: image, src: logo.svg, at: [134, 60, 80, 80] }
+        - { id: name, type: html, src: { html: '<div style="font:800 60px/80px Inter,sans-serif;letter-spacing:-1.2px;color:#e9e4da;white-space:nowrap">claude-<span style="color:#e07a45">arsenal</span></div>' }, at: [232, 60, 445, 80] }
+        - { id: sub, type: text, text: "In Claude Code, two commands:", font: body, size: 22, weight: 600, align: center, color: "ink", at: [0, 164, 800, 32] }
+        - { id: b0, type: shape, kind: rect, radius: 12, fill: panel, at: [70, 210, 660, 54] }
+        - { id: c0, type: text, text: "/plugin marketplace add nuncaeslupus/claude-arsenal", font: code, size: 20, weight: 500, align: left, color: "ink", at: [94, 223, 620, 28] }
+        - { id: b1, type: shape, kind: rect, radius: 12, fill: panel, at: [70, 276, 660, 54] }
+        - { id: c1, type: text, text: "/plugin install core@claude-arsenal", font: code, size: 20, weight: 500, align: left, color: "ink", at: [94, 289, 620, 28] }
+        - { id: url, type: text, text: "github.com/nuncaeslupus/claude-arsenal", font: body, size: 20, weight: 500, align: center, color: "ink", at: [0, 362, 800, 30] }
+      timeline:
+        - { at: 0.1, target: logo, action: fade-in, dur: 0.4 }
+        - { at: 0.1, target: name, action: fade-in, dur: 0.4 }
+        - { at: 0.6, target: sub, action: fade-in, dur: 0.4 }
+        - { at: 1.0, target: b0, action: fade-in, dur: 0.3 }
+        - { at: 1.0, target: c0, action: fade-in, dur: 0.3 }
+        - { at: 1.7, target: b1, action: fade-in, dur: 0.3 }
+        - { at: 1.7, target: c1, action: fade-in, dur: 0.3 }
+        - { at: 2.4, target: url, action: fade-in, dur: 0.3 }
