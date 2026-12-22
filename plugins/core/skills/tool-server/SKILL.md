@@ -83,8 +83,9 @@ adding a registry job, or when claiming a listing. In order:
    registry reads the marker from the published package.
 2. **Official MCP Registry**: `server.json` and a CI job after the package
    upload. Other directories read from it, so it comes first.
-3. **Glama**, then the others that suit the server's transport. A local (stdio)
-   server reaches the AI clients' own directories only inside a plugin, if at all.
+3. **The directories that suit the server**: recommend a short list from the
+   "Which ones" table and let the user choose. Glama comes first for an
+   open-source server that runs locally.
 4. **Badges**, only once the listing is live; hand the row to `showcase`.
 
 Re-run Step 2 with `--repo-path .` until it reports no gaps, then release.
@@ -95,6 +96,12 @@ List these for the user with the link and what to enter, and carry on with the
 rest: creating directory accounts, claiming a listing, pressing Glama's
 **Deploy** and **Make Release**, setting up trusted publishing, accepting a
 directory's terms, paying for a listing.
+
+When the session has tools for the user's browser, offer to do the claiming,
+form filling and builds there, and start after a yes. Open the site, look for an
+existing listing, fill in the form, then show what will be sent and ask before
+each submission. Signing in, creating an account, accepting terms and paying
+stay with the user. Without browser tools, the list above is the handover.
 
 ## Step 4 — Answer a directory's review
 

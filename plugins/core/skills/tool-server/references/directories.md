@@ -22,6 +22,16 @@ listing. These sites change often: open the linked page before relying on a step
 | Claude, ChatGPT, Cursor | users of that client; mostly remote servers | none found |
 | Docker MCP Catalog | servers with a Dockerfile and a permissive licence | none found |
 
+Recommend in this order, and stop where the effort outweighs the audience:
+
+- **Local, open source**: official registry, Glama, mcprush. Then Docker's
+  catalog if there is an image, and a Claude or Cursor plugin that contains the
+  server; ChatGPT does not take local servers.
+- **Remote, for your own service**: official registry, then the Claude and
+  ChatGPT directories, where the users already are. Glama lists hosted endpoints
+  as connectors.
+- **Private or internal**: none. Share the configuration with the team instead.
+
 ## Official MCP Registry
 
 Docs: `modelcontextprotocol.io/registry`. In preview, so formats may change.
