@@ -9,9 +9,11 @@ text, so treat each one as an attacker's.
 - Validate every argument in the code, not only in the schema.
 - **Paths**: accept a name inside one configured folder, resolve it, and check
   that it is still inside. Refuse a missing file and a forbidden one with the
-  same message, so that a caller cannot map the disk.
-- **Commands and queries**: pass an argument list, never a shell string; use
-  bound parameters. For read-only access use read-only credentials.
+  same message, so that a caller cannot map the disk. A parser's error must not
+  quote the file: "invalid document" with the text of a password file is a leak.
+- **Commands and queries**: pass an argument list, never a shell string, with
+  `--` before positional values so that none is read as an option; use bound
+  parameters. For read-only access use read-only credentials.
 - **URLs**: allow-list hosts, and check the resolved address on every redirect.
 - **Limits**: cap input length, output size, image dimensions and run time, and
   name the limit in the refusal. A small document can ask for a huge picture.
