@@ -508,7 +508,7 @@ def check_repo(root: Path) -> list[Result]:
     if not docker:
         res.append(("NOTE", "Dockerfile", "none; directories that build the server must guess"))
     elif re.search(r"^\s*(CMD|ENTRYPOINT)\b.*https?://", docker, re.M):
-        res.append(("GAP", "Dockerfile", "starts a URL; directories need a local stdio server"))
+        res.append(("NOTE", "Dockerfile", "starts with a URL; it must run a local server, not a proxy"))
     elif not re.search(r"^\s*(CMD|ENTRYPOINT)\b", docker, re.M):
         res.append(("GAP", "Dockerfile", "no CMD or ENTRYPOINT"))
     else:

@@ -134,6 +134,12 @@ YML
 audit_repo() { python3 "${AUDIT}" --repo-path "${repo}" 2>&1; }
 out=$(audit_repo); has "${out}" "0 gap(s)"
 
+# a URL may be a proxy target or just an argument, so it is a question, not a gap
+cp "${repo}/Dockerfile" "${tmp}/Dockerfile"
+printf 'FROM scratch\nCMD ["yourproject", "--api", "https://example.com"]\n' > "${repo}/Dockerfile"
+out=$(audit_repo); has "${out}" "NOTE Dockerfile: starts with a URL"; has "${out}" "0 gap(s)"
+cp "${tmp}/Dockerfile" "${repo}/Dockerfile"
+
 sed -i.bak 's/"version": "1.2.0",$/"version": "1.1.0",/' "${repo}/server.json"
 has "$(audit_repo)" "GAP  pypi version: disagree: 1.1.0, 1.2.0"
 mv "${repo}/server.json.bak" "${repo}/server.json"

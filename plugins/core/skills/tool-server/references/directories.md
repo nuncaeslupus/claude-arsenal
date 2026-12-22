@@ -115,7 +115,7 @@ the model to do more than the tool does is rejected with no appeal.
 
 ## AI client directories
 
-These review by hand or by automated scan, and all want the same groundwork:
+All three review what they list. Claude and ChatGPT want the same groundwork:
 truthful hints on every tool, a privacy policy, a support contact, public
 documentation, and a test account that works without a second factor.
 
