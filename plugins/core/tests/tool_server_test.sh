@@ -103,6 +103,22 @@ has "${out}" "delete_item: read-only, but the name says it writes"
 has "${out}" "GAP  parameter descriptions: render: x"
 has "${out}" "GAP  hidden characters: delete_item: U+200B"
 
+# a gap the project keeps on purpose is a NOTE, and only that one
+out=$(python3 "${AUDIT}" --command "python3 ${tmp}/server.py bad" --accept "tool naming")
+has "${out}" "NOTE tool naming: accepted: not verb_noun"
+has "${out}" "GAP  descriptions"
+
+# tools that share a problem are named once; the SDK's string wrapper is no schema
+python3 - > "${tmp}/same.json" <<'PY'
+import json
+wrapped = {"type": "object", "properties": {"result": {"type": "string"}}}
+names = ("get_a", "get_b", "get_c")
+print(json.dumps([{"name": n, "outputSchema": wrapped} for n in names]))
+PY
+out=$(python3 "${AUDIT}" --input "${tmp}/same.json")
+has "${out}" "GAP  titles: all 3 tools: no title"
+has "${out}" "NOTE output schemas: all 3 tools: only wraps text"
+
 out=$(run shuffled); has "${out}" "GAP  tool order"
 
 # --- 2: failures are named, exit 2 ----------------------------------------------

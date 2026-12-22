@@ -53,7 +53,7 @@ that is not the user's own, read the code first or audit a saved answer instead.
 The script lists the server's tools without calling any, and checks the
 packaging. Fix each `GAP` line; decide on each `NOTE` line. Use
 `--input tools.json` for a saved `tools/list` answer (a remote server), leave
-`--repo-path` out to skip packaging, and add `--fail-on-gaps` in CI.
+`--repo-path` out to skip packaging, and see "Keep it checked in CI" below for the gate.
 
 Then run the open-source linter behind Glama's score, which needs no key:
 
@@ -66,8 +66,15 @@ uvx tdqs@0.1.0 lint --command "yourproject-mcp"
 - **Descriptions against behaviour.** Read each one beside its code. Score it
   with the rubric in tool design; the lowest-scoring tool weighs most.
 - **Failure paths.** Call every tool with a missing field, a wrong type, an
-  unknown value and an oversized input. Each answers with `isError: true`, a
-  bounded message and no traceback. Keep these calls as tests.
+  unknown value, an oversized input, a value that starts with `-`, and a path to
+  a file it has no business reading. Each answers with `isError: true`, a
+  bounded message that quotes neither the file nor the whole input, and no
+  traceback. Keep these calls as tests.
+- **Edge values that are valid.** Pass `0`, `false` and an empty string where
+  the schema allows them. Code that tests for "not given" often drops them.
+- **Answer size.** Call each reading tool with its defaults and measure the
+  answer. One over about 25,000 tokens is cut by a popular client, and a whole
+  schema or catalogue passes that easily.
 - **Output schemas.** Check real results against each declared `outputSchema`;
   the protocol requires them to conform.
 - **Protocol conformance**, for an HTTP server: `npx
@@ -76,6 +83,30 @@ uvx tdqs@0.1.0 lint --command "yourproject-mcp"
 - **Real use.** Give an agent a few multi-step tasks with only this server and
   read the transcript. Wrong tool chosen: fix the purpose. Invalid arguments:
   fix the parameter text or add an example value.
+
+### Keep it checked in CI
+
+Add the audit to the project's CI in the same change that creates or fixes the
+server, so that a new tool without a description fails the pull request. When
+the user asked only for a report, propose the step instead.
+
+```yaml
+      - name: Audit the MCP server
+        run: >-
+          python3 .claude/skills/tool-server/scripts/audit_mcp_server.py
+          --command "yourproject-mcp" --fail-on-gaps
+```
+
+- Put it in the job that already installs the package with its MCP extra, and
+  start the server the way that job runs things, such as `uv run yourproject-mcp`.
+  The script needs Python 3.11 or later and nothing else.
+- Use the script's real path. When the skill comes from a plugin and the file is
+  not in the repository, copy it into the project's own scripts folder.
+- Add `--repo-path .` once `server.json` exists; before that it only reports that
+  the project is not published.
+- Run the same command locally first and fix what it reports. For a gap the
+  project keeps on purpose, such as a name that callers already use, add
+  `--accept "tool naming"` with a comment that says why.
 
 ## Step 3 — Publish
 

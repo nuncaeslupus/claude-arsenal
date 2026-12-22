@@ -10,6 +10,7 @@ Load when adding, renaming, describing or scoring an MCP tool.
 - [Schemas and annotations](#schemas-and-annotations)
 - [Results and errors](#results-and-errors)
 - [Server instructions](#server-instructions)
+- [Wrapping a command-line tool](#wrapping-a-command-line-tool)
 - [How the quality score is built](#how-the-quality-score-is-built)
 
 ## Choosing the tools
@@ -71,6 +72,9 @@ Good: Draw the document as SVG, PNG or text. Use it when the document is ready
 - Declare `outputSchema` when the answer is structured, return it as
   `structuredContent`, and repeat it as serialized JSON in a text block for older
   clients. An image or free text needs no output schema.
+- Check what the SDK generated. A function that returns a string often gets a
+  schema with one text field, `result`, which tells the caller nothing. Return a
+  typed object, or say in the description what the text holds.
 - Return the tools in the same order every time; clients cache the list.
 
 ## Results and errors
@@ -92,6 +96,21 @@ what no single description can hold: the order tools are used in, limits they
 share, how to page through results. Keep it short and factual. Leave out what the
 descriptions say, praise of the product, a persona, and any safety rule the code
 should enforce, since a client may ignore it.
+
+## Wrapping a command-line tool
+
+A server that forwards to an existing CLI inherits text and habits meant for a
+person at a terminal:
+
+- **Values become options.** An argument such as `--help` or `--output=x` is
+  parsed as a flag, even in an argument list. Put `--` before positional values,
+  pass options as `--name=value`, or call the function behind the command.
+- **`0` disappears.** A helper that skips "empty" options also skips `0`; test
+  for `None` alone.
+- **Errors name flags the caller cannot see.** Turn "the following arguments are
+  required: --t" into the tool's own parameter name, and drop the usage text.
+- **Descriptions cite the command** instead of saying what comes back. The agent
+  has no terminal; use the space for when to call the tool.
 
 ## How the quality score is built
 

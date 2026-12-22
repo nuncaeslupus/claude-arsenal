@@ -7,6 +7,7 @@ so the live page may differ.
 ## Contents
 
 - [What directories complained about](#what-directories-complained-about)
+- [Second server](#second-server)
 - [Protocol](#protocol)
 - [Glama's score](#glamas-score)
 - [mcprush's score](#mcprushs-score)
@@ -34,6 +35,23 @@ The audit script was run on both sides of PR 129: the parent commit gives two
 gaps (naming; annotations missing on two tools), release 0.7.0 gives none. The
 missing schema and example tools are a judgement it cannot make; the skill asks
 for them in Step 1.
+
+## Second server
+
+[reelspec](https://github.com/nuncaeslupus/reelspec) 0.7.0, an MCP server that
+wraps a CLI, audited 2026-12-22 before any of its tools had been reviewed. The
+script gave 6 gaps in 18 checks. Calling the tools showed four things that the
+skill did not ask for, and now does:
+
+| Seen | Added to the skill |
+|---|---|
+| `render_still` refuses `t: 0`; the option helper drops it | valid edge values in Step 2; the CLI section |
+| `describe` with `--help` returns the command's usage text | `--` before positional values |
+| `validate_storyboard` quotes the text of a file that is no storyboard | parser errors must not quote the file |
+| `get_schema` answers 236,621 characters | measure each answer |
+
+The script had also passed all 11 output schemas, although each was the SDK's
+wrapper around one string. That is now a NOTE.
 
 ## Protocol
 
@@ -132,5 +150,3 @@ start command cannot be a URL on Glama comes from
   in its documentation, so the skill does not state it.
 - The ChatGPT, Cursor and Claude routes were read, not tried.
 - Glama's licence and maintenance grades: labels seen, criteria not found.
-- The skill has not yet been used on a second server; what it misses there should
-  come back into Step 4.

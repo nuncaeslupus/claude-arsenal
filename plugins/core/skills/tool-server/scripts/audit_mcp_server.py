@@ -286,8 +286,31 @@ def annotation_problem(tool: Tool) -> str | None:
 
 
 def per_tool(check: str, problems: dict[str, str | None], ok: str, level: str = "GAP") -> Result:
-    found = [f"{name}: {why}" for name, why in problems.items() if why]
-    return (level, check, "; ".join(found)) if found else ("PASS", check, ok)
+    """One line per check, with the tools that share a problem named together."""
+    tools: dict[str, list[str]] = {}
+    for name, why in problems.items():
+        if why:
+            tools.setdefault(why, []).append(name)
+    if not tools:
+        return ("PASS", check, ok)
+    everyone = len(problems) if len(problems) > 2 else -1
+    found = [
+        f"{f'all {everyone} tools' if len(names) == everyone else ', '.join(names)}: {why}"
+        for why, names in tools.items()
+    ]
+    return (level, check, "; ".join(found))
+
+
+def output_problem(tool: Tool) -> str | None:
+    schema = tool.get("outputSchema")
+    if not isinstance(schema, dict) or not schema:
+        return "none"
+    props = schema.get("properties")
+    if isinstance(props, dict) and list(props) == ["result"]:
+        only = props["result"]
+        if isinstance(only, dict) and only.get("type") == "string":
+            return "only wraps text as `result` (an SDK default); says nothing about the answer"
+    return None
 
 
 def check_tools(tools: list[Tool], stable: bool | None) -> list[Result]:
@@ -364,7 +387,7 @@ def check_tools(tools: list[Tool], stable: bool | None) -> list[Result]:
     res.append(
         per_tool(
             "output schemas",
-            {t["name"]: None if t.get("outputSchema") else "none" for t in tools},
+            {t["name"]: output_problem(t) for t in tools},
             "every tool",
             "NOTE",
         )
@@ -597,6 +620,13 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds per answer")
     parser.add_argument("--json", action="store_true", help="print the results as JSON")
     parser.add_argument("--fail-on-gaps", action="store_true", help="exit 1 when a GAP is found")
+    parser.add_argument(
+        "--accept",
+        action="append",
+        default=[],
+        metavar="CHECK",
+        help="report this check's gap as a NOTE, such as a name kept for its callers; repeatable",
+    )
     args = parser.parse_args()
     if not (args.command or args.input or args.repo_path):
         parser.error("give --command, --input or --repo-path")
@@ -617,6 +647,12 @@ def main() -> int:
             print(f"error: {root} is not a directory", file=sys.stderr)
             return 2
         results += check_repo(root)
+    results = [
+        ("NOTE", check, f"accepted: {detail}")
+        if level == "GAP" and check in args.accept
+        else (level, check, detail)
+        for level, check, detail in results
+    ]
     gaps = sum(level == "GAP" for level, _, _ in results)
     if args.json:
         rows = [{"level": a, "check": b, "detail": c} for a, b, c in results]
