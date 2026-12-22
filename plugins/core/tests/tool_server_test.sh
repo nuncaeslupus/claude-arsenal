@@ -55,6 +55,10 @@ for line in sys.stdin:
     message = json.loads(line)
     if "id" not in message:
         continue
+    if "method" not in message:
+        continue
+    if mode == "asking":
+        print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "method": "ping"}), flush=True)
     reply = {"jsonrpc": "2.0", "id": message["id"]}
     if message["method"] == "initialize":
         if mode == "stateless":
@@ -68,7 +72,9 @@ for line in sys.stdin:
         tools = bad if mode == "bad" else good
         if mode == "shuffled" and calls % 2 == 0:
             tools = tools[::-1]
-        if mode == "paged":
+        if mode == "endless":
+            reply["result"] = {"tools": tools, "nextCursor": "2"}
+        elif mode == "paged":
             first = "cursor" not in message["params"]
             reply["result"] = {"tools": tools[:1], "nextCursor": "2"} if first else {"tools": tools[1:]}
         else:
@@ -78,7 +84,7 @@ PY
 run() { python3 "${AUDIT}" --command "python3 ${tmp}/server.py $1" --timeout "${2:-20}" --fail-on-gaps 2>&1; }
 
 # --- 1: the tools --------------------------------------------------------------
-for mode in good stateless paged; do
+for mode in good stateless paged asking; do
     out=$(run "${mode}") || fail "${mode}: exit $?: ${out}"
     has "${out}" "PASS tool count: 3"
     has "${out}" "0 gap(s)"
@@ -98,6 +104,8 @@ out=$(run shuffled); has "${out}" "GAP  tool order"
 # --- 2: failures are named, exit 2 ----------------------------------------------
 out=$(run noisy); [[ $? -eq 2 ]] || fail "noisy server: ${out}"
 has "${out}" "logs belong on stderr"
+out=$(run endless); [[ $? -eq 2 ]] || fail "endless pages: ${out}"
+has "${out}" "repeats the cursor"
 out=$(run silent 1); [[ $? -eq 2 ]] || fail "silent server: ${out}"
 has "${out}" "no answer to initialize"
 out=$(python3 "${AUDIT}" --command "${tmp}/absent" 2>&1); [[ $? -eq 2 ]] || fail "absent server: ${out}"

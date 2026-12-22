@@ -102,7 +102,12 @@ class Stdio:
                     f"stdout carries something that is not JSON-RPC: {line.strip()[:80]!r} "
                     "(logs belong on stderr)"
                 ) from None
-            if isinstance(message, dict) and message.get("id") == self.next_id:
+            # A server may send its own requests, numbered from 1 as well.
+            if (
+                isinstance(message, dict)
+                and message.get("id") == self.next_id
+                and "method" not in message
+            ):
                 return message
 
     def close(self) -> None:
@@ -119,6 +124,7 @@ class Stdio:
 def list_tools(session: Stdio, meta: dict[str, Any]) -> list[Tool]:
     tools: list[Tool] = []
     cursor: str | None = None
+    seen: set[str] = set()
     while True:
         params: dict[str, Any] = {"_meta": meta} if meta else {}
         if cursor:
@@ -131,6 +137,9 @@ def list_tools(session: Stdio, meta: dict[str, Any]) -> list[Tool]:
         cursor = page.get("nextCursor")
         if not cursor:
             return tools
+        if cursor in seen:
+            raise ServerError(f"tools/list repeats the cursor {cursor!r} without end")
+        seen.add(cursor)
 
 
 def tools_from_command(command: str, timeout: float) -> tuple[list[Tool], bool]:
