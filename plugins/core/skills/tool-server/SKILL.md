@@ -106,7 +106,8 @@ the user asked only for a report, propose the step instead.
   the project is not published.
 - Run the same command locally first and fix what it reports. For a gap the
   project keeps on purpose, such as a name that callers already use, add
-  `--accept "tool naming"` with a comment that says why.
+  `--accept "tool naming"` with a comment that says why. It covers the whole
+  check, for later tools too, so accept as little as possible.
 
 ## Step 3 — Publish
 
