@@ -276,13 +276,18 @@ done
     || { echo "FAIL: autonomy should default to ask-when-blocked" >&2; exit 1; }
 echo "PASS: test_init_interview_skipped_writes_defaults"
 
-# test_init_attribution_badge — the README gets the "built with claude-arsenal"
-# badge under its title once; a re-run refreshes it in place, a host that deletes
-# it keeps it deleted, and `attribution = false` keeps it out.
+# test_init_attribution_badge — the badge is opt-in (#772): a bare install adds
+# nothing; --attribution puts it under the title once; a re-run refreshes it in
+# place, a host that deletes it keeps it deleted, and `attribution = false` keeps it out.
 credited="${tmpdir}/attribution"
 mkdir -p "${credited}"; printf '# Proj\nIntro.\n' > "${credited}/README.md"
-run_init() { python3 "${INIT_PY}" --repo-path "$1" --bundle-dir "${BUNDLE_DIR}" --silent >/dev/null; }
+run_init() { python3 "${INIT_PY}" --repo-path "$@" --bundle-dir "${BUNDLE_DIR}" --silent >/dev/null; }
 run_init "${credited}"
+! grep -q 'claude-arsenal:attribution' "${credited}/README.md" \
+    || { echo "FAIL: a bare install added the badge (it is opt-in)" >&2; exit 1; }
+[[ -z "$(python3 "${CFG_PY}" --repo-root "${credited}" --get attribution 2>/dev/null | grep -v False)" ]] \
+    || { echo "FAIL: a bare install recorded attribution = true" >&2; exit 1; }
+run_init "${credited}" --attribution
 [[ "$(sed -n 3p "${credited}/README.md")" == "<!-- claude-arsenal:attribution"* ]] \
     || { echo "FAIL: badge not placed under the title" >&2; cat "${credited}/README.md" >&2; exit 1; }
 grep -q 'github.com/nuncaeslupus/claude-arsenal' "${credited}/README.md" \
@@ -446,7 +451,7 @@ side() { HOME="$1" python3 "${INIT_PY}" --repo-path "$2" --bundle-dir "${BUNDLE_
 side_ok() { side "$@" >/dev/null || { echo "FAIL: init refused: ${*:3}" >&2; exit 1; }; }
 has_sl() { python3 -c 'import json,sys; sys.exit(0 if "statusLine" in json.load(open(sys.argv[1])) else 1)' "$1/.claude/settings.json" 2>/dev/null; }
 r="${tmpdir}/se-default"; mkdir -p "${r}"; printf '# P\n' > "${r}/README.md"
-out=$(side "${home_plain}" "${r}" --no-branch-protection)
+out=$(side "${home_plain}" "${r}" --no-branch-protection --attribution)
 has_sl "${r}" || { echo "FAIL: default init did not register the statusLine" >&2; exit 1; }
 grep -q 'branch protection: off (--no-branch-protection)' <<<"${out}" \
     || { echo "FAIL: --no-branch-protection not announced: ${out}" >&2; exit 1; }
@@ -466,7 +471,7 @@ side_ok "${home_plain}" "${r}" --silent --no-statusline --no-attribution
 # --no-attribution beside a badge already in the README (no record yet): the
 # opt-out is recorded, the host's README is not edited, nothing is announced.
 r="${tmpdir}/se-optout-badge"; mkdir -p "${r}"; printf '# P\n' > "${r}/README.md"
-side_ok "${home_plain}" "${r}" --silent --no-branch-protection
+side_ok "${home_plain}" "${r}" --silent --no-branch-protection --attribution
 before=$(cat "${r}/README.md")
 rm -rf "${r}/arsenal"
 out=$(side "${home_plain}" "${r}" --silent --no-statusline --no-attribution --no-branch-protection) \
@@ -492,6 +497,17 @@ git -C "${r}" rm -q .github/workflows/arsenal-queue.yml
 out=$(side "${home_plain}" "${r}" --silent)
 grep -q 'removed by you' <<<"${out}" || { echo "FAIL: a committed-then-deleted workflow was not honoured" >&2; exit 1; }
 [[ ! -f "${r}/.github/workflows/arsenal-queue.yml" ]] || { echo "FAIL: deleted workflow came back" >&2; exit 1; }
+# #772: branch protection waits for the setup interview — a bare first install
+# does not touch GitHub; an answered (or declined) interview runs it.
+r="${tmpdir}/se-bp-wait"; mkdir -p "${r}"
+out=$(side "${home_plain}" "${r}")
+grep -q 'branch protection: waits for the setup interview' <<<"${out}" \
+    || { echo "FAIL: branch protection ran before the interview: ${out}" >&2; exit 1; }
+[[ -z "$(python3 "${CFG_PY}" --repo-root "${r}" --get branch-protection)" ]] \
+    || { echo "FAIL: deferred branch protection recorded an outcome" >&2; exit 1; }
+out=$(side "${home_plain}" "${r}" --interview-declined)
+! grep -q 'waits for the setup interview' <<<"${out}" \
+    || { echo "FAIL: branch protection still deferred after the interview was declined" >&2; exit 1; }
 echo "PASS: test_init_side_effects"
 
 echo "PASS: init_test — all gates passed"

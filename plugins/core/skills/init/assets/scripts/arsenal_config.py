@@ -514,15 +514,16 @@ SETTINGS: dict[str, Setting] = {
     "digest-every": Setting(
         5, "5.12.0", "Render the review digest after this many merges; 0 = at session end only."
     ),
-    # The "built with claude-arsenal" badge `/init` puts under the README's
-    # title, read by init.py and nowhere else. Like a license notice it says
-    # where the tooling came from and links to it, and like any notice the host
-    # may drop it: set false, or delete the block — once init has recorded
-    # `true` it never puts a deleted badge back.
+    # The "built with claude-arsenal" badge `/init` can put under the README's
+    # title, read by init.py and nowhere else. Opt-in since 5.71.0 (#772): it
+    # edits a file the host owns, so the setup interview asks and only a yes
+    # (`--attribution`) adds it. A host that recorded `true` earlier keeps its
+    # badge; set false, or delete the block, to drop it — init never puts a
+    # deleted badge back on its own.
     "attribution": Setting(
-        True,
+        False,
         "5.10.0",
-        "Keep a 'built with claude-arsenal' badge in README.md; false (or deleting it) drops it.",
+        "Keep a 'built with claude-arsenal' badge in README.md (opt-in); false drops it.",
     ),
     # The newest bundle version whose new settings this host has looked at.
     # `--new-settings` (run by `init.py` at every session start) prints one

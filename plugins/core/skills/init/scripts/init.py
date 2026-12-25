@@ -1911,33 +1911,38 @@ ATTRIBUTION_BLOCK = (
 )
 
 
-def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool = True) -> None:
-    """Put the "built with claude-arsenal" badge under README.md's title, once.
+def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool | None = None) -> None:
+    """Put the "built with claude-arsenal" badge under README.md's title, on request.
 
-    The badge credits and links the tooling the way a license notice would, and
-    the host may remove it like one. `attribution` in config.toml is the record:
-    unset means never offered, so the badge goes in and `true` is written; once
-    it is set, a README without the block is a host that deleted it, and it
-    stays deleted. A present block is refreshed in place, so its wording can
-    change with the bundle. No README.md, no badge and no record: the first
-    README the host writes gets it.
+    The badge edits a file the host owns, so it is opt-in (#772): it goes in
+    only when asked — `--attribution`, which the setup interview passes on a
+    yes — and `true` is recorded. With nothing asked, an existing block is
+    refreshed in place (so its wording can change with the bundle) and nothing
+    is added; a README without the block under a recorded `true` is a host that
+    deleted it, and it stays deleted. `--no-attribution` records `false`. No
+    README.md yet: nothing is recorded, so `--attribution` can be passed again later.
     """
     config = _home(repo_path) / "config.toml"
     setting = _config_value(config, "attribution")
-    if setting is not False and not enabled:  # also undoes an earlier `true` (#632)
-        _upsert_bare_key(config, "attribution", "false")
-        setting = False
-    if setting is False:
+    if enabled is False:  # also undoes an earlier `true` (#632)
+        if setting is not False:
+            _upsert_bare_key(config, "attribution", "false")
         return
+    if setting is False and enabled is None:
+        return
+    # An explicit request re-adds a badge the host had deleted.
+    insert = enabled is True
     readme = repo_path / "README.md"
     if not readme.is_file():
+        if insert:
+            print("init: --attribution: no README.md yet, nothing added or recorded")
         return
     text = readme.read_text(encoding="utf-8")
     start = text.find(ATTRIBUTION_OPEN)
     end = text.find(ATTRIBUTION_CLOSE, start)
     if start != -1 and end != -1:
         new = text[:start] + ATTRIBUTION_BLOCK + text[end + len(ATTRIBUTION_CLOSE) :]
-    elif setting is None:
+    elif insert:
         lines = text.split("\n")
         title = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
         at = 0 if title is None else title + 1
@@ -1951,13 +1956,13 @@ def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool = True
         # one place a first run would otherwise change it without a word (#585).
         print(
             "init: added the 'built with claude-arsenal' badge under README.md's title "
-            "(stage README.md; opt out with --no-attribution or `attribution = false`)"
+            "(stage README.md; drop it with --no-attribution or `attribution = false`)"
         )
     else:
         return
     if new != text:
         readme.write_text(new, encoding="utf-8")
-    if setting is None:
+    if insert and setting is not True:
         _upsert_bare_key(config, "attribution", "true")
 
 
@@ -2609,7 +2614,8 @@ def init_base(
     allow_stale: bool = False,
     branch_protection: bool = True,
     statusline: bool = True,
-    attribution: bool = True,
+    attribution: bool | None = None,
+    interview_answered: bool = False,
 ) -> bool:
     """True when the install ran; False when it refused (nothing written)."""
     bundle = _bundle_dir(bundle_override)
@@ -2772,10 +2778,22 @@ def init_base(
     # session-start refresh is --silent and must stay cheap and offline.
     if not silent:
         # Once, with branch protection: a re-run must not cost a GitHub round trip.
-        first = not _config_value(_home(repo_path) / "config.toml", "branch-protection")
-        private = _setup_branch_protection(repo_path, arsenal, branch_protection)
-        if first and branch_protection:
-            _report_repo_health(repo_path, arsenal)
+        config = _home(repo_path) / "config.toml"
+        first = not _config_value(config, "branch-protection")
+        # Branch protection changes the remote, so a first install asks before
+        # it applies (#772): the setup interview's answer (or its decline, which
+        # keeps the default) is what runs it, not the bare install before it.
+        pending = not interview_answered and not _config_value(config, _INTERVIEW_DONE_KEY)
+        if first and branch_protection and pending:
+            print(
+                "  branch protection: waits for the setup interview "
+                "(it asks before changing GitHub settings)"
+            )
+            private = False
+        else:
+            private = _setup_branch_protection(repo_path, arsenal, branch_protection)
+            if first and branch_protection:
+                _report_repo_health(repo_path, arsenal)
         _report_gate_choices(repo_path, private=private)
 
     # Settings a newer bundle added that this host has neither set nor
@@ -3054,7 +3072,7 @@ def init_workspace(
     allow_stale: bool = False,
     branch_protection: bool = True,
     statusline: bool = True,
-    attribution: bool = True,
+    attribution: bool | None = None,
 ) -> None:
     # The workspace name becomes a directory under arsenal/project/ — host-owned,
     # so a bundle upgrade never touches a workspace's spec, plan, or context.
@@ -3086,8 +3104,9 @@ def init_workspace(
     # finds out when a skill they asked for is not there. `init_base` is
     # idempotent by construction (the session-start protocol runs it every
     # session), so the extra call on an existing install is a refresh.
-    # An opt-out (`--no-attribution`) is recorded by the same call, so it counts too.
-    wants_sections = skills_profile is not None or sections is not None or not attribution
+    # A badge choice (`--attribution` or `--no-attribution`) is recorded by the
+    # same call, so it counts too.
+    wants_sections = skills_profile is not None or sections is not None or attribution is not None
     if (not (arsenal / "bin").is_dir() or wants_sections) and not init_base(
         repo_path,
         bundle_override,
@@ -3411,6 +3430,11 @@ def _parse_sections(raw: str | None) -> list[str] | None:
     return names
 
 
+def _attribution_arg(args: argparse.Namespace) -> bool | None:
+    """--attribution → True, --no-attribution → False, neither → None (keep)."""
+    return True if args.attribution else False if args.no_attribution else None
+
+
 def main() -> None:
     """Parse the CLI and run either a base install or a workspace registration."""
     p = argparse.ArgumentParser(description="Bootstrap or update claude-arsenal/ in a host repo.")
@@ -3477,7 +3501,13 @@ def main() -> None:
         action="store_true",
         help="Do not register the project statusLine (the token-budget stop is off).",
     )
-    p.add_argument(
+    badge = p.add_mutually_exclusive_group()
+    badge.add_argument(
+        "--attribution",
+        action="store_true",
+        help="Add the README badge (opt-in); records attribution = true.",
+    )
+    badge.add_argument(
         "--no-attribution",
         action="store_true",
         help="Do not add the README badge; records attribution = false.",
@@ -3600,7 +3630,7 @@ def main() -> None:
             allow_stale=args.allow_stale,
             branch_protection=not args.no_branch_protection,
             statusline=not args.no_statusline,
-            attribution=not args.no_attribution,
+            attribution=_attribution_arg(args),
         )
         installed = True
     else:
@@ -3614,7 +3644,8 @@ def main() -> None:
             allow_stale=args.allow_stale,
             branch_protection=not args.no_branch_protection,
             statusline=not args.no_statusline,
-            attribution=not args.no_attribution,
+            attribution=_attribution_arg(args),
+            interview_answered=bool(interview),
         )
     if installed and interview:
         _record_interview(repo_path, interview)
