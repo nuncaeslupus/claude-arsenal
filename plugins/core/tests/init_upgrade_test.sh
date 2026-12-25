@@ -303,6 +303,21 @@ echo "my notes" > "${skill_dir}my-notes.md"
 out=$(python3 "${INIT_PY}" --repo-path "${lm}" --bundle-dir "${lm_bundle}" --silent 2>&1)
 [[ -f "${skill_dir}my-notes.md" ]] || fail "refreshing a vendored skill deleted an untracked file in it: ${out}"
 grep -qF "MODIFIED LOCALLY" <<<"${out}" || fail "the untracked addition was not reported: ${out}"
+rm -f "${skill_dir}my-notes.md"
+# A file the shipped skill also has is init's own uncommitted copy, not an edit.
+shipped_file=$(cd "${skill_dir}" && git ls-files | grep -v '^\.' | head -1)
+git -C "${lm}" rm -q --cached "${skill_dir}${shipped_file}"; git -C "${lm}" commit -qm untrack
+python3 - "${INIT_PY}" "${skill_dir}" "${shipped_file}" <<'PY' || fail "an uncommitted copy of a shipped file counted as a local addition"
+import sys, importlib.util, shutil, tempfile
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("init", sys.argv[1]); init = importlib.util.module_from_spec(spec); spec.loader.exec_module(init)
+skill = Path(sys.argv[2]); src = Path(tempfile.mkdtemp()) / "src"; shutil.copytree(skill, src)
+assert not init._untracked_additions(skill, src), "shipped file counted"
+assert init._untracked_additions(skill), "without a source the untracked file should count"
+(skill / ".DS_Store").write_text("x"); (src / sys.argv[3]).unlink()
+(skill / sys.argv[3]).unlink()
+assert not init._untracked_additions(skill, src), "OS junk counted"
+PY
 echo "PASS: an untracked file inside a committed vendored skill is kept and reported"
 
 # --- a top-level key is written above the tables, not into a same-named one (#769)
@@ -317,6 +332,11 @@ init._upsert_bare_key(cfg, "attribution", "false")
 data = tomllib.loads(cfg.read_text())
 assert data.get("attribution") is False, cfg.read_text()
 assert data["other"]["attribution"] == "keep", cfg.read_text()
+init._upsert_bare_key(cfg, "attribution", "true")
+cfg.write_text('pairs = [\n  ["a", "b"]\n]\nattribution = true\n[other]\n')
+init._upsert_bare_key(cfg, "attribution", "false")
+assert tomllib.loads(cfg.read_text())["attribution"] is False, cfg.read_text()
+cfg.write_text('profile = "general"\n\n[other]\nattribution = "keep"\nattribution2 = 1\n')
 init._upsert_bare_key(cfg, "attribution", "true")
 data = tomllib.loads(cfg.read_text())
 assert data["attribution"] is True and data["other"]["attribution"] == "keep", cfg.read_text()

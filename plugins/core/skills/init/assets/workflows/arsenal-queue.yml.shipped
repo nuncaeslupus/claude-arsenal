@@ -23,3 +23,7 @@ pins:cf623ebbaa84bd25338b18f7daf6615b78c68cb1e53433b26be06b2cf88024a1
 pins:b6ef3bf3917aae7ded9b31f2e87dd3de1edf8cb1fc5a8605061005a30d00698f
 pins:8f85e57f3ce89353018f34a3d1ec2418e5c99a9fdba3492f3d448eeb59645309
 pins:5070eb389dbec7375a823249b6349b79bb4b215bc1e67b50efe223193bddfa2b
+# ref:<action@ref> — every action pin a shipped version used. A refresh keeps
+# a local pin only when it is not one of these, i.e. a local bump (#771).
+ref:actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+ref:actions/checkout@v4
