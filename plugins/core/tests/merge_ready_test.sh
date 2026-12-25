@@ -58,6 +58,11 @@ case "${1:-}" in
             */check-runs*)
                 case "$3" in *page=2*) cat "${STUB_DIR}/checks.p2.json" 2>/dev/null || echo '{"check_runs":[]}' ;;
                              *) cat "${STUB_DIR}/checks.json" 2>/dev/null || exit 4 ;; esac ;;
+            */commits/*/statuses*)
+                [[ -f "${STUB_DIR}/status.unreadable" ]] && exit 4
+                cat "${STUB_DIR}/status.json" 2>/dev/null || echo '[]' ;;
+            */rules/branches/*)   cat "${STUB_DIR}/rules.json" 2>/dev/null || exit 4 ;;
+            */branches/*)         cat "${STUB_DIR}/branch.json" 2>/dev/null || exit 4 ;;
             *) exit 4 ;;
         esac
         ;;
@@ -89,6 +94,24 @@ out=$(run 42); rc=$?
 [[ ${rc} -eq 0 ]] || fail "a green PR under after-ci should exit 0, got ${rc}: ${out}"
 grep -q "READY" <<<"${out}" || fail "the verdict should be visible: ${out}"
 echo "PASS: a green head under after-ci is ready"
+
+# --- commit statuses and the base branch's required checks count (#762) -------
+printf '[{"context":"ext-ci","state":"failure"},{"context":"ext-ci","state":"success"}]\n' > "${tmp}/status.json"
+out=$(run 42); rc=$?
+[[ ${rc} -ne 0 ]] || fail "a failed commit status (newest for its context) must block the merge: ${out}"
+rm -f "${tmp}/status.json"
+touch "${tmp}/status.unreadable"
+out=$(run 42); rc=$?
+[[ ${rc} -ne 0 ]] || fail "unreadable commit statuses must not read as none: ${out}"
+rm -f "${tmp}/status.unreadable"
+sed -i.bak 's/"created_at"/"base":{"ref":"main"},"created_at"/' "${tmp}/pr.json" && rm -f "${tmp}/pr.json.bak"
+printf '{"protection":{"required_status_checks":{"contexts":["tests"]}}}\n' > "${tmp}/branch.json"
+out=$(run 42); rc=$?
+[[ ${rc} -ne 0 ]] || fail "a required check that has not reported must block the merge: ${out}"
+grep -q "tests" <<<"${out}" || fail "the missing required check should be named: ${out}"
+rm -f "${tmp}/branch.json"
+world "${HEAD}"
+echo "PASS: commit statuses and the branch's required checks are read"
 
 # --- the merge commit body is printed only for a PR that may be merged -------
 grep -q "merge commit body" <<<"$(run 42 --body)" || fail "--body should print the body"

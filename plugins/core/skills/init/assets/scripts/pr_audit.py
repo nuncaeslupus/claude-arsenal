@@ -313,6 +313,7 @@ def tier_state(
         "humans_on_head": humans,
         "ratify": req["ratify"],
         "tier_ok": ok,
+        "auto": req["approval"] == "auto",
         "provenance": provenance,
     }
 
@@ -482,6 +483,12 @@ def check_state(pr: dict[str, Any], head: str) -> tuple[str, str]:
         return "stale", f"{len(checks)} check(s), none on {_short(head)}"
     if not for_head:
         return "absent", "no checks reported"
+    # A required check that has not reported yet is CI still to come, whatever
+    # the checks that did report say: a head whose real CI never registered used
+    # to read green from the skipped jobs alone (#762).
+    names = {str(c.get("name") or "") for c in for_head}
+    required = [str(n) for n in pr.get("required_checks") or [] if str(n)]
+    missing = sorted(n for n in required if n not in names)
 
     failing = [
         str(c.get("name") or "?")
@@ -493,10 +500,33 @@ def check_state(pr: dict[str, Any], head: str) -> tuple[str, str]:
     pending = [c for c in for_head if c.get("status") != "completed"]
     if pending:
         return "pending", f"{len(pending)} of {len(for_head)} still running"
+    if missing:
+        return "pending", f"required check(s) not reported: {', '.join(missing[:3])}"
+    # Skipped and neutral are not failures, but they are not a pass either: a
+    # head where nothing succeeded has produced no evidence, like no checks.
+    if not any(c.get("conclusion") == "success" for c in for_head):
+        return "absent", f"no check succeeded ({len(for_head)} skipped or neutral)"
     return "green", f"{len(for_head)} check(s)"
 
 
 def review_state(
+    pr: dict[str, Any], head: str, identity: str = "distinct-session"
+) -> tuple[str, str]:
+    """`_review_state`, then `review.unreadable-threads = block` (#764).
+
+    Applied last so it holds whatever cleared the head — a GitHub review or a
+    reviewer marker: a host that would rather wait than merge past threads it
+    cannot see gets that on every path.
+    """
+    state, detail = _review_state(pr, head, identity)
+    if state == "clear" and pr.get("threads") is None and pr.get("unreadable_threads") == "block":
+        return "unresolvable", (
+            "review-thread state unavailable on this channel and review.unreadable-threads = block"
+        )
+    return state, detail
+
+
+def _review_state(
     pr: dict[str, Any], head: str, identity: str = "distinct-session"
 ) -> tuple[str, str]:
     """(state, detail) for review on `head`: GitHub's reviews, then the markers.
@@ -760,7 +790,19 @@ def audit_pr(
     }
     if review_cfg is not None:
         result.update(tier_state(pr, str(head), review, review_detail, review_cfg, identity))
-        result["ready"] = ready and result["tier_ok"]
+        # An `auto` tier merges on CI alone, as the presets table says: the
+        # merge-policy's review half does not apply to it (#766). It waives a
+        # review nobody wrote, never one that objects (changes requested, open
+        # threads, a BLOCK marker).
+        tier_ready = ready or (
+            result["auto"]
+            and review in {"absent", "stale"}
+            and not pr.get("draft")
+            and pr.get("mergeable") is not False
+            and pr.get("mergeable_state") not in UNMERGEABLE_STATES
+            and (ci_ok or not needs_ci)
+        )
+        result["ready"] = tier_ready and result["tier_ok"]
     outside = outside_contribution(pr)
     if outside and not humans_on_head(pr, str(head)):
         result["outside"] = outside
@@ -890,6 +932,15 @@ def main(argv: list[str] | None = None) -> int:
         if not prs:
             print(f"error: no PR #{args.pr} in the payload", file=sys.stderr)
             return 2
+
+    # Host settings travel on each record, so audit_pr stays a pure function of it.
+    extra_required = [
+        str(n) for n in arsenal_config.setting("review.required-checks", args.repo_root) or []
+    ]
+    unreadable = arsenal_config.setting("review.unreadable-threads", args.repo_root)
+    for pr in prs:
+        pr["required_checks"] = sorted(set(pr.get("required_checks") or []) | set(extra_required))
+        pr["unreadable_threads"] = unreadable
 
     audits = [audit_pr(pr, policy, identity, review_cfg) for pr in prs]
     stale = stale_claims(claims, audits, args.stale_hours)

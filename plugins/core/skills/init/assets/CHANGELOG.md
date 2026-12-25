@@ -18,6 +18,15 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.70.0] - 2026-12-25
+
+- **Merge checks no longer read "every check skipped" as green CI.** `pr_audit.py` now needs at least one check that succeeded on the head. Skipped and neutral jobs alone (such as the queue workflow's, which appear on every PR) now read as no CI, not a pass.
+- **`merge_ready.sh` reads commit statuses and the base branch's required checks.** CI that reports through commit statuses now counts, including its failures. A check the branch requires that has not reported yet holds the verdict at pending instead of letting the other checks read green.
+- **New setting `review.required-checks`** (list of check names, default empty): extra checks that must pass on the head before CI counts as green, for repos whose branch protection is not visible to the session's token.
+- **New setting `review.unreadable-threads`** (`allow` | `block`, default `allow`): on the REST channel (cloud sessions) review-thread resolution cannot be read. `allow` keeps today's behaviour and says so in the verdict; `block` holds the merge until the threads can be read.
+- **The low risk tier no longer takes in build, dependency, instruction or task files.** Low-tier globs now stay inside one path segment (`docs/*` no longer matches `docs/conf.py`), `*.txt` is gone from the defaults (so `requirements.txt` and `CMakeLists.txt` are not "docs"), and `CLAUDE.md`, `AGENTS.md`, `arsenal/**`, `claude-arsenal/**`, `.claude/**` and workflow files are never low.
+- **A tier set to `auto` now merges on CI alone, as the presets table says.** Before, `merge-policy = after-ci-and-review` still waited for a review on a low-tier PR under `solo-trust` or `solo-gated`.
+
 ## [5.69.6] - 2026-12-25
 
 - **Session board files now live in the repo's git directory, not a shared `/tmp` path.** `session_start.sh`, `open_task_pr.sh` and the worker loop default `ARSENAL_ISSUES_JSON` to `<git common dir>/arsenal-session/arsenal-issues.json` (usually `.git/arsenal-session/`). Two repos on one machine no longer overwrite each other's board, every worktree sees the same files, and they can never be committed. If you set `ARSENAL_ISSUES_JSON` yourself, nothing changes.
