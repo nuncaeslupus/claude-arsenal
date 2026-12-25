@@ -159,7 +159,9 @@ tools, assemble one JSON array of the record below, and pipe it in:
 
   [{"number": ${PR}, "title": …, "draft": …, "mergeable": …,
     "mergeable_state": …, "created_at": …,
-    "head": {"sha": …, "ref": …}, "user": {"login": …},
+    "head": {"sha": …, "ref": …, "repo": "owner/name" | null},
+    "base": {"repo": "owner/name"}, "user": {"login": …, "type": …},
+    "author_association": …,
     "checks": [{"name": …, "status": …, "conclusion": …, "head_sha": …}],
     "reviews": [{"state": …, "commit_id": …, "author_association": …,
                  "user": {"login": …, "type": …}}],
@@ -280,7 +282,10 @@ record = {
     "created_at": pr.get("created_at"),
     "updated_at": pr.get("updated_at"),
     "head": {"sha": (pr.get("head") or {}).get("sha"), "ref": (pr.get("head") or {}).get("ref")},
-    "user": {"login": (pr.get("user") or {}).get("login")},
+    "base": {"repo": ((pr.get("base") or {}).get("repo") or {}).get("full_name")},
+    "user": {"login": (pr.get("user") or {}).get("login"),
+             "type": (pr.get("user") or {}).get("type")},
+    "author_association": pr.get("author_association"),
     "checks": [
         {"name": r.get("name"), "status": r.get("status"),
          "conclusion": r.get("conclusion"), "head_sha": r.get("head_sha")}
@@ -323,6 +328,11 @@ if threads_raw:
         record["threads"] = json.loads(threads_raw)
     except json.JSONDecodeError:
         pass
+# GitHub sends `head.repo` as null once a fork is deleted; pass the null on, as
+# pr_audit.py reads it as a fork. A key that was never sent stays absent.
+raw_head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+if "repo" in raw_head:
+    record["head"]["repo"] = (raw_head["repo"] or {}).get("full_name")
 json.dump([record], sys.stdout)
 PY
 )" || _fail "cannot assemble the PR record"

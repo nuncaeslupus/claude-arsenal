@@ -237,7 +237,7 @@ import json, sys
 tmp, head = sys.argv[1:3]
 rv = {"state": "COMMENTED", "commit_id": head, "user": {"login": "a"}}
 json.dump([dict(rv) for _ in range(100)], open(f"{tmp}/reviews.json", "w"))
-json.dump([{"state": "CHANGES_REQUESTED", "commit_id": head, "user": {"login": "b"}}],
+json.dump([{"state": "CHANGES_REQUESTED", "commit_id": head, "author_association": "MEMBER", "user": {"login": "b"}}],
           open(f"{tmp}/reviews.p2.json", "w"))
 PY
 out=$(run 42); rc=$?
