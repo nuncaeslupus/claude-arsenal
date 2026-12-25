@@ -76,7 +76,7 @@ dispatches that many workers at once. Run when the queue has open tasks:
 
    ```bash
    python3 claude-arsenal/scripts/task_select.py \
-       --issues "${ARSENAL_ISSUES_JSON:-/tmp/arsenal-issues.json}" \
+       --issues "${ARSENAL_ISSUES_JSON:-$(git rev-parse --git-common-dir)/arsenal-session/arsenal-issues.json}" \
        --max "${ARSENAL_MAX_WORKERS:-2}" \
        ${LOOP_WORKSPACE:+--workspace "$LOOP_WORKSPACE"}
    ```
