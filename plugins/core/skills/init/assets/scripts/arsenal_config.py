@@ -440,6 +440,22 @@ SETTINGS: dict[str, Setting] = {
     ),
     # Globs that always need a human, whatever the preset says: any match makes
     # the PR high-risk and requires at least one human approval.
+    # Check names that must report on the head before CI reads green — on top of
+    # the branch's own required checks, which merge_ready.sh reads where GitHub
+    # shows them. Empty = only those (#762).
+    "review.required-checks": Setting(
+        [],
+        "5.70.0",
+        "Check names that must pass on the head before CI counts as green.",
+    ),
+    # What a merge check does when this channel cannot read review-thread
+    # resolution (REST: it is GraphQL-only). allow = say so in the verdict and
+    # proceed; block = not ready until the threads can be read (#764).
+    "review.unreadable-threads": Setting(
+        "allow",
+        "5.70.0",
+        "allow or block a merge when review-thread state cannot be read (REST channel).",
+    ),
     "review.always-human-paths": Setting(
         [],
         "5.11.0",
@@ -570,6 +586,7 @@ ENUMS: dict[str, set[str]] = {
     "branch-protection": {"", "applied", "existing", "unavailable", "off"},
     "review.reviewer-identity": {"distinct-login", "distinct-session", "cold-subagent"},
     "review.preset": {"", "solo-trust", "solo-gated", "team", "manual"},
+    "review.unreadable-threads": {"allow", "block"},
     "digest-delivery": {"file", "chat", "both"},
     "skill-authoring": {"auto", "on", "off"},
     "proofsheet-repo-media": {"auto", "always", "never"},
@@ -626,6 +643,8 @@ READERS = {
     "models.workers": "plugins/core/skills/init/assets/agents/worker.md",
     "models.reviewers": "plugins/core/skills/init/assets/agents/reviewer.md",
     "review.reviewer-identity": "plugins/core/skills/init/assets/scripts/pr_audit.py",
+    "review.required-checks": "plugins/core/skills/init/assets/scripts/pr_audit.py",
+    "review.unreadable-threads": "plugins/core/skills/init/assets/scripts/pr_audit.py",
     "review.preset": "plugins/core/skills/init/assets/scripts/review_policy.py",
     "review.always-human-paths": "plugins/core/skills/init/assets/scripts/review_policy.py",
     "review.low-paths": "plugins/core/skills/init/assets/scripts/review_policy.py",
@@ -810,6 +829,7 @@ def load(repo_root: Path | None = None) -> tuple[dict[str, Any], dict[str, str]]
         "bot-unavailable-notices",
         "review.always-human-paths",
         "review.low-paths",
+        "review.required-checks",
         "queue.append-only",
         "export-dirs",
     ):

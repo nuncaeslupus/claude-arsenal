@@ -151,6 +151,8 @@ tools, assemble one JSON array of the record below, and pipe it in:
 
   GET /repos/${slug}/pulls/${PR}
   GET /repos/${slug}/commits/<head-sha>/check-runs
+  GET /repos/${slug}/commits/<head-sha>/statuses (newest per context: add to checks)
+  GET /repos/${slug}/branches/<base-ref>         (protection.required_status_checks → required_checks)
   GET /repos/${slug}/pulls/${PR}/reviews
   GET /repos/${slug}/issues/${PR}/comments   (reviewer markers)
   GET /repos/${slug}/pulls/${PR}/commits     (Claude-Session trailers)
@@ -163,6 +165,7 @@ tools, assemble one JSON array of the record below, and pipe it in:
     "base": {"repo": "owner/name"}, "user": {"login": …, "type": …},
     "author_association": …,
     "checks": [{"name": …, "status": …, "conclusion": …, "head_sha": …}],
+    "required_checks": [<context name>, …],
     "reviews": [{"state": …, "commit_id": …, "author_association": …,
                  "user": {"login": …, "type": …}}],
     "files": [{"filename": …, "additions": …, "deletions": …}],
@@ -192,6 +195,22 @@ head_sha="$(printf '%s' "${pr_json}" | python3 -c \
 [[ -n "${head_sha}" ]] || _fail "PR ${PR} has no head sha"
 
 checks_json="$(api_all "/repos/${slug}/commits/${head_sha}/check-runs")" || checks_json=""
+# Commit statuses are CI too (#762): an external CI reports only there. The
+# combined status is one call. The base branch's required checks, where GitHub
+# shows them to this token, make a check that has not registered yet count as
+# pending instead of letting the checks that did report read green.
+# The list endpoint, paged; newest first, so the first per context is current.
+# A failed read is not "no statuses": it lands as a pending check below.
+statuses_json="$(api_all "/repos/${slug}/commits/${head_sha}/statuses")" || statuses_json="UNREAD"
+base_ref="$(printf '%s' "${pr_json}" | python3 -c \
+    'import json,sys;print((json.load(sys.stdin).get("base") or {}).get("ref") or "")')"
+branch_json=""
+rules_json=""
+if [[ -n "${base_ref}" ]]; then
+    enc_ref="$(python3 -c 'import sys,urllib.parse as u;print(u.quote(sys.argv[1],safe=""))' "${base_ref}")"
+    branch_json="$(api "/repos/${slug}/branches/${enc_ref}")" || branch_json=""
+    rules_json="$(api_all "/repos/${slug}/rules/branches/${enc_ref}")" || rules_json=""
+fi
 reviews_json="$(api_all "/repos/${slug}/pulls/${PR}/reviews")" || reviews_json=""
 # The second reader that cannot leave a GitHub review — it posts with the PR
 # author's credential — leaves a marker comment instead, and the commits'
@@ -245,6 +264,9 @@ command -v cygpath >/dev/null 2>&1 && inputs="$(cygpath -m "${inputs}")"
 # PR whose missing comment blocks it: every write must succeed.
 { printf '%s' "${pr_json}" > "${inputs}/PR_JSON" &&
   printf '%s' "${checks_json}" > "${inputs}/CHECKS_JSON" &&
+  printf '%s' "${statuses_json}" > "${inputs}/STATUSES_JSON" &&
+  printf '%s' "${branch_json}" > "${inputs}/BRANCH_JSON" &&
+  printf '%s' "${rules_json}" > "${inputs}/RULES_JSON" &&
   printf '%s' "${reviews_json}" > "${inputs}/REVIEWS_JSON" &&
   printf '%s' "${threads_json}" > "${inputs}/THREADS_JSON" &&
   printf '%s' "${comments_json}" > "${inputs}/COMMENTS_JSON" &&
@@ -322,6 +344,38 @@ if isinstance(commits, list):
         {"message": (c.get("commit") or {}).get("message") or ""}
         for c in commits if isinstance(c, dict)
     ]
+statuses = load("STATUSES_JSON", None)
+head_sha = (pr.get("head") or {}).get("sha")
+if not isinstance(statuses, list):
+    # Unread is not empty: a failing external CI could hide behind it.
+    record["checks"].append({"name": "commit statuses (unreadable)", "status": "queued",
+                             "conclusion": None, "head_sha": head_sha})
+else:
+    seen = set()
+    for st in statuses:  # newest first: the first per context is current
+        if not isinstance(st, dict) or st.get("context") in seen:
+            continue
+        seen.add(st.get("context"))
+        state = st.get("state")
+        record["checks"].append({
+            "name": st.get("context"),
+            "status": "in_progress" if state == "pending" else "completed",
+            "conclusion": None if state == "pending" else ("success" if state == "success" else "failure"),
+            "head_sha": head_sha,
+        })
+required = set()
+branch = load("BRANCH_JSON", {})
+rsc = ((branch.get("protection") or {}).get("required_status_checks") or {}) if isinstance(branch, dict) else {}
+required.update(str(c) for c in rsc.get("contexts") or [] if c)
+required.update(str(c.get("context")) for c in rsc.get("checks") or [] if isinstance(c, dict) and c.get("context"))
+rules = load("RULES_JSON", [])
+for rule in rules if isinstance(rules, list) else []:
+    if isinstance(rule, dict) and rule.get("type") == "required_status_checks":
+        for c in ((rule.get("parameters") or {}).get("required_status_checks") or []):
+            if isinstance(c, dict) and c.get("context"):
+                required.add(str(c["context"]))
+if required:
+    record["required_checks"] = sorted(required)
 # Only set `threads` when it was actually read. See the note above.
 if threads_raw:
     try:

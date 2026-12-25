@@ -65,9 +65,19 @@ pr "\"checks\":[{\"name\":\"lint\",\"status\":\"completed\",\"conclusion\":\"fai
 [[ "$(run --policy after-ci --json | state ci)" == "failing" ]] || fail "a failed check is failing"
 run --policy after-ci | grep >/dev/null "lint" || fail "the next action should name the failing check"
 # ...but `skipped` and `neutral` are how a matrix job says "not applicable".
-pr "\"checks\":[{\"name\":\"win\",\"status\":\"completed\",\"conclusion\":\"skipped\",\"head_sha\":\"${HEAD}\"}],\"reviews\":[],\"threads\":[]"
+pr "\"checks\":[{\"name\":\"ci\",\"status\":\"completed\",\"conclusion\":\"success\",\"head_sha\":\"${HEAD}\"},{\"name\":\"win\",\"status\":\"completed\",\"conclusion\":\"skipped\",\"head_sha\":\"${HEAD}\"}],\"reviews\":[],\"threads\":[]"
 [[ "$(run --policy after-ci --json | state ci)" == "green" ]] \
     || fail "skipped/neutral must not read as a red PR forever"
+# ...yet a head where NOTHING succeeded has no evidence: the queue workflow's
+# skipped jobs are on every PR, and read green before real CI registered (#762).
+pr "\"checks\":[{\"name\":\"win\",\"status\":\"completed\",\"conclusion\":\"skipped\",\"head_sha\":\"${HEAD}\"}],\"reviews\":[],\"threads\":[]"
+[[ "$(run --policy after-ci --json | state ci)" == "absent" ]] \
+    || fail "only skipped checks must not read as green CI"
+# A required check that has not reported holds CI at pending (#762).
+pr "\"checks\":[{\"name\":\"ci\",\"status\":\"completed\",\"conclusion\":\"success\",\"head_sha\":\"${HEAD}\"}],\"required_checks\":[\"tests\"],\"reviews\":[],\"threads\":[]"
+[[ "$(run --policy after-ci --json | state ci)" == "pending" ]] \
+    || fail "a required check that has not reported must hold CI at pending"
+echo "PASS: CI is green only with a success on the head and every required check reported"
 echo "PASS: pending, failing, skipped each read as themselves"
 
 # --- a summary line is not the finding list ----------------------------------
@@ -346,6 +356,42 @@ pr '"checks":[{"name":"ci","status":"completed","conclusion":"success","head_sha
 ARSENAL_HOME=.arsenal python3 "${AUDIT}" --repo-root "${tmp}/moved" --prs "${tmp}/prs.json" --require-ready >/dev/null 2>&1
 [[ $? -eq 3 ]] || fail "a relocated merge-policy never must exit 3 under --require-ready"
 echo "PASS: read_policy honours ARSENAL_HOME"
+
+# --- review.unreadable-threads = block holds a PR whose threads were not read (#764)
+cfgroot="${tmp}/cfg"; mkdir -p "${cfgroot}/arsenal"
+printf '[review]\nunreadable-threads = "block"\n' > "${cfgroot}/arsenal/config.toml"
+ok='"checks":[{"name":"ci","status":"completed","conclusion":"success","head_sha":"'"${HEAD}"'"}]'
+appr='"reviews":[{"state":"APPROVED","commit_id":"'"${HEAD}"'","author_association":"MEMBER","user":{"login":"rev"}}]'
+pr "${ok},${appr}"
+[[ "$(run --policy after-ci-and-review --json | state review)" == "clear" ]] \
+    || fail "by default, unreadable threads must not block"
+[[ "$(python3 "${AUDIT}" --repo-root "${cfgroot}" --prs "${tmp}/prs.json" --policy after-ci-and-review --json | state review)" == "unresolvable" ]] \
+    || fail "unreadable-threads = block must hold a PR whose threads were not read"
+pr "${ok},${appr},\"threads\":[]"
+[[ "$(python3 "${AUDIT}" --repo-root "${cfgroot}" --prs "${tmp}/prs.json" --policy after-ci-and-review --json | state review)" == "clear" ]] \
+    || fail "unreadable-threads = block must not hold a PR whose threads were read"
+# ...including when a reviewer marker, not a GitHub review, cleared the head.
+printf '[review]\nunreadable-threads = "block"\nreviewer-identity = "distinct-login"\n' > "${cfgroot}/arsenal/config.toml"
+marker='"comments":[{"id":1,"body":"<!-- arsenal-review: verdict=CLEAR head='"${HEAD}"' session=s2 -->","author_association":"MEMBER","user":{"login":"other","type":"User"}}]'
+pr "${ok},\"reviews\":[],${marker},\"user\":{\"login\":\"author\"}"
+st="$(python3 "${AUDIT}" --repo-root "${cfgroot}" --prs "${tmp}/prs.json" --policy after-ci-and-review --json | state review)"
+[[ "${st}" != "clear" ]] || fail "unreadable-threads = block must also hold a head a marker cleared"
+echo "PASS: review.unreadable-threads = block holds only a PR whose threads went unread"
+
+# --- an `auto` tier merges on CI alone, as the presets table says (#766) ----
+printf 'merge-policy = "after-ci-and-review"\n[review]\npreset = "solo-trust"\n' > "${cfgroot}/arsenal/config.toml"
+pr "${ok},\"reviews\":[],\"threads\":[],\"changed_files\":1,\"files\":[{\"filename\":\"README.md\",\"additions\":1,\"deletions\":0}]"
+[[ "$(python3 "${AUDIT}" --repo-root "${cfgroot}" --prs "${tmp}/prs.json" --json | state ready)" == "True" ]] \
+    || fail "a low-tier PR under solo-trust (auto) must be ready on CI alone"
+pr "${ok},\"reviews\":[],\"threads\":[],\"changed_files\":1,\"files\":[{\"filename\":\"src/app.py\",\"additions\":1,\"deletions\":0}]"
+[[ "$(python3 "${AUDIT}" --repo-root "${cfgroot}" --prs "${tmp}/prs.json" --json | state ready)" == "False" ]] \
+    || fail "a medium-tier PR under solo-trust must still wait for review"
+# auto waives a review nobody wrote, never one that objects.
+cr='"reviews":[{"state":"CHANGES_REQUESTED","commit_id":"'"${HEAD}"'","author_association":"MEMBER","user":{"login":"rev"}}]'
+pr "${ok},${cr},\"threads\":[],\"changed_files\":1,\"files\":[{\"filename\":\"README.md\",\"additions\":1,\"deletions\":0}]"
+[[ "$(python3 "${AUDIT}" --repo-root "${cfgroot}" --prs "${tmp}/prs.json" --json | state ready)" == "False" ]] \
+    || fail "an auto tier must not merge past CHANGES_REQUESTED"
+echo "PASS: an auto tier is ready on CI alone; other tiers still wait for review"
 
 echo "PASS: pr_audit_test — conditions are evaluated against the head, once"
 exit 0

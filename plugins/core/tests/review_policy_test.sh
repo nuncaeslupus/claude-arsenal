@@ -65,4 +65,24 @@ printf '[review]\npreset = "nope"\n' > arsenal/config.toml
 python3 "${POLICY}" explain >/dev/null 2>&1; [[ $? -eq 2 ]] || fail "a bad config should exit 2"
 echo "PASS: explain fits 12 lines; a bad config exits 2"
 
+# --- low tier: segment-aware globs, never instruction/task/build files (#766) ---
+out="$(python3 - "$(dirname "${POLICY}")" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import review_policy as r
+cfg = {"review.always-human-paths": [], "risk-paths": [], "risk-lines": 400, "review.low-paths": []}
+for f in ["README.md", "docs/a/b.md", "docs/img/x.png", "requirements.txt", "CMakeLists.txt",
+          "CLAUDE.md", "sub/AGENTS.md", "arsenal/tasks/t.md", "docs/conf.py", "LICENSE",
+          "scripts/LICENSE_check.py", "src/CODEOWNERS"]:
+    print(f, r.classify([{"filename": f, "additions": 1, "deletions": 0}], cfg)["tier"])
+PY
+)"
+for f in README.md docs/a/b.md docs/img/x.png LICENSE; do
+    grep -qx "$f low" <<<"${out}" || fail "$f should be low: ${out}"
+done
+for f in requirements.txt CMakeLists.txt CLAUDE.md sub/AGENTS.md arsenal/tasks/t.md docs/conf.py scripts/LICENSE_check.py src/CODEOWNERS; do
+    grep -qx "$f low" <<<"${out}" && fail "$f must not be low (docs/config only): ${out}"
+done
+echo "PASS: low tier — globs stay in their segment; instruction, task and build files are never low"
+
 echo "PASS: review_policy_test — all gates passed"

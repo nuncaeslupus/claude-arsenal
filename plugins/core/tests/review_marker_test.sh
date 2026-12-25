@@ -87,6 +87,8 @@ pr "[$(marker owner OWNER CLEAR session_01Reviewer)]"
     || fail "a CLEAR from the author's login with a distinct session must clear"
 audit --json | field review_detail | grep >/dev/null "cleared via reviewer-identity distinct-session" \
     || fail "a head cleared via distinct-session must say so in its reason"
+audit --json | field review_detail | grep >/dev/null "advisory: same-login marker" \
+    || fail "a same-login CLEAR must say it is advisory (#763)"
 audit --require-ready >/dev/null || fail "...and the PR is then ready"
 
 pr "[$(marker owner OWNER CLEAR)]"

@@ -163,6 +163,15 @@ counts is `[review] reviewer-identity`:
 | `distinct-session` (default) | counts when its `session=` is none of the `Claude-Session:` trailers on the PR's commits; no session, a match, or no trailer to compare against is `unresolvable`, never clear, and the reason says the head was cleared via distinct-session |
 | `cold-subagent` | counts when the marker names a session. For a solo repo where no bot or second session is reliably available. The implementer posts it, but only after a cold reviewer **subagent** wrote `verdict.md` from the `emit` packet. Never write or edit that reply yourself, because then the CLEAR is self-approval (and an auto-mode permission check refuses it). Weaker than `distinct-session`: nothing can prove a subagent wrote it. |
 
+**Same-login markers are advisory, not proof.** Under `distinct-session` and
+`cold-subagent` the `session=` value is whatever the posting session wrote, and the
+implementer posts with the same login, so it could write any value. The rule stops
+an honest session from approving its own work by accident; it cannot stop one
+that sets out to. The verdict line says `advisory: same-login marker` whenever a
+CLEAR stands on it. Where the second reader must be provable, use
+`distinct-login` (a second account or an App) or require a human approval
+(`review.preset`, `review.always-human-paths`).
+
 Every commit must carry a `Claude-Session: <id>` trailer (`open_task_pr.sh` writes it from `ARSENAL_SESSION`, else `CLAUDE_CODE_REMOTE_SESSION_ID`/`CLAUDE_CODE_SESSION_ID`); a PR whose commits have none can never clear on a same-login marker under `distinct-session` (an approval or another login's marker still can), and the audit's `review: absent` says so. Add it by hand to commits made outside the helper.
 
 Known gap: a subagent reports its parent's session id, so a reviewer spawned as a
