@@ -2510,7 +2510,8 @@ def _require_merge_gate(repo_path: Path, arsenal: Path) -> None:
     theirs to change. branch_protection.py `--force` keeps every existing
     requirement and adds the checks that have reported on recent PRs, so until
     the gate has run on a PR this adds nothing and the next deliberate run tries
-    again; before the gate is even committed, it is not tried. Recorded as `merge-gate-required` once the status is required.
+    again; before the gate is even committed, it is not tried. Recorded as
+    `merge-gate-required` once the status is required.
     """
     config = _home(repo_path) / "config.toml"
     gate = repo_path / ".github" / "workflows" / _MERGE_GATE_WORKFLOW
