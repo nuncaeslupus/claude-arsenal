@@ -257,6 +257,18 @@ SETTINGS: dict[str, Setting] = {
     "queue-automation": Setting(
         True, BASELINE, "Whether /init keeps the queue workflow installed."
     ),
+    # Whether `/init` keeps .github/workflows/arsenal-merge-gate.yml installed:
+    # it posts merge_ready.sh's verdict as the `arsenal/merge-ready` status on
+    # every PR head, so branch protection can require it (#773). Deleting a
+    # committed copy records false.
+    "merge-gate": Setting(
+        True, "5.72.0", "Post the merge verdict as the arsenal/merge-ready status on PRs."
+    ),
+    # Recorded by `/init` once the protection it applied requires the
+    # `arsenal/merge-ready` status (#773). Clear it to have the next run re-check.
+    "merge-gate-required": Setting(
+        False, "5.72.0", "Whether init's branch protection requires arsenal/merge-ready (recorded)."
+    ),
     # What `/init` did about GitHub branch protection on the default branch,
     # recorded so the API is asked once rather than on every run: applied,
     # existing (a rule was already there and was left alone), unavailable
@@ -623,6 +635,8 @@ READERS = {
     "bot-unavailable-notices": "plugins/core/skills/init/assets/scripts/review_sources.py",
     "listing-budget": "plugins/skill-workshop/skills/skill-workshop/scripts/audit_library.py",
     "queue-automation": "plugins/core/skills/init/scripts/init.py",
+    "merge-gate": "plugins/core/skills/init/scripts/init.py",
+    "merge-gate-required": "plugins/core/skills/init/scripts/init.py",
     "demo": "plugins/core/skills/showcase/scripts/audit_showcase.py",
     "hero": "plugins/core/skills/showcase/scripts/audit_showcase.py",
     "skill-authoring": "plugins/core/skills/init/scripts/init.py",
