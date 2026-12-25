@@ -18,6 +18,11 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.72.0] - 2026-12-25
+
+- **New: the merge verdict is posted on GitHub.** `/init` installs `.github/workflows/arsenal-merge-gate.yml` when the repo has CI (commit it). When a CI workflow finishes on a PR, or a review lands, it runs `merge_ready.sh` from the default branch and posts the `arsenal/merge-ready` status on the head. Where `/init` applied branch protection, a later deliberate `/init` makes that status required once it has reported, so GitHub refuses merges the verdict did not clear.
+- **New setting `merge-gate`** (default `true`): set `false`, or delete a committed copy, to opt out. **`merge-gate-required`** is recorded by `/init`, not chosen.
+
 ## [5.71.0] - 2026-12-25
 
 - **The README badge is now opt-in.** A fresh `/init` no longer edits `README.md`. The setup interview asks (question 8), and `--attribution` adds the badge. Hosts that already recorded `attribution = true` keep their badge; nothing changes on re-vendor.

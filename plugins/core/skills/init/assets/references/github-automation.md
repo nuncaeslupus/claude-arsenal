@@ -10,6 +10,7 @@ deciding whether to install or remove `.github/workflows/arsenal-queue.yml`.
 - [Completion — merging is the update](#completion--merging-is-the-update)
 - [Ending a session is reporting, not repair](#ending-a-session-is-reporting-not-repair)
 - [Merge policy — the host's standing answer to "may I merge this?"](#merge-policy--the-hosts-standing-answer-to-may-i-merge-this)
+- [The verdict on GitHub — `arsenal-merge-gate.yml`](#the-verdict-on-github--arsenal-merge-gateyml)
 - [A fleet that stopped — `scripts/pr_audit.py`](#a-fleet-that-stopped--scriptspr_auditpy)
 - [Reviewing the same head twice — `bin/claim_review.sh`](#reviewing-the-same-head-twice--binclaim_reviewsh)
 - [Upkeep GitHub does — `.github/workflows/arsenal-queue.yml`](#upkeep-github-does--githubworkflowsarsenal-queueyml)
@@ -236,6 +237,18 @@ policy. **A bot review that arrives after the merge still counts as findings**:
 fix or answer each one in a follow-up PR, as you would have before merging.
 
 ---
+
+## The verdict on GitHub — `arsenal-merge-gate.yml`
+
+`/init` installs `.github/workflows/arsenal-merge-gate.yml` when the repo has CI. Each
+time a CI workflow finishes on a PR, or a review lands, it runs `merge_ready.sh` from the
+default branch and posts the verdict as the `arsenal/merge-ready` status on the head:
+success when ready (or when `merge-policy` is `never`, where a human is the gate),
+pending with what is missing otherwise. Where `/init` applied branch protection, a
+later deliberate `/init` adds that status to the required checks once it has reported,
+so GitHub refuses a merge the verdict did not clear. `merge_ready.sh` ignores the
+status, so the verdict never waits on itself. A new CI workflow is followed on the next
+`/init`; remove the file's first line to keep edits, or set `merge-gate = false`.
 
 ## A fleet that stopped — `scripts/pr_audit.py`
 

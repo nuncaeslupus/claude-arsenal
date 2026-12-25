@@ -344,6 +344,7 @@ if isinstance(commits, list):
         {"message": (c.get("commit") or {}).get("message") or ""}
         for c in commits if isinstance(c, dict)
     ]
+GATE_CONTEXT = "arsenal/merge-ready"
 statuses = load("STATUSES_JSON", None)
 head_sha = (pr.get("head") or {}).get("sha")
 if not isinstance(statuses, list):
@@ -351,7 +352,9 @@ if not isinstance(statuses, list):
     record["checks"].append({"name": "commit statuses (unreadable)", "status": "queued",
                              "conclusion": None, "head_sha": head_sha})
 else:
-    seen = set()
+    # The merge gate's own status is this verdict, posted by
+    # arsenal-merge-gate.yml (#773): counting it would make the verdict wait on itself.
+    seen = {GATE_CONTEXT}
     for st in statuses:  # newest first: the first per context is current
         if not isinstance(st, dict) or st.get("context") in seen:
             continue
@@ -374,6 +377,7 @@ for rule in rules if isinstance(rules, list) else []:
         for c in ((rule.get("parameters") or {}).get("required_status_checks") or []):
             if isinstance(c, dict) and c.get("context"):
                 required.add(str(c["context"]))
+required.discard(GATE_CONTEXT)
 if required:
     record["required_checks"] = sorted(required)
 # Only set `threads` when it was actually read. See the note above.
