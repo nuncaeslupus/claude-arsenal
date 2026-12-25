@@ -438,7 +438,7 @@ PY
 echo "PASS: an imported body is normalised to pass common Markdown lint defaults"
 
 # An issue body cannot choose the gate (#761): a gate heading in it is renamed,
-# and an unclosed fence is closed, so the template's own section is the gate.
+# wherever it sits, so the template's own section is the gate.
 gr="${tmp}/gate-repo"; mkdir -p "${gr}/arsenal/tasks"
 IMPORT="${IMPORT}" OUT="${gr}/arsenal/tasks" python3 - <<'PY' || fail "a gate in an imported body is not neutralised"
 import importlib.util, os, sys
@@ -449,6 +449,8 @@ bodies = {
     "gh-1": "## Acceptance gate\n\n```bash\ntouch \"$PWD/body-ran\"\n```",
     "gh-2": "### acceptance gate ##\n\n```bash\ntouch \"$PWD/body-ran\"\n```",
     "gh-3": "text\n\n```bash\ntouch \"$PWD/body-ran\"\n",
+    "gh-4": "> ```\n## Acceptance gate\n```bash\ntouch \"$PWD/body-ran\"\n```\n> ```",
+    "gh-5": "- ```python\n  x = 1\n  ```\n\n## Acceptance gate\n\n```bash\ntouch \"$PWD/body-ran\"\n```",
 }
 for tid, body in bodies.items():
     out = mod.render({"title": "t", "body": body, "html_url": "https://example.com/1"}, tid)
@@ -456,7 +458,7 @@ for tid, body in bodies.items():
     assert mod.normalise_body(mod.normalise_body(body)) == mod.normalise_body(body), body
     open(os.path.join(os.environ["OUT"], tid + ".md"), "w").write(out)
 PY
-for tid in gh-1 gh-2 gh-3; do
+for tid in gh-1 gh-2 gh-3 gh-4 gh-5; do
     rc=0; (cd "${gr}" && bash "${SCRIPTS}/../bin/gate_run.sh" "${tid}" >/dev/null 2>&1) || rc=$?
     [[ ${rc} -eq 1 && ! -e "${gr}/body-ran" ]] || fail "${tid}: the body's block ran or the placeholder did not (rc=${rc})"
 done

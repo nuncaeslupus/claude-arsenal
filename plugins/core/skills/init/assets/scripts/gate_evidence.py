@@ -80,20 +80,24 @@ def _fail(msg: str, code: int) -> NoReturn:
 
 
 # The same reading gate_run.sh applies: exactly one line that is `## Acceptance
-# gate` (two hashes, line start, outside a fence). A heading at another depth, or
-# one inside a fenced example, is text; a second real one is refused.
+# gate` (two hashes, line start), found without reading fences; a second one,
+# even inside a code example, is refused.
 _GATE_HEADING_RE = re.compile(r"^##[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$", re.IGNORECASE)
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
 def _gate_section(payload_text: str) -> str | None:
     lines = payload_text.replace("\r\n", "\n").split("\n")
-    fenced: list[bool] = []
+    starts = [i for i, ln in enumerate(lines) if _GATE_HEADING_RE.match(ln)]
+    if not starts:
+        return None
+    if len(starts) > 1:
+        raise ValueError(f"{len(starts)} '## Acceptance gate' headings; exactly one is allowed")
+    out: list[str] = []
     fence = ""
-    for line in lines:
+    for line in lines[starts[0] + 1 :]:
         m = _FENCE_RE.match(line)
         if fence:
-            fenced.append(True)
             if (
                 m
                 and m.group(1)[0] == fence[0]
@@ -101,19 +105,11 @@ def _gate_section(payload_text: str) -> str | None:
                 and not line[m.end() :].strip()
             ):
                 fence = ""
-        else:
-            fenced.append(bool(m))
-            fence = m.group(1) if m else ""
-    starts = [i for i, ln in enumerate(lines) if not fenced[i] and _GATE_HEADING_RE.match(ln)]
-    if not starts:
-        return None
-    if len(starts) > 1:
-        raise ValueError(f"{len(starts)} '## Acceptance gate' headings; exactly one is allowed")
-    out: list[str] = []
-    for i in range(starts[0] + 1, len(lines)):
-        if not fenced[i] and re.match(r"#{1,2}[ \t]", lines[i]):
+        elif m:
+            fence = m.group(1)
+        elif re.match(r"#{1,2}[ \t]", line):
             break
-        out.append(lines[i])
+        out.append(line)
     return "\n".join(out)
 
 

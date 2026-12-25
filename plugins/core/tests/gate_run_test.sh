@@ -609,10 +609,6 @@ cat > "${tmpdir}/arsenal/tasks/lo-deep.md" <<'EOF'
 echo deep-ran > "$PWD/deep-ran"
 ```
 
-```markdown
-## Acceptance gate
-```
-
 ## Acceptance gate
 
 ```bash
@@ -621,22 +617,28 @@ echo real-ran > "$PWD/real-ran"
 EOF
 run_gate "lo-deep" >/dev/null 2>&1 || { echo "FAIL: anchored gate should pass" >&2; exit 1; }
 [[ -f "${tmpdir}/real-ran" && ! -f "${tmpdir}/deep-ran" ]] || {
-    echo "FAIL: a '### Acceptance gate' or fenced copy was taken for the gate" >&2; exit 1; }
-echo "PASS: only the line-start '## Acceptance gate' outside a fence is the gate"
+    echo "FAIL: a '### Acceptance gate' was taken for the gate" >&2; exit 1; }
+echo "PASS: only a line-start '## Acceptance gate' is the gate"
+
+# Only a deeper heading: not the gate, and not a silent "no gate" pass either.
+printf '# T\n\n### Acceptance gate\n\n```bash\ntouch "$PWD/mis-ran"\n```\n' \
+    > "${tmpdir}/arsenal/tasks/lo-mis.md"
+rc=0; out="$(run_gate "lo-mis" 2>/dev/null)" || rc=$?
+[[ ${rc} -eq 1 && ! -f "${tmpdir}/mis-ran" ]] && grep -q '^gate: misplaced$' <<<"${out}" || {
+    echo "FAIL: a lone '### Acceptance gate' must report 'gate: misplaced' (rc=${rc})" >&2; exit 1; }
+echo "PASS: a lone deeper gate heading is reported as misplaced, nothing run"
 
 cat > "${tmpdir}/arsenal/tasks/lo-dup.md" <<'EOF'
-# T: two gates
+# T: two gates, the first inside a fence (fences are not read to find it)
 
+```markdown
 ## Acceptance gate
-
-```bash
-echo dup-ran > "$PWD/dup-ran"
 ```
 
 ## Acceptance gate
 
 ```bash
-false
+echo dup-ran > "$PWD/dup-ran"
 ```
 EOF
 rc=0; out="$(run_gate "lo-dup" 2>/dev/null)" || rc=$?

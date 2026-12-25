@@ -24,9 +24,11 @@
 #   gate: none        no ## Acceptance gate section at all
 #   gate: ambiguous   more than one ## Acceptance gate heading (exit 1, nothing ran)
 #
-# The section is the one line that is exactly `## Acceptance gate` (two hashes,
-# line start, outside any fenced block). `### Acceptance gate` or a copy inside
-# a fence is ordinary text.
+#   gate: misplaced   no such section, but an `Acceptance gate` heading at
+#                     another depth or indent (exit 1, nothing ran)
+#
+# The section starts at the one line that is exactly `## Acceptance gate` (two
+# hashes, line start). Every such line counts, fenced or not.
 #
 # Set ARSENAL_GATE_REQUIRE_BLOCK=1 to make the two nothing-ran outcomes a hard
 # failure (exit 1) — the right setting for a repo that intends every task to
@@ -232,26 +234,19 @@ def nothing_ran(kind, detail):
 
 
 # The heading the task template writes: exactly two hashes at the start of the
-# line, outside any fenced block. A deeper heading or a fenced example is text.
+# line. It is located WITHOUT reading fences: every such line counts, so a copy
+# in a code example makes the file ambiguous instead of being skipped. Deciding
+# what is fenced over a whole file needs a full Markdown parser, and any gap
+# between this reader's and another's would let text above the gate hide it.
 GATE_HEADING_RE = re.compile(r'^##[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$', re.IGNORECASE)
+# Any other spelling of that heading (another depth, indented, quoted). Never
+# the gate, but when no real heading exists it is reported, not passed over.
+NEAR_MISS_RE = re.compile(r'^[ \t>]*#{1,6}[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$', re.IGNORECASE)
 FENCE_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
 
 
-def _fence_kinds(lines):
-    """True for each line inside (or opening/closing) a fenced block."""
-    kinds, fence = [], ""
-    for line in lines:
-        m = FENCE_RE.match(line)
-        if fence:
-            kinds.append(True)
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
-                    and not line[m.end():].strip():
-                fence = ""
-        else:
-            kinds.append(bool(m))
-            if m:
-                fence = m.group(1)
-    return kinds
+def _lines(text):
+    return text.replace('\r\n', '\n').split('\n')
 
 
 def gate_section(text):
@@ -259,19 +254,25 @@ def gate_section(text):
 
     None when there is none. ValueError when there is more than one: which one
     is "the" gate would then be a guess."""
-    lines = text.replace('\r\n', '\n').split('\n')
-    fenced = _fence_kinds(lines)
-    starts = [i for i, ln in enumerate(lines) if not fenced[i] and GATE_HEADING_RE.match(ln)]
+    lines = _lines(text)
+    starts = [i for i, ln in enumerate(lines) if GATE_HEADING_RE.match(ln)]
     if not starts:
         return None
     if len(starts) > 1:
         raise ValueError(f"{len(starts)} '## Acceptance gate' headings (lines "
                          + ", ".join(str(i + 1) for i in starts) + ")")
-    out = []
-    for i in range(starts[0] + 1, len(lines)):
-        if not fenced[i] and re.match(r'#{1,2}[ \t]', lines[i]):
+    out, fence = [], ""
+    for line in lines[starts[0] + 1:]:
+        m = FENCE_RE.match(line)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
+                    and not line[m.end():].strip():
+                fence = ""
+        elif m:
+            fence = m.group(1)
+        elif re.match(r'#{1,2}[ \t]', line):
             break  # a '## ' line inside a fenced block is a bash comment, not a heading
-        out.append(lines[i])
+        out.append(line)
     return '\n'.join(out)
 
 
@@ -316,6 +317,18 @@ except ValueError as e:
     )
     sys.exit(1)
 if section is None:
+    near = [i + 1 for i, ln in enumerate(_lines(payload)) if NEAR_MISS_RE.match(ln)]
+    if near:
+        # Before 5.69.3 any depth matched. Passing such a task as "no gate"
+        # would turn a gate that used to fail into a silent pass.
+        print("gate: misplaced")
+        print(
+            f"gate_run: {task_id} — NOTHING WAS EXECUTED: an 'Acceptance gate' heading on "
+            f"line(s) {', '.join(map(str, near))} is not exactly '## Acceptance gate' at the "
+            "start of the line, so it is not the gate. Rewrite it as that heading.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
     nothing_ran("none", "the payload has no '## Acceptance gate' section")
 
 cmd = gate_command(section)
