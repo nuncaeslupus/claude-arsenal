@@ -412,6 +412,12 @@ def _markers(pr: dict[str, Any]) -> list[dict[str, str]]:
     return found
 
 
+# A same-login marker's `session=` is written by whoever posts it, and the
+# implementer can post it too: it records an agreement, it does not prove one
+# (#763). The verdict says so, so nobody reads it as a second login's review.
+SAME_LOGIN_ADVISORY = " — advisory: same-login marker, session is self-declared"
+
+
 def marker_state(pr: dict[str, Any], head: str, identity: str) -> tuple[str, str] | None:
     """(`clear` | `blocked` | `unresolvable`, detail) from the markers on `head`.
 
@@ -446,7 +452,7 @@ def marker_state(pr: dict[str, Any], head: str, identity: str) -> tuple[str, str
         if identity == "cold-subagent" and session:
             return "clear", (
                 f"adversarial review CLEAR on {_short(head)}, cleared via reviewer-identity "
-                f"cold-subagent (session {session})"
+                f"cold-subagent (session {session}){SAME_LOGIN_ADVISORY}"
             )
         if implementers is None:
             why = "the PR's commits could not be read for Claude-Session trailers"
@@ -460,7 +466,7 @@ def marker_state(pr: dict[str, Any], head: str, identity: str) -> tuple[str, str
             return "clear", (
                 f"adversarial review CLEAR on {_short(head)}, cleared via reviewer-identity "
                 f"distinct-session: session {session} is none of the {len(implementers)} "
-                f"implementer session(s)"
+                f"implementer session(s){SAME_LOGIN_ADVISORY}"
             )
         refusal = refusal or f"CLEAR on {_short(head)} from the author's login: {why} ({where})"
     return "unresolvable", refusal

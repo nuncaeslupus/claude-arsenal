@@ -26,6 +26,7 @@ Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 - **New setting `review.unreadable-threads`** (`allow` | `block`, default `allow`): on the REST channel (cloud sessions) review-thread resolution cannot be read. `allow` keeps today's behaviour and says so in the verdict; `block` holds the merge until the threads can be read.
 - **The low risk tier no longer takes in build, dependency, instruction or task files.** Low-tier globs now stay inside one path segment (`docs/*` no longer matches `docs/conf.py`), `*.txt` is gone from the defaults (so `requirements.txt` and `CMakeLists.txt` are not "docs"), and `CLAUDE.md`, `AGENTS.md`, `arsenal/**`, `claude-arsenal/**`, `.claude/**` and workflow files are never low.
 - **A tier set to `auto` now merges on CI alone, as the presets table says.** Before, `merge-policy = after-ci-and-review` still waited for a review on a low-tier PR under `solo-trust` or `solo-gated`.
+- **A reviewer marker from the PR author's own login is now labelled advisory.** Under `reviewer-identity = distinct-session` or `cold-subagent`, the verdict line adds `advisory: same-login marker, session is self-declared`, and `references/github-automation.md` explains why: the session value is written by whoever posts it. Use `distinct-login` or a human approval where the second reader must be provable.
 
 ## [5.69.6] - 2026-12-25
 
