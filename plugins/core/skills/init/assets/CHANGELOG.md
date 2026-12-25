@@ -21,6 +21,8 @@ wait under `## [Unreleased]` until the next release (`make release`).
 
 ## [Unreleased]
 
+- **Reader: notes on a paragraph and notes on a section now look the same.** A paragraph note took the document text's lighter weight; both are now regular weight.
+- **Reader: `--since` change marks are a thin bar in the left margin**, not a dot that read as a second bullet beside list items. The contents add "· changed" to a changed section instead of a dot.
 - **One way to update: `bash claude-arsenal/bin/check_update.sh`.** It fetches the newest release tag, runs that release's `init.py` on your repo and commits the result, the same locally, in cloud sessions and in CI. It no longer needs an `arsenal` remote or a git subtree, so session start now reports real updates instead of "INERT". `ARSENAL_UPSTREAM_CHECK=0` turns the check off.
 - **Subtree installs:** your subtree is no longer read. `check_update.sh` prints a `LEFTOVER SUBTREE` line with the one command that removes it.
 - **Smaller vendored tree:** `.claude/skills/init/` no longer carries a second copy of the bundle (about 100 files, 1.9 MB); it reads `claude-arsenal/`. The next refresh removes the copy.
