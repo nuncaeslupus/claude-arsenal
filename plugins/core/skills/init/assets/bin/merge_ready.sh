@@ -352,7 +352,7 @@ if not isinstance(statuses, list):
     record["checks"].append({"name": "commit statuses (unreadable)", "status": "queued",
                              "conclusion": None, "head_sha": head_sha})
 else:
-    # The merge gate's own status is this verdict, posted by
+    # The merge gate status is this same verdict, posted by
     # arsenal-merge-gate.yml (#773): counting it would make the verdict wait on itself.
     seen = {GATE_CONTEXT}
     for st in statuses:  # newest first: the first per context is current
