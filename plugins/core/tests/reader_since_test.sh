@@ -76,9 +76,15 @@ for(const f of process.argv.slice(2)){await p.goto('file://'+f);
 // #698: a block note's field is labelled by its own label.
 await p.goto('file://'+process.argv[2]);await p.click('.bn-btn');
 r.push(await p.evaluate(()=>{const t=document.querySelector('.bnote textarea');return t.labels.length;}));
+// A block note sits inside the serif body: it must not take the body's weight (reported three times).
+r.push(await p.evaluate(()=>{const w=s=>getComputedStyle(document.querySelector(s)).fontWeight;
+  return w('.bnote .note-ta')===w('.note:not(.bnote) .note-ta')&&w('.bnote .note-ta')==='400';}));
+// A change mark beside a list item is a bar, not a dot that reads as a second bullet.
+r.push(await p.evaluate(()=>{const c=getComputedStyle(document.querySelector('li.chg'),'::before');
+  return parseFloat(c.height)>parseFloat(c.width)*2;}));
 console.log(JSON.stringify(r));await b.close();})();
 JS
 )
-want='[{"chg":["The page while you write. Five marks can appear.","A new item.","Notes with a To do."],"secNew":["s-spec-3"],"secChg":["s-spec-1"]},{"chg":[],"secNew":[],"secChg":[]},1]'
+want='[{"chg":["The page while you write. Five marks can appear.","A new item.","Notes with a To do."],"secNew":["s-spec-3"],"secChg":["s-spec-1"]},{"chg":[],"secNew":[],"secChg":[]},1,true,true]'
 [[ "${out}" == "${want}" ]] || fail "marks differ: got ${out}, want ${want}"
 echo "PASS: --since marks exactly the new and changed blocks, none against its own source; block notes are labelled"

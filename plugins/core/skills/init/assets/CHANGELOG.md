@@ -26,6 +26,14 @@ wait under `## [Unreleased]` until the next release (`make release`).
 - **Smaller vendored tree:** `.claude/skills/init/` no longer carries a second copy of the bundle (about 100 files, 1.9 MB); it reads `claude-arsenal/`. The next refresh removes the copy.
 - **`skill-workshop` now checks skill size in tokens, not only lines.** `validate.py` warns when a `SKILL.md` body passes about 5,000 tokens (`body.tokens`) or a reference file about 10,000 (`references.tokens`). The line limits stay. A skill with few but very long lines used to pass unnoticed.
 
+## [5.73.1] - 2026-12-25
+
+- **Fixed**: a note on a paragraph now has the same weight as a note on a section; it
+  took the document body's lighter weight.
+- **Changed**: `--since` change marks are a thin bar in the left margin instead of a dot,
+  which beside a list item read as a second bullet; the contents say "changed" instead
+  of adding a dot to a bulleted line.
+
 ## [5.73.0] - 2026-12-25
 
 - **Fixed: `merge_ready.sh` failed to start under macOS's bash 3.2** in 5.72.0 (a quote inside a comment broke parsing).
