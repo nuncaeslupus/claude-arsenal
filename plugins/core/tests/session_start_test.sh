@@ -17,6 +17,7 @@ repo="$tmp/repo"; mkdir -p "$repo/sub" "$tmp/t" "$tmp/bin"
 cd "$repo" && git init -q . && ln -s "$ASSETS" claude-arsenal \
     && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 export ARSENAL_ISSUES_JSON="$tmp/t/arsenal-issues.json"
+export ARSENAL_UPSTREAM_CHECK=0  # no network: the update line is check_update_test.sh's job
 I="$tmp/t/arsenal-issues.json"; U="$tmp/t/arsenal-unfiled.json"; M="$tmp/t/arsenal-import.json"
 # python3's dir first: on CI git lives in /usr/bin beside an older system python3.
 BASEPATH="$(dirname "$(command -v python3)"):$(dirname "$(command -v git)"):$(dirname "$(command -v bash)"):/usr/bin:/bin"
@@ -32,7 +33,7 @@ grep -q 'session_start.sh --board' <<<"$out" || fail "rerun command not named"
 grep -q "$I" <<<"$out" || fail "ACTION does not name ARSENAL_ISSUES_JSON ($I): $out"
 [[ -e "$I" ]] && fail "none: last session's issue file left for --board to read"
 
-grep -q '^update: INERT (non-subtree install' <<<"$out" || fail "non-subtree INERT not shortened: $out"
+grep -q '^update: ' <<<"$out" || fail "update check line missing: $out"
 
 # The default board path is per repo, not one /tmp file every repo shares (#765).
 args=(); run -u ARSENAL_ISSUES_JSON PATH="$BASEPATH"
@@ -41,14 +42,6 @@ real_git="$(cd "$repo/.git" && pwd -P)"  # macOS: /var is /private/var
 grep -q "$real_git/arsenal-session/arsenal-issues.json" <<<"$out" \
     || fail "default ARSENAL_ISSUES_JSON is not under the repo's git dir: $out"
 grep -q '/tmp/arsenal-issues.json' <<<"$out" && fail "the shared /tmp default is still named: $out"
-
-# A subtree install with only its remote missing is also "INERT", but it is not
-# nothing-to-do: the fix (add the remote) must reach the session, not be collapsed.
-git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty \
-    -m $'Add claude-arsenal\n\ngit-subtree-dir: claude-arsenal\ngit-subtree-split: 0000000000000000000000000000000000000000'
-args=(); run PATH="$BASEPATH"
-grep -q 'non-subtree install; nothing to do' <<<"$out" && fail "subtree-without-remote collapsed to nothing-to-do: $out"
-grep -q 'IS a git subtree here' <<<"$out" || fail "subtree-without-remote hint lost: $out"
 
 # --- rest: a token the probe accepts (fake curl) still means the session fetches. ---
 cat >"$tmp/bin/curl" <<'EOF'

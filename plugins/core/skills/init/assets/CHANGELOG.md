@@ -21,6 +21,10 @@ wait under `## [Unreleased]` until the next release (`make release`).
 
 ## [Unreleased]
 
+- **One way to update: `bash claude-arsenal/bin/check_update.sh`.** It fetches the newest release tag, runs that release's `init.py` on your repo and commits the result, the same locally, in cloud sessions and in CI. It no longer needs an `arsenal` remote or a git subtree, so session start now reports real updates instead of "INERT". `ARSENAL_UPSTREAM_CHECK=0` turns the check off.
+- **Subtree installs:** your subtree is no longer read. `check_update.sh` prints a `LEFTOVER SUBTREE` line with the one command that removes it.
+- **Smaller vendored tree:** `.claude/skills/init/` no longer carries a second copy of the bundle (about 100 files, 1.9 MB); it reads `claude-arsenal/`. The next refresh removes the copy.
+
 ## [5.73.0] - 2026-12-25
 
 - **Fixed: `merge_ready.sh` failed to start under macOS's bash 3.2** in 5.72.0 (a quote inside a comment broke parsing).

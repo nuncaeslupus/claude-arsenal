@@ -65,7 +65,7 @@ wires the skill-edit gate into `.claude/settings.json`, and creates the
 
 The `#v…` pins the marketplace to a release tag. A tag is cut only for a merge
 whose CI went green, and it is what every other install route (`--branch` below,
-`check_update.sh` for a subtree) updates to; a marketplace added without a ref
+`check_update.sh`) updates to; a marketplace added without a ref
 follows the tip of `main` instead, which receives every merge, tagged or not.
 
 To move to a newer release, re-add the marketplace at its tag:
@@ -165,10 +165,16 @@ The meta-skill itself is a plugin, so it is CLI-only.
 
 ## 3. Updating
 
-Re-run `/init` (or the `init.py` line above at a newer tag) and commit. It
-refreshes the vendored skills and the `claude-arsenal/` bundle, prunes skills
-the new version no longer ships, and never touches `arsenal/` — your tasks,
-specs, plans and config.
+```bash
+bash claude-arsenal/bin/check_update.sh
+```
+
+It fetches the newest release tag, runs that release's `init.py` against the
+project and commits the result. It refreshes the vendored skills and the
+`claude-arsenal/` bundle, prunes skills the new version no longer ships, and
+never touches `arsenal/`: your tasks, specs, plans and config. Every session
+start runs it with `--check-only` and tells you when one is available. This is
+the one update route however the project was first set up (`docs/UPDATE.md`).
 
 On the CLI, `/plugin update claude-arsenal` refreshes the plugin that gives
 you `/init` itself. That is a separate thing from what your project ships, and
