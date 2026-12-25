@@ -173,7 +173,7 @@ rm -f "${FAKE_PUT}"
 echo "# t" > "${repo}/CLAUDE.md"
 printf 'lint:\n\ttrue\ntest:\n\ttrue\n' > "${repo}/Makefile"
 mkdir -p "${repo}/.github/workflows"; printf 'on: pull_request\n' > "${repo}/.github/workflows/ci.yml"
-out=$(python3 "${INIT_PY}" --repo-path "${repo}" --bundle-dir "${BUNDLE_DIR}" --profile minimal 2>&1) \
+out=$(python3 "${INIT_PY}" --repo-path "${repo}" --bundle-dir "${BUNDLE_DIR}" --profile minimal --interview-declined 2>&1) \
     || fail "init failed: ${out}"
 grep -q '^branch-protection = "applied"' "${repo}/arsenal/config.toml" || fail "outcome not recorded"
 [[ -e "${FAKE_PUT}" ]] || fail "init did not apply protection"
@@ -222,7 +222,7 @@ empty="${tmp}/empty"; mkdir -p "${empty}/.github/workflows"; git -C "${empty}" i
 git -C "${empty}" remote add origin https://github.com/o/r.git
 printf 'on: pull_request\n' > "${empty}/.github/workflows/ci.yml"
 out=$(FAKE_PROTECTION=nobranch FAKE_PRIVATE=false python3 "${INIT_PY}" --repo-path "${empty}" \
-    --bundle-dir "${BUNDLE_DIR}" --profile minimal 2>&1) || fail "init on an empty repo failed: ${out}"
+    --bundle-dir "${BUNDLE_DIR}" --profile minimal --interview-declined 2>&1) || fail "init on an empty repo failed: ${out}"
 ! grep -q '^branch-protection = ' "${empty}/arsenal/config.toml" \
     || fail "a skipped outcome was recorded: $(grep branch-protection "${empty}/arsenal/config.toml")"
 [[ "${out}" != *"private repo"* ]] || fail "a skipped outcome was read as a private repo: ${out}"

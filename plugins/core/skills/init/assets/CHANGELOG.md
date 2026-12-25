@@ -18,6 +18,11 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.71.0] - 2026-12-25
+
+- **The README badge is now opt-in.** A fresh `/init` no longer edits `README.md`. The setup interview asks (question 8), and `--attribution` adds the badge. Hosts that already recorded `attribution = true` keep their badge; nothing changes on re-vendor.
+- **Branch protection waits for the setup interview.** A first install no longer changes GitHub settings before anyone is asked. The interview now asks (question 7, default yes); answering or declining it applies protection as before, and `--no-branch-protection` still opts out at once. Hosts that already recorded a `branch-protection` outcome are unaffected.
+
 ## [5.70.0] - 2026-12-25
 
 - **Merge checks no longer read "every check skipped" as green CI.** `pr_audit.py` now needs at least one check that succeeded on the head. Skipped and neutral jobs alone (such as the queue workflow's, which appear on every PR) now read as no CI, not a pass.
