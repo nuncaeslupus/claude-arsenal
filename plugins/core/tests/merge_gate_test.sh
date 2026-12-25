@@ -36,7 +36,7 @@ run "$repo" >/dev/null
 grep -q 'workflows: \["ci", "lint", "arsenal queue"\]' "$gate" || fail "a new CI workflow was not followed: $(grep workflows: "$gate")"
 
 # A copy without the marker is the user's: left alone.
-sed -i '1d' "$gate"; before=$(cat "$gate")
+tail -n +2 "$gate" > "$gate.tmp" && mv "$gate.tmp" "$gate"; before=$(cat "$gate")
 printf 'name: test\non: pull_request\n' > "$repo/.github/workflows/test.yml"
 run "$repo" >/dev/null
 [[ "$(cat "$gate")" == "$before" ]] || fail "an edited gate (no marker) was overwritten"

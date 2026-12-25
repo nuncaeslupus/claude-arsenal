@@ -21,6 +21,9 @@ wait under `## [Unreleased]` until the next release (`make release`).
 
 ## [Unreleased]
 
+## [5.73.0] - 2026-12-25
+
+- **Fixed: `merge_ready.sh` failed to start under macOS's bash 3.2** in 5.72.0 (a quote inside a comment broke parsing).
 - **Claims mark their issue by themselves.** A `claim_task.sh` win now adds `arsenal:claimed`, assigns the token's user and comments the session id; `bin/mark_claim.sh release <id>` frees a task you stop working on. Sessions no longer do these steps by hand.
 - **Releases now come as a weekly train.** Changes collect under `## [Unreleased]` upstream and ship together, so a consumer gets about one update a week instead of several a day. Urgent fixes still ship at once.
 
