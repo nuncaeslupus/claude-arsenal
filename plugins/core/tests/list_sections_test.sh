@@ -79,7 +79,7 @@ echo "PASS: --section NAME — per-skill detail for an absent section"
 # --- degraded mode: a bundle that predates the shipped map ------------------
 repo3="$tmp/old"; mkdir -p "$repo3"
 python3 "$init_py" --repo-path "$repo3" --profile general >/dev/null 2>&1
-rm -f "$repo3/.claude/skills/init/assets/sections.json"
+rm -f "$repo3/claude-arsenal/sections.json"
 out3="$(python3 "$repo3/.claude/skills/init/scripts/init.py" --repo-path "$repo3" --list-sections 2>&1)" \
     || fail "degraded mode exited non-zero; a missing manifest must not break a protocol step"
 grep -q "predates the shipped map" <<<"$out3" \

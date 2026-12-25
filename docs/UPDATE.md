@@ -1,23 +1,20 @@
 # Updating claude-arsenal
 
-Updating the CLI plugin rewrites the marketplace cache — by re-adding the
-marketplace at the new release tag (`docs/INSTALL.md`), or with `/plugin update
-claude-arsenal` for a marketplace added without a ref. This
-page tells you which files survive that rewrite, which get
-overwritten, and how to customise a vendored skill without losing your
-edits on the next update.
+An update re-runs a newer release's `init.py` against your project. This page
+tells you how that happens, which files survive it, which get overwritten, and
+how to customise a vendored skill without losing your edits on the next update.
 
 ---
 
 ## What's new in a given version
 
 You don't have to go hunting for this. `/init`'s upgrade banner (and
-`check_update.sh`, for a subtree install) prints every changelog entry
+`check_update.sh`) prints every changelog entry
 between your installed version and the version you're updating to,
 automatically, every time you update — new skills, new flags, new options,
 breaking changes. The session-start protocol already runs `init.py --silent`
-every session, so the banner shows up on the first session after a plugin
-update even if you never run `/init` by hand.
+every session, so the banner shows up on the first session after an update
+even if you never run `/init` by hand.
 
 The entries themselves live in
 `plugins/core/skills/init/assets/CHANGELOG.md` inside the marketplace repo,
@@ -47,44 +44,37 @@ the PR — what is lost is the cleanup that happens when no session is running.
 
 ---
 
-## Which install do you have?
+## How updates work
 
-Three installs exist and they update by different routes, so the first question
-is which one you are looking at. One command splits them in two:
+There is one install mode (since #776): the bundle in `claude-arsenal/` and the
+skills in `.claude/skills/` are written by a release's `init.py`, pinned to that
+release's tag. Whether the first `/init` came from the CLI plugin or from a
+clone, an update is the same:
 
 ```bash
-git log --basic-regexp --grep='git-subtree-dir: claude-arsenal\(/\)\?$' \
-    --max-count=1 --format=%H | grep -q . && echo subtree || echo non-subtree
+bash claude-arsenal/bin/check_update.sh              # newest tag → its init.py → one commit
+bash claude-arsenal/bin/check_update.sh --check-only # report only (what session start runs)
 ```
 
-That is the same test `check_update.sh` makes (`_is_subtree`), down to
-`--basic-regexp` — a consumer with `grep.patternType=fixed` in their git config
-would otherwise match nothing and see every subtree report as a non-subtree one.
+It shallow-clones the newest `v*` tag of upstream into a temp dir, runs that
+release's `init.py --repo-path .`, and commits what it wrote as `chore: update
+claude-arsenal to v<version>`. It needs no git remote, no subtree and no plugin,
+so it works the same locally, in a cloud session and in CI. It never downgrades,
+skips a tree with uncommitted changes, and reports an upstream release that was
+merged but never tagged rather than calling you current.
 
-Git cannot tell the two non-subtree installs apart, because they leave the same
-history; what separates them is whether the machine has the marketplace plugin.
+Upstream is the first of: `ARSENAL_UPSTREAM_URL`, an `arsenal` git remote, the
+`# source:` line `init.py` records in `claude-arsenal/.arsenal-manifest`, the
+public marketplace. `ARSENAL_UPSTREAM_CHECK=0` turns the network check off.
 
-| | **Plugin install** (the common one) | **Clone-based install** | **Subtree install** |
-|---|---|---|---|
-| How it got here | `/init`, from the marketplace plugin | `init.py` run from a clone of upstream (`docs/INSTALL.md`) — the cloud-only, CI and fresh-container route | `git subtree add --prefix=claude-arsenal` |
-| Tell-tale | no `arsenal` remote, no subtree merge, and `/plugin` lists `claude-arsenal` | the same git state, but no plugin installed | a subtree merge in the history |
-| How you update | re-add the marketplace at the newer `#v…` tag (or `/plugin update claude-arsenal` if it was added without a ref), then `/arsenal-init` | re-clone upstream at the newer tag and run its `init.py --repo-path .` | `check_update.sh`, then a subtree merge |
-| `check_update.sh --check-only` | **INERT — and that is correct.** It reports drift for subtree installs only. Nothing to act on. | **INERT — and that is correct.** Same reason. | reports drift against the newest tag |
+**Coming from a subtree install.** A repo that vendored upstream with `git
+subtree add` keeps that tree in its history, unread. `check_update.sh` prints a
+`LEFTOVER SUBTREE` line with the one command that removes it, until it is gone.
+Nothing else changes: the bundle the subtree's `init.py` assembled is the same
+bundle this route updates.
 
-The two non-subtree rows are what trips people up. `check_update.sh` runs on
-every session (session-start step 0a) and, finding no remote and no subtree,
-says the bundle "cannot be updated by merge" — which is true, and reads like a
-fault. It is not: neither install was ever going to update by merge. Re-run
-`init.py` by whichever of the two routes you have and the bundle is current.
-
-Do not read that message as "you must install the plugin". A clone-based
-install has no plugin to update, and telling one to run `/plugin update` sends
-it after something that does not exist there.
-
-Adding `git remote add arsenal <marketplace-url>` to a plugin install is
-optional. It upgrades that message from inert to a real version comparison,
-which is useful — but a remote is local git config, so every clone needs it
-added again, and it still cannot merge anything without a subtree.
+The CLI plugin, if you have it, is only a shortcut for the first `/init` (and
+`/arsenal-init`). Updating it does not update your project; `check_update.sh` does.
 
 ---
 
@@ -171,22 +161,16 @@ A breach prints `OVER cap by N chars` and a hint to `/plugin disable
 
 ## Upgrading
 
-Re-run `/arsenal-init` and commit. One command refreshes everything upstream owns:
+Run the update and push its commit:
 
 ```bash
-/arsenal-init              # or: python3 <clone>/plugins/core/skills/init/scripts/init.py --repo-path .
-git add .claude claude-arsenal .github && git commit -m "chore: update claude-arsenal"
+bash claude-arsenal/bin/check_update.sh
 ```
 
 It re-copies the skills into `.claude/skills/`, prunes any the new version no
 longer ships, and refreshes `claude-arsenal/` (`AGENTS.md`, `references/`,
-`bin/`, `scripts/`). It never writes into `arsenal/` — your tasks, specs,
-plans, config and session state are yours and no upgrade touches them.
-
-On the CLI, `/plugin update claude-arsenal` refreshes the plugin that gives you
-`/init` itself. That is a different thing from what your project ships:
-updating one does not update the other, and it is the project commit that every
-session actually loads.
+`bin/`, `scripts/`). It never writes into `arsenal/`: your tasks, specs, plans,
+config and session state are yours and no upgrade touches them.
 
 > **Before v2.0.0** the skills were vendored by a separate `vendor-skills.sh`
 > step, and v1.0.0–v1.1.0 additionally declared the plugins in the host repo's
@@ -227,8 +211,8 @@ git ls-remote --refs --tags https://github.com/nuncaeslupus/claude-arsenal.git '
   | sed 's|.*refs/tags/||' | sort -V | tail -1
 ```
 
-`check_update.sh` is the automated counterpart, but it is **inert unless the
-consumer added an `arsenal` git remote**, which most have no reason to do.
+`check_update.sh` is the automated counterpart: it always compares against the
+newest tag.
 
 **A local edit to `claude-arsenal/bin/` is reverted by the next `init.py`.**
 "Only overwrites stale scripts" reads like a safety guarantee, and for your
@@ -247,82 +231,23 @@ committed to the consumer's own tree.
 
 ## Rolling back
 
-Whether you can roll back at all depends on which install you have — the table
-under *Which install do you have?* splits them. **All three can pin a ref; the plugin
-install does only when its marketplace was added with a `#v…` tag.**
-
-**Clone-based install.** Re-clone upstream at the older tag and re-run its
-installer against your project — the same command as a forward update, with
-`--branch` pointing backwards:
+Run an older release's installer against your project: the same route as an
+update, with the tag pointing backwards.
 
 ```bash
 git clone --depth 1 --branch v4.12.0 \
     https://github.com/nuncaeslupus/claude-arsenal.git /tmp/arsenal-rollback
-python3 /tmp/arsenal-rollback/plugins/core/skills/init/scripts/init.py --repo-path .
+python3 /tmp/arsenal-rollback/plugins/core/skills/init/scripts/init.py --repo-path . --allow-downgrade
+git add -A .claude/skills claude-arsenal .github/workflows && git commit -m "chore: roll claude-arsenal back to v4.12.0"
 ```
 
-**Subtree install.** Both halves of the install are in your own history, so
-this is a path restore and nothing more — no merge to unpick, no script to run.
-Restore them together:
-
-```bash
-git log --oneline -- claude-arsenal | head   # pick the commit before the bad update
-git checkout <sha> -- claude-arsenal .claude/skills
-git commit -m "chore: roll claude-arsenal back to v4.12.0"
-```
-
-**Both paths, not just `claude-arsenal/`.** The subtree carries the bundle —
-`AGENTS.md`, `bin/`, `scripts/`, `workflows/` — and nothing else; the skills a
-session loads were vendored into `.claude/skills/` and are versioned there. Re-running
-`init.py` will not fix a half-restore either: a vendored `init.py` vendors *from*
-`.claude/skills/`, so pointed at itself it is a no-op.
-
-If you keep a fork of a vendored skill under `.claude/skills/` (§ *Customising a
-vendored skill*), name the vendored subdirectories instead of the whole tree —
-the restore does not know which ones are yours.
-
-Reverting the merge commit works too, but `check_update.sh` merges with
-`--squash`, so the history holds a squash commit *and* a merge of it and
-`git revert -m 1` fails on the wrong one. The path restore sidesteps that.
+Or restore both trees from history, since every update is one commit:
+`git checkout <sha> -- claude-arsenal .claude/skills`. Restore them together:
+the skills a session loads live in `.claude/skills/`, not in the bundle.
 
 `check_update.sh` will offer the newest tag again on the next session. That is
-correct — it compares against the newest tag, not against what you chose — and
-it is your cue to pin deliberately rather than merge on sight.
-
-**Plugin install, pinned to a tag.** Re-add the marketplace at the older tag
-and re-vendor:
-
-```bash
-claude plugin marketplace remove claude-arsenal
-claude plugin marketplace add https://github.com/nuncaeslupus/claude-arsenal.git#v4.12.0
-claude plugin install core@claude-arsenal   # then /arsenal-init in the project
-```
-
-**Plugin install added without a ref.** `/plugin update` fetches the tip of
-`main`, and so does re-adding the marketplace without a ref: both rebuild the
-cache from the same commit. Re-add it with a `#v…` tag as above. Otherwise, in
-order:
-
-1. **Check the cache for the tag.** The cache is a git clone, so if the tag is
-   there you can sit on the old bundle until the next update:
-
-   ```bash
-   cd ~/.claude/plugins/cache/claude-arsenal
-   git tag -l 'v*' | tail -5          # a shallow clone may list none
-   git checkout v4.12.0               # then re-run /init to re-vendor
-   ```
-
-   This is a stopgap, not a pin: the next `/plugin update` wipes the cache and
-   takes the checkout with it.
-
-2. **Move to the clone-based install**, which takes `--branch` and therefore
-   rolls back properly. `docs/INSTALL.md` has the route; it is the same one CI
-   and fresh containers use.
-
-3. **File an issue** against `nuncaeslupus/claude-arsenal` with the commit SHA
-   the cache holds (`git -C ~/.claude/plugins/cache/claude-arsenal rev-parse
-   HEAD`) and the version you were on before. A bad release is worth a fix
-   forward, which every install gets on its normal update route.
+correct (it compares against the newest tag, not against what you chose) and it
+is your cue to pin deliberately rather than update on sight.
 
 ---
 

@@ -32,7 +32,7 @@ grep -q 'session_start.sh --board' <<<"$out" || fail "rerun command not named"
 grep -q "$I" <<<"$out" || fail "ACTION does not name ARSENAL_ISSUES_JSON ($I): $out"
 [[ -e "$I" ]] && fail "none: last session's issue file left for --board to read"
 
-grep -q '^update: INERT (non-subtree install' <<<"$out" || fail "non-subtree INERT not shortened: $out"
+grep -q '^update: claude-arsenal: v' <<<"$out" || fail "update check line missing: $out"
 
 # The default board path is per repo, not one /tmp file every repo shares (#765).
 args=(); run -u ARSENAL_ISSUES_JSON PATH="$BASEPATH"
@@ -41,14 +41,6 @@ real_git="$(cd "$repo/.git" && pwd -P)"  # macOS: /var is /private/var
 grep -q "$real_git/arsenal-session/arsenal-issues.json" <<<"$out" \
     || fail "default ARSENAL_ISSUES_JSON is not under the repo's git dir: $out"
 grep -q '/tmp/arsenal-issues.json' <<<"$out" && fail "the shared /tmp default is still named: $out"
-
-# A subtree install with only its remote missing is also "INERT", but it is not
-# nothing-to-do: the fix (add the remote) must reach the session, not be collapsed.
-git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty \
-    -m $'Add claude-arsenal\n\ngit-subtree-dir: claude-arsenal\ngit-subtree-split: 0000000000000000000000000000000000000000'
-args=(); run PATH="$BASEPATH"
-grep -q 'non-subtree install; nothing to do' <<<"$out" && fail "subtree-without-remote collapsed to nothing-to-do: $out"
-grep -q 'IS a git subtree here' <<<"$out" || fail "subtree-without-remote hint lost: $out"
 
 # --- rest: a token the probe accepts (fake curl) still means the session fetches. ---
 cat >"$tmp/bin/curl" <<'EOF'

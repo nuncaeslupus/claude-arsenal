@@ -131,10 +131,10 @@ grep -q '^bin/merge_ready.sh$' "${manifest}" \
 pass "the provenance line is a comment, not a path entry"
 
 # And the message a consumer reads at the moment they need it names the URL.
-report="$(cd "${tmp}/repo" && bash claude-arsenal/bin/check_update.sh 2>&1)"
+report="$(cd "${tmp}/repo" && ARSENAL_UPSTREAM_CHECK=0 bash claude-arsenal/bin/check_update.sh 2>&1)"
 grep -q -- "${url}" <<<"${report}" \
-    || fail "the INERT report still says <marketplace-url>: ${report}"
-pass "check_update.sh's INERT report names the recorded upstream"
+    || fail "the update report does not name the recorded upstream: ${report}"
+pass "check_update.sh's report names the recorded upstream"
 
 # The session-start refresh runs the copy vendored INTO the host, where
 # `git -C` answers with the host's own origin. That must not overwrite the
