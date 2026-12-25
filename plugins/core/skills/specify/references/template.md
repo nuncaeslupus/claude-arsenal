@@ -7,7 +7,7 @@
 
 **Date**: YYYY-MM-DD
 **Ticket / PR**: <id>
-**Author**: <name>
+**Author**: <role, e.g. Claude or the owner; never a personal name>
 **Revision**: 1
 **Status**: draft
 **Revision log**:

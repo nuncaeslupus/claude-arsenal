@@ -22,6 +22,8 @@ them. `claude-arsenal/` is the vendored bundle and never moves.
   `ask-when-blocked` (default), `autonomous` (never wait on the user for reversible work).
 - **Reports lead with the outcome.** Add sections (done / not done / questions / next) only
   when they have content, and keep the whole report short.
+- **Keep people's names out of files.** Never write the owner's or anyone's personal name
+  into a file, commit message, issue or PR; write "the owner" or "the user" instead.
 - **Keep big output out of context.** Run tests, builds and installs through
   `bash claude-arsenal/bin/quiet_run.sh <label> -- <cmd>` (summary + log path, exit kept);
   read large files via `outline.sh`, `grep -n`, `sed -n` ranges or `jq` paths, not whole.
