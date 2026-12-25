@@ -96,14 +96,21 @@ grep -q "uncommitted changes; skipping" <<<"${out}" || fail "dirty tree not skip
 [[ "$(tr -d '[:space:]' < claude-arsenal/.bundle-version)" == "${v1}" ]] || fail "dirty tree was updated"
 git commit -q -m readme
 
-# --- Update: new version everywhere, one commit, clean tree.
+# --- Update: new version everywhere, one commit; a draft skill nobody committed
+#     stays out of it, and no .github/workflows/ does not stop new files landing.
+rm -rf .github/workflows
+git commit -q -am "no workflows" || true
+mkdir -p .claude/skills/my-draft && echo draft > .claude/skills/my-draft/SKILL.md
 before="$(git rev-parse HEAD)"
 out="$(bash "${CHECK}" 2>&1)"
 grep -q "updated to v${v2}" <<<"${out}" || fail "update did not report success: ${out}"
 [[ "$(tr -d '[:space:]' < claude-arsenal/.bundle-version)" == "${v2}" ]] || fail "bundle not at v${v2}"
 [[ "$(git rev-list --count "${before}..HEAD")" == 1 ]] || fail "update did not make exactly one commit"
 [[ "$(git log -1 --format=%s)" == "chore: update claude-arsenal to v${v2}" ]] || fail "wrong commit subject"
-[[ -z "$(git status --porcelain)" ]] || fail "update left the tree dirty: $(git status --porcelain)"
+[[ "$(git status --porcelain)" == "?? .claude/skills/my-draft/" ]] \
+    || fail "update left other than the draft uncommitted: $(git status --porcelain)"
+git show --stat HEAD | grep -q my-draft && fail "the update committed an untracked draft"
+rm -rf .claude/skills/my-draft
 [[ -d .claude/skills/init/assets ]] && fail "update re-vendored init's assets/"
 grep -q "v${v2} — current" <<<"$(bash "${CHECK}" 2>&1)" || fail "not current after the update"
 
@@ -120,6 +127,10 @@ grep -q "AHEAD of the newest tag" <<<"${out}" || fail "ahead install not reporte
 [[ "$(tr -d '[:space:]' < claude-arsenal/.bundle-version)" == "99.0.0" ]] || fail "downgraded"
 git reset -q --hard HEAD~1
 
+# --- A token in the URL is never printed.
+out="$(ARSENAL_UPSTREAM_URL="https://user:s3cret@127.0.0.1:9/x.git" bash "${CHECK}" 2>&1)"
+grep -q s3cret <<<"${out}" && fail "the URL's token was printed: ${out}"
+
 # --- Unreachable upstream and the off switch.
 out="$(ARSENAL_UPSTREAM_URL="file://${tmp}/missing" bash "${CHECK}" 2>&1)"
 grep -q "could not read version tags" <<<"${out}" || fail "unreachable upstream not reported: ${out}"
@@ -127,12 +138,16 @@ out="$(ARSENAL_UPSTREAM_CHECK=0 bash "${CHECK}" 2>&1)"
 grep -q "update check off" <<<"${out}" || fail "ARSENAL_UPSTREAM_CHECK=0 not honoured: ${out}"
 
 # --- Leftover subtree, vendored whole elsewhere: told to remove it, once done silent.
-mkdir -p vendor/claude-arsenal/.claude-plugin
+mkdir -p vendor/claude-arsenal/.claude-plugin vendor/claude-arsenal/plugins/core/skills/init/scripts vendor/other/.claude-plugin
 echo '{}' > vendor/claude-arsenal/.claude-plugin/marketplace.json
+echo '#' > vendor/claude-arsenal/plugins/core/skills/init/scripts/init.py
+echo '{}' > vendor/other/.claude-plugin/marketplace.json
 git add -A
 git commit -q -m "Squashed 'vendor/claude-arsenal/' content" -m "git-subtree-dir: vendor/claude-arsenal"
+git commit -q --allow-empty -m "Squashed 'vendor/other/' content" -m "git-subtree-dir: vendor/other"
 out="$(ARSENAL_UPSTREAM_CHECK=0 bash "${CHECK}" 2>&1)"
-grep -q "LEFTOVER SUBTREE.*git rm -r -q vendor/claude-arsenal" <<<"${out}" || fail "leftover subtree not reported: ${out}"
+grep -q "LEFTOVER SUBTREE.*git rm -r -q vendor/claude-arsenal" <<<"${out}" || fail "older leftover subtree not reported: ${out}"
+grep -q "vendor/other" <<<"${out}" && fail "another marketplace's subtree was flagged: ${out}"
 git rm -r -q vendor/claude-arsenal
 git commit -q -m "drop subtree"
 out="$(ARSENAL_UPSTREAM_CHECK=0 bash "${CHECK}" 2>&1)"

@@ -572,7 +572,9 @@ def _bundle_source_url(bundle: Path, target: Path) -> str | None:
         return text if out.returncode == 0 and text else None
 
     def _origin(repo: Path) -> str | None:
-        return _git(repo, "remote", "get-url", "origin")
+        url = _git(repo, "remote", "get-url", "origin")
+        # The manifest is committed: never record a token from `https://user:tok@host`.
+        return re.sub(r"^([a-z+]+://)[^/@]*@", r"\1", url) if url else None
 
     top = _git(bundle, "rev-parse", "--show-toplevel")
     if (
@@ -3051,12 +3053,23 @@ def uninstall(repo_path: Path, bundle_override: Path | None = None, apply: bool 
                 f"differ between the two are kept; run {theirs}'s init.py to remove them too"
             )
         owned = _read_manifest(arsenal) or set(_bundle_files(bundle))
+        # From the vendored copy the bundle IS claude-arsenal/, so a file can only
+        # be checked against git, as the skills below are.
+        self_bundle = bundle.resolve() == arsenal.resolve()
+        if self_bundle:
+            keep.append(
+                "note: running from the vendored copy, so bundle files are checked against "
+                "git (uncommitted changes are kept); a committed edit is not detected. Run "
+                "a release's init.py to compare against what it ships"
+            )
         for path in sorted(p for p in arsenal.rglob("*") if p.is_file()):
             name = path.relative_to(arsenal).as_posix()
             src = bundle / name
-            if name == _MANIFEST or (
-                name in owned and src.is_file() and _content_sha(src) == _content_sha(path)
-            ):
+            if self_bundle:
+                unchanged = not _locally_modified(path)
+            else:
+                unchanged = src.is_file() and _content_sha(src) == _content_sha(path)
+            if name == _MANIFEST or (name in owned and unchanged):
                 remove.append((rel(path), path.unlink))
             elif name in owned:
                 keep.append(f"{rel(path)} (differs from what init wrote)")

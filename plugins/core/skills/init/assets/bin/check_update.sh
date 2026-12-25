@@ -66,6 +66,11 @@ _upstream_url() {
     printf '%s' "${url:-${DEFAULT_URL}}"
 }
 URL="$(_upstream_url)"
+# What is printed: a token in `https://user:token@host` stays out of session logs.
+SHOWN_URL="$(printf '%s' "${URL}" | sed -E 's#^([a-z+]+://)[^/@]*@#\1#')"
+# Session start runs this every time: never stop to ask for a password or host key.
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"
 
 # Print one file of upstream at `ref`, or nothing. A bare temp repo fetched at
 # depth 1, so it costs one ref's tree, not the history.
@@ -132,18 +137,19 @@ _report_untagged_upstream() {
     _warn "  Fix upstream by tagging that commit (\`make tag\` on main in the marketplace repo), then re-run this check."
 }
 
-# A subtree vendored before #776. Its files stay in the tree, unread, until removed.
+# A whole-repo subtree of upstream vendored before #776 (the layout that set
+# ARSENAL_BUNDLE_DIR apart from the prefix). Nothing reads it any more. A subtree
+# AT claude-arsenal/ held the bundle itself, which init.py now maintains, so it
+# needs nothing. Every subtree in the history is checked, not only the newest.
 _report_leftover_subtree() {
     local dir
-    dir="$(git log --basic-regexp --grep='^git-subtree-dir: ' --max-count=1 --format=%B 2>/dev/null \
-        | sed -n 's/^git-subtree-dir: //p' | head -1 | sed 's:/*$::' || true)"
-    [[ -n "${dir}" && -f "${dir}/.claude-plugin/marketplace.json" ]] || return 0
-    if [[ "${dir}" == "${BUNDLE_DIR}" ]]; then
-        _warn "LEFTOVER SUBTREE — ${dir}/ still holds the whole upstream repo from a subtree install. Updates now come from release tags through init.py, so only the files listed in ${dir}/.arsenal-manifest are read. Remove the rest once:"
-        _warn "  git ls-files ${dir} | grep -vxF -f <(sed -e '/^#/d' -e 's:^:${dir}/:' ${dir}/.arsenal-manifest; echo ${dir}/.arsenal-manifest) | xargs git rm -q --"
-    else
-        _warn "LEFTOVER SUBTREE — ${dir}/ is a subtree of the upstream repo that nothing reads any more: updates now come from release tags through init.py. Remove it once: git rm -r -q ${dir}"
-    fi
+    git log --basic-regexp --grep='^git-subtree-dir: ' --format=%B 2>/dev/null \
+        | sed -n 's/^git-subtree-dir: //p' | sed 's:/*$::' | sort -u \
+        | while IFS= read -r dir; do
+            [[ -n "${dir}" && "${dir}" != "${BUNDLE_DIR}" ]] || continue
+            [[ -f "${dir}/.claude-plugin/marketplace.json" && -f "${dir}/${INIT_PATH}" ]] || continue
+            _warn "LEFTOVER SUBTREE — ${dir}/ is a subtree of the claude-arsenal repo that nothing reads any more: updates now come from release tags through init.py. Remove it once: git rm -r -q ${dir}"
+        done || true
 }
 
 _report_leftover_subtree
@@ -151,7 +157,7 @@ _report_leftover_subtree
 installed="$(tr -d '[:space:]' < "${VERSION_FILE}" 2>/dev/null || echo "0.0.0")"
 
 if [[ "${ARSENAL_UPSTREAM_CHECK:-1}" == "0" ]]; then
-    echo "claude-arsenal: v${installed} — update check off (ARSENAL_UPSTREAM_CHECK=0); upstream is ${URL}."
+    echo "claude-arsenal: v${installed} — update check off (ARSENAL_UPSTREAM_CHECK=0); upstream is ${SHOWN_URL}."
     exit 0
 fi
 
@@ -170,7 +176,7 @@ if vs:
 " 2>/dev/null || true)"
 
 if [[ -z "${latest}" ]]; then
-    _warn "could not read version tags from ${URL} (offline, or no tags yet) — installed v${installed}, nothing compared."
+    _warn "could not read version tags from ${SHOWN_URL} (offline, or no tags yet) — installed v${installed}, nothing compared."
     _report_untagged_upstream "${installed}" ""
     exit 0
 fi
@@ -185,7 +191,7 @@ if ! _semver_gt "${latest}" "${installed}"; then
     exit 0
 fi
 
-_manual_hint="git clone --depth 1 --branch v${latest} ${URL} /tmp/arsenal-v${latest} && python3 /tmp/arsenal-v${latest}/${INIT_PATH} --repo-path ."
+_manual_hint="git clone --depth 1 --branch v${latest} ${SHOWN_URL} /tmp/arsenal-v${latest} && python3 /tmp/arsenal-v${latest}/${INIT_PATH} --repo-path ."
 
 if [[ ${CHECK_ONLY} -eq 1 ]]; then
     echo "claude-arsenal: installed=v${installed}, latest=v${latest} — UPDATE AVAILABLE"
@@ -206,8 +212,12 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
+OWNED_TREES=".claude/skills ${BUNDLE_DIR} .github/workflows"
+# shellcheck disable=SC2086  # OWNED_TREES is a fixed list of plain paths
+git -c core.quotePath=false ls-files --others --exclude-standard -- ${OWNED_TREES} 2>/dev/null \
+    | sort > "${tmp}/before" || true
 if ! git -c advice.detachedHead=false clone -q --depth 1 --branch "v${latest}" "${URL}" "${tmp}/src" 2>&1; then
-    _warn "could not fetch v${latest} from ${URL}; run manually: ${_manual_hint}"
+    _warn "could not fetch v${latest} from ${SHOWN_URL}; run manually: ${_manual_hint}"
     exit 0
 fi
 if ! python3 "${tmp}/src/${INIT_PATH}" --repo-path . --silent; then
@@ -221,10 +231,16 @@ if [[ "${now_installed}" != "${latest}" ]]; then
     exit 0
 fi
 
-# What init.py owns: tracked files it changed, plus anything new it wrote under
-# the trees it vendors. Untracked files elsewhere (arsenal/ drafts) stay out.
+# What init.py owns: tracked files it changed, plus files it created under the
+# trees it vendors. A file that was already untracked there before the run is
+# someone's draft, not ours, and stays out of the commit.
 git add -u
-git add -A -- .claude/skills "${BUNDLE_DIR}" .github/workflows 2>/dev/null || true
+# shellcheck disable=SC2086
+git -c core.quotePath=false ls-files --others --exclude-standard -- ${OWNED_TREES} 2>/dev/null \
+    | sort > "${tmp}/after" || true
+while IFS= read -r f; do
+    if [[ -n "${f}" ]]; then git add -- "${f}"; fi
+done < <(comm -13 "${tmp}/before" "${tmp}/after")
 if git diff --cached --quiet; then
     echo "claude-arsenal: updated to v${latest} (nothing to commit)"
 elif git commit -q -m "chore: update claude-arsenal to v${latest}"; then

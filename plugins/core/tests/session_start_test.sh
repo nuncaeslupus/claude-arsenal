@@ -17,6 +17,7 @@ repo="$tmp/repo"; mkdir -p "$repo/sub" "$tmp/t" "$tmp/bin"
 cd "$repo" && git init -q . && ln -s "$ASSETS" claude-arsenal \
     && git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 export ARSENAL_ISSUES_JSON="$tmp/t/arsenal-issues.json"
+export ARSENAL_UPSTREAM_CHECK=0  # no network: the update line is check_update_test.sh's job
 I="$tmp/t/arsenal-issues.json"; U="$tmp/t/arsenal-unfiled.json"; M="$tmp/t/arsenal-import.json"
 # python3's dir first: on CI git lives in /usr/bin beside an older system python3.
 BASEPATH="$(dirname "$(command -v python3)"):$(dirname "$(command -v git)"):$(dirname "$(command -v bash)"):/usr/bin:/bin"
@@ -32,7 +33,7 @@ grep -q 'session_start.sh --board' <<<"$out" || fail "rerun command not named"
 grep -q "$I" <<<"$out" || fail "ACTION does not name ARSENAL_ISSUES_JSON ($I): $out"
 [[ -e "$I" ]] && fail "none: last session's issue file left for --board to read"
 
-grep -q '^update: claude-arsenal: v' <<<"$out" || fail "update check line missing: $out"
+grep -q '^update: ' <<<"$out" || fail "update check line missing: $out"
 
 # The default board path is per repo, not one /tmp file every repo shares (#765).
 args=(); run -u ARSENAL_ISSUES_JSON PATH="$BASEPATH"
