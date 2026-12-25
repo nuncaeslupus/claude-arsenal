@@ -18,6 +18,10 @@ current=$(sha "$wf_dir/arsenal-queue.yml")
 grep -qx "$current" "$wf_dir/arsenal-queue.yml.shipped" \
     || fail "arsenal-queue.yml changed but its hash is not in arsenal-queue.yml.shipped — append: $current"
 echo "PASS: the shipped-hash list includes the current workflow"
+pins=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import init; print("pins:" + init._unpinned_sha(open(sys.argv[2]).read()))' "$here/../skills/init/scripts" "$wf_dir/arsenal-queue.yml")
+grep -qx "$pins" "$wf_dir/arsenal-queue.yml.shipped" \
+    || fail "arsenal-queue.yml changed but its pin-free hash is not in arsenal-queue.yml.shipped — append: $pins"
+echo "PASS: the shipped-hash list includes the current workflow's pin-free hash"
 
 repo="$tmp/repo"; git init -q "$repo"
 python3 "$init_py" --repo-path "$repo" --silent >/dev/null 2>&1 || fail "init exited non-zero"
@@ -40,5 +44,20 @@ out=$(python3 "$init_py" --repo-path "$repo" --bundle-dir "$bundle" --silent 2>&
 case "$out" in *"left as is"*) ;; *) fail "an edited workflow was not reported: $out" ;; esac
 [ "$(sha "$target")" = "$edited" ] || fail "an edited workflow was overwritten"
 echo "PASS: an edited workflow is left alone"
+
+# Only the action pins differ (a Dependabot bump) on an older shipped version:
+# refreshed to the current workflow, with the local pins kept (#771).
+python3 - "$wf_dir/arsenal-queue.yml" "$target" <<'PY'
+import re, sys
+src = open(sys.argv[1]).read()
+open(sys.argv[2], "w").write(re.sub(r"actions/checkout@\S+.*", "actions/checkout@deadbeef # v9", src) + "# old\n")
+PY
+printf '%s\n' "pins:$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import init; print(init._unpinned_sha(open(sys.argv[2]).read()))' "$here/../skills/init/scripts" "$target")" >> "$bundle/workflows/arsenal-queue.yml.shipped"
+out=$(python3 "$init_py" --repo-path "$repo" --bundle-dir "$bundle" --silent 2>&1)
+case "$out" in *"keeping your action pins"*) ;; *) fail "a pin-only difference was not refreshed: $out" ;; esac
+grep -q "# old" "$target" && fail "pin-only refresh did not install the current workflow"
+grep -q "actions/checkout@deadbeef # v9" "$target" || fail "pin-only refresh dropped the local pin"
+grep -q "checkout@11d5960" "$target" && fail "pin-only refresh kept a shipped pin"
+echo "PASS: a pin-only difference is refreshed and keeps its pins"
 
 echo "=== queue_workflow_refresh_test: all passed ==="

@@ -18,6 +18,12 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.69.3] - 2026-12-25
+
+- **`/init` no longer loses files you added inside a vendored skill.** A file you put in a committed `.claude/skills/<skill>/` folder without committing it is now kept, and the skill is reported as `MODIFIED LOCALLY` instead of being replaced.
+- **A queue workflow whose only change is its action pins now keeps getting fixes.** If Dependabot (or you) bumped the `uses:` pins in `.github/workflows/arsenal-queue.yml`, `/init` used to leave the whole file frozen. It now refreshes it to the current version and keeps your pins.
+- **Writing a top-level setting in `arsenal/config.toml` no longer touches a same-named key inside a `[table]`.**
+
 ## [5.69.2] - 2026-12-22
 
 - **`showcase` now tells the agent to run `reelspec guide` before writing or redoing a demo video.** The command prints reelspec's promo guide in the terminal, so the plan comes first even when nobody opens the link. The online copy stays as the fallback when uv cannot run. The `make demo` example no longer mentions a `demo/prep.py` file that the scaffold never writes.

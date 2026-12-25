@@ -296,4 +296,32 @@ grep -qF "upstream change" "${lm}/claude-arsenal/references/state-layout.md" \
     || fail "an unedited file was not refreshed alongside the kept one"
 echo "PASS: uncommitted edits to vendored files are kept and reported, the rest refreshes"
 
+# --- an untracked file added inside a committed vendored skill survives (#770) --
+ls -d "${lm}/.claude/skills/"*/ >/dev/null 2>&1 || fail "no vendored skill to test with"
+skill_dir=$(ls -d "${lm}/.claude/skills/"*/ | grep -v '/init/$' | head -1)
+echo "my notes" > "${skill_dir}my-notes.md"
+out=$(python3 "${INIT_PY}" --repo-path "${lm}" --bundle-dir "${lm_bundle}" --silent 2>&1)
+[[ -f "${skill_dir}my-notes.md" ]] || fail "refreshing a vendored skill deleted an untracked file in it: ${out}"
+grep -qF "MODIFIED LOCALLY" <<<"${out}" || fail "the untracked addition was not reported: ${out}"
+echo "PASS: an untracked file inside a committed vendored skill is kept and reported"
+
+# --- a top-level key is written above the tables, not into a same-named one (#769)
+tk="${tmpdir}/tablekey"; mkdir -p "${tk}"
+python3 - "${INIT_PY}" "${tk}/config.toml" <<'PY'
+import sys, tomllib, importlib.util
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("init", sys.argv[1]); init = importlib.util.module_from_spec(spec); spec.loader.exec_module(init)
+cfg = Path(sys.argv[2])
+cfg.write_text('profile = "general"\n\n[other]\nattribution = "keep"\n')
+init._upsert_bare_key(cfg, "attribution", "false")
+data = tomllib.loads(cfg.read_text())
+assert data.get("attribution") is False, cfg.read_text()
+assert data["other"]["attribution"] == "keep", cfg.read_text()
+init._upsert_bare_key(cfg, "attribution", "true")
+data = tomllib.loads(cfg.read_text())
+assert data["attribution"] is True and data["other"]["attribution"] == "keep", cfg.read_text()
+PY
+[[ $? -eq 0 ]] || fail "_upsert_bare_key touched a same-named key inside a table"
+echo "PASS: a top-level key never rewrites a same-named key inside a table"
+
 echo "PASS: init_upgrade_test — all gates passed"

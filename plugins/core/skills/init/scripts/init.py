@@ -354,6 +354,37 @@ def _locally_modified(path: Path) -> bool:
     return any(line and not line.startswith("??") for line in out.stdout.splitlines())
 
 
+def _untracked_additions(path: Path) -> bool:
+    """True when a committed folder at `path` holds files git does not track.
+
+    `_locally_modified` skips untracked files so an install nobody committed yet
+    still refreshes. But once the folder is committed, an untracked file inside it
+    was added by someone, and refreshing removes the tree and recopies it — the
+    file is lost (#770). A wholly untracked folder is init's own output and does
+    not count; neither do bytecode caches.
+    """
+
+    def git(*args: str) -> str | None:
+        try:
+            out = subprocess.run(
+                ["git", "-C", str(path), *args, "--", str(path)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return out.stdout if out.returncode == 0 else None
+
+    if not path.is_dir() or not (git("ls-files") or "").strip():
+        return False
+    others = git("ls-files", "--others", "--exclude-standard") or ""
+    return any(
+        line and "__pycache__/" not in line and not line.endswith((".pyc", ".pyo"))
+        for line in others.splitlines()
+    )
+
+
 def _same_tree(src: Path, dst: Path) -> bool:
     """`dst` holds exactly `src`'s files (ignoring the vendor marker and caches)."""
 
@@ -1444,7 +1475,7 @@ def _vendor_skills(
             continue
         if target.exists() and _same_tree(src, target):
             continue
-        if target.exists() and _locally_modified(target):
+        if target.exists() and (_locally_modified(target) or _untracked_additions(target)):
             _keep_local(f"{dest.name}/{name}/")
             continue
         if target.exists():
@@ -1459,7 +1490,7 @@ def _vendor_skills(
     # loop can make it skip the entry that follows a deleted one.
     for d in sorted(dest.iterdir()):
         if d.is_dir() and (d / _VENDOR_MARKER).is_file() and d.name not in available:
-            if _locally_modified(d):
+            if _locally_modified(d) or _untracked_additions(d):
                 _keep_local(f"{dest.name}/{d.name}/")
                 continue
             shutil.rmtree(d)
@@ -2073,13 +2104,20 @@ def _upsert_bare_key(config: Path, key: str, value: str) -> None:
         # A quoted key (`"key" = …`) is the same TOML key: match it too, or a second
         # bare copy is added and the file no longer parses.
         pat = rf"^\s*[\"']?{re.escape(key)}[\"']?\s*="
-        if re.search(pat, text, re.MULTILINE):
-            text = re.sub(
-                pat + ".*$",
-                lambda _: f"{key} = {value}",
-                text,
-                count=1,
-                flags=re.MULTILINE,
+        # Only the top-level region counts: a same-named key under a [table] is a
+        # different key, and rewriting it left the top-level one unset (#769).
+        header = re.search(r"^\s*\[\[?[^\[\]\n]+\]\]?\s*(?:#.*)?$", text, re.MULTILINE)
+        head_end = header.start() if header else len(text)
+        if re.search(pat, text[:head_end], re.MULTILINE):
+            text = (
+                re.sub(
+                    pat + ".*$",
+                    lambda _: f"{key} = {value}",
+                    text[:head_end],
+                    count=1,
+                    flags=re.MULTILINE,
+                )
+                + text[head_end:]
             )
         else:
             # A bare key has to go above the first [table] header — appended at
@@ -2114,6 +2152,29 @@ def _shipped_shas(source: Path) -> set[str]:
     except OSError:
         return set()
     return {ln.strip() for ln in lines.splitlines() if ln.strip() and not ln.startswith("#")}
+
+
+_USES_PIN = re.compile(r"^(\s*-?\s*uses:\s*)([^@\s]+)@\S+.*$", re.MULTILINE)
+
+
+def _unpinned_sha(text: str) -> str:
+    """Content hash with every `uses: action@ref` pin blanked out."""
+    norm = _USES_PIN.sub(lambda m: f"{m.group(1)}{m.group(2)}@PIN", text.replace("\r\n", "\n"))
+    return hashlib.sha256(norm.encode("utf-8")).hexdigest()
+
+
+def _carry_pins(old: str, new: str) -> str:
+    """`new` with each action pinned the way `old` pinned it, where `old` uses it.
+
+    A copy that differs from a shipped version only in its pins was bumped by
+    Dependabot or by hand; refreshing it must not undo the bump (#771).
+    """
+
+    def ref(m: re.Match[str]) -> str:
+        return m.group(0)[len(m.group(1)) :]
+
+    kept = {m.group(2): ref(m) for m in _USES_PIN.finditer(old)}
+    return _USES_PIN.sub(lambda m: m.group(1) + kept.get(m.group(2), ref(m)), new)
 
 
 def _workflow_was_committed(repo_path: Path, target: Path) -> bool | None:
@@ -2163,7 +2224,9 @@ def _install_queue_workflow(repo_path: Path, arsenal: Path, silent: bool = False
     the shipped copy" is not the test for that, though: an older shipped version
     differs too, so every upstream fix used to stop at every existing install
     (#470). A copy that matches a version listed in `<workflow>.shipped` is one
-    nobody edited, and is refreshed.
+    nobody edited, and is refreshed. So is one whose only change is its action
+    pins (a Dependabot bump): its `pins:` hash is listed too, and the refresh
+    keeps those pins (#771).
     """
     source = arsenal / "workflows" / _QUEUE_WORKFLOW
     if not source.is_file():
@@ -2188,6 +2251,18 @@ def _install_queue_workflow(repo_path: Path, arsenal: Path, silent: bool = False
                 f"  .github/workflows/{_QUEUE_WORKFLOW}: refreshed — it was an unedited "
                 "older shipped version. Commit it with the bundle update."
             )
+        elif f"pins:{_unpinned_sha(target.read_text(encoding='utf-8'))}" in _shipped_shas(source):
+            local = target.read_text(encoding="utf-8")
+            merged = _carry_pins(local, source.read_text(encoding="utf-8"))
+            if merged != local.replace("\r\n", "\n"):
+                target.write_text(merged, encoding="utf-8")
+                print(
+                    f"  .github/workflows/{_QUEUE_WORKFLOW}: refreshed, keeping your action "
+                    "pins — it was a shipped version with only its pins changed. Commit it "
+                    "with the bundle update."
+                )
+            elif not silent:
+                print(f"  .github/workflows/{_QUEUE_WORKFLOW}: up to date (your action pins kept)")
         else:
             print(
                 f"  .github/workflows/{_QUEUE_WORKFLOW}: differs from the shipped version "
