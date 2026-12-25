@@ -23,8 +23,9 @@ them. `claude-arsenal/` is the vendored bundle and never moves.
 - **Reports lead with the outcome.** Add sections (done / not done / questions / next) only
   when they have content, and keep the whole report short.
 - **Keep people's names out of files.** Don't write the owner's or anyone's personal name
-  into files or commit messages you write; say "the owner" or "the user". Required
-  attribution lines and fields that must name someone (licence, package author) are exempt.
+  into files or commit messages you write; say "the owner", or their GitHub username
+  when there is more than one person. Required attribution lines and fields that must
+  name someone (licence, package author) are exempt.
 - **Keep big output out of context.** Run tests, builds and installs through
   `bash claude-arsenal/bin/quiet_run.sh <label> -- <cmd>` (summary + log path, exit kept);
   read large files via `outline.sh`, `grep -n`, `sed -n` ranges or `jq` paths, not whole.

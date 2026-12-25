@@ -7,7 +7,7 @@
 
 **Date**: YYYY-MM-DD
 **Specification**: `status/specification.md`
-**Author**: <role, e.g. Claude or the owner; never a personal name>
+**Author**: <role or GitHub username, e.g. Claude; never a personal name>
 **Revision**: 1
 **Status**: draft
 **Revision log**:

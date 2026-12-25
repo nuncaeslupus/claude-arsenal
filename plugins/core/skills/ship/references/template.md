@@ -4,7 +4,7 @@
 **PR/Change**: link or reference
 **Ticket**: <id>
 **Specification**: `status/specification.md` (what should be shipping)
-**Author**: <role, e.g. Claude or the owner; never a personal name>
+**Author**: <role or GitHub username, e.g. Claude; never a personal name>
 **Assessed by**: <name>
 
 ---
