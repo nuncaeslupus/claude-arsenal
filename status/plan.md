@@ -12,7 +12,7 @@
 
 **Date**: 2026-06-12
 **Specification**: `status/specification.md`
-**Author**: imarcos@gmail.com
+**Author**: nuncaeslupus
 
 ---
 

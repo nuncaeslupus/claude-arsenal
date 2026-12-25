@@ -7,7 +7,7 @@
 
 **Date**: 2026-06-12
 **Source**: `loop-orchestrator_v1.8.md` (research complete, queue empty)
-**Author**: imarcos@gmail.com
+**Author**: nuncaeslupus
 
 ---
 

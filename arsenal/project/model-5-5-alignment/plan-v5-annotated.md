@@ -10,7 +10,7 @@
 
 **Date**: 2026-10-01
 **Specification**: `arsenal/project/model-5-5-alignment/spec.md` (revision 2, approved)
-**Author**: imarcos@gmail.com
+**Author**: nuncaeslupus
 **Revision**: 1
 **Status**: approved (2026-10-01, revision 1) — without annotations
 **Revision log**:
