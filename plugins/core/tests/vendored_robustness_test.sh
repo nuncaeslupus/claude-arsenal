@@ -54,9 +54,9 @@ fi
 # Each read's very next line must be the widened handler; count both.
 _reads="$(grep -c 'gate_command(gate_section(pathlib.Path(working).read_text' "${A}/bin/gate_run.sh")"
 _guards="$(grep -A1 'gate_command(gate_section(pathlib.Path(working).read_text' "${A}/bin/gate_run.sh" \
-           | grep -c 'except (OSError, UnicodeDecodeError):')"
+           | grep -c 'except (OSError, ValueError):')"
 if [[ "$_reads" -eq 2 && "$_guards" -eq "$_reads" ]]; then
-    ok "both of gate_run's diagnostic reads catch UnicodeDecodeError"
+    ok "both of gate_run's diagnostic reads catch ValueError (UnicodeDecodeError, ambiguous gate)"
 else
     bad "gate_run has $_reads diagnostic read(s) but $_guards widened handler(s) — expected 2 and 2"
 fi

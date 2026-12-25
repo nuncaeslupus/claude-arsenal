@@ -18,6 +18,19 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.69.5] - 2026-12-25
+
+- **The acceptance gate is read from exactly one heading.** `gate_run.sh`,
+  `gate_evidence.py` and `create_task.py` now take only a line that is exactly
+  `## Acceptance gate` at the start of the line. Every such line counts, even
+  inside a code fence: a file with two now fails with `gate: ambiguous` and
+  runs nothing. A file whose only gate heading is at another depth or indented
+  (`### Acceptance gate`) used to run its block and now fails with
+  `gate: misplaced`. Rewrite either as a single `## Acceptance gate`.
+- `issue_import.py` renames any `Acceptance gate` heading line found in an
+  imported issue body, so the task's own gate section is always the one that
+  runs.
+
 ## [5.69.4] - 2026-12-25
 
 - **`merge_ready.sh` / `pr_audit.py` only trust reviews from the repo's own people.** An APPROVED or CHANGES_REQUESTED review counts only from an OWNER, MEMBER or COLLABORATOR other than the PR's author, or from a bot (an App an admin installed). A PR from a fork, from a since-deleted fork, or by a human author outside those roles is never ready until a trusted human approves its head, under every merge policy; the next action says so. If you merge contributions from outside collaborators, expect them to wait for your approval now.
