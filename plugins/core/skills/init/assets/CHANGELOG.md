@@ -16,7 +16,12 @@ consumer's installed version and the one they're updating to, automatically,
 every time they update — that's the whole reason this file exists instead of
 being a changelog nobody reads.
 
-Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
+Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below. Changes
+wait under `## [Unreleased]` until the next release (`make release`).
+
+## [Unreleased]
+
+- **Releases now come as a weekly train.** Changes collect under `## [Unreleased]` upstream and ship together, so a consumer gets about one update a week instead of several a day. Urgent fixes still ship at once.
 
 ## [5.72.0] - 2026-12-25
 

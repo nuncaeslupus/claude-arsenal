@@ -71,6 +71,11 @@ timings:  ## report p50/p95 by boundary from tmp/arsenal-metrics/metrics.tsv
 audit-rule-drift:  ## diff rule IDs in references/skill-rules.md vs docs/research/ (v1.17 + addendum-*.md)
 	uv run python $(AUDIT_DRIFT)
 
+release:  ## cut ## [Unreleased] into a version: make release BUMP=minor|patch|major, then open the release PR
+	@test -n "$(BUMP)" || { echo "make release: set BUMP=minor|patch|major" >&2; exit 1; }
+	python3 scripts/release.py --bump $(BUMP)
+	$(MAKE) --no-print-directory sync-version
+
 tag:  ## publish v<.bundle-version> as a remote tag from HEAD — manual fallback for tag-release.yml
 	@v=$$(tr -d '[:space:]' < plugins/core/skills/init/assets/.bundle-version); t="v$$v"; \
 	if [ -z "$$v" ]; then echo "make tag: .bundle-version is empty" >&2; exit 1; fi; \

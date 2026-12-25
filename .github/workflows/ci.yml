@@ -220,7 +220,24 @@ jobs:
           base_v=$(git show "${BASE}:${VFILE}" 2>/dev/null | tr -d '[:space:]' || true)
           head_v=$(tr -d '[:space:]' < "${VFILE}")
           if [ "${base_v}" = "${head_v}" ]; then
-            echo "::error::Shipped files changed but ${VFILE} was not bumped (still ${head_v}). Bump it per CLAUDE.md."
+            # Release train (#775): an unreleased change adds its consumer-facing
+            # bullets under `## [Unreleased]`; the weekly release (or a hotfix)
+            # bumps. The section must have grown in this PR.
+            git show "${BASE}:${CHANGELOG}" > /tmp/base-changelog.md 2>/dev/null || : > /tmp/base-changelog.md
+            if python3 - "${CHANGELOG}" /tmp/base-changelog.md <<'PY'
+          import re, sys
+          sys.path.insert(0, "scripts")
+          from release import unreleased_body
+          head = unreleased_body(open(sys.argv[1]).read()) or ""
+          base = unreleased_body(open(sys.argv[2]).read()) or ""
+          new = set(re.findall(r"(?m)^\s*- .+$", head)) - set(re.findall(r"(?m)^\s*- .+$", base))
+          sys.exit(0 if new else 1)
+          PY
+            then
+              echo "changelog OK: new bullet(s) under ## [Unreleased]; the next release ships them"
+              exit 0
+            fi
+            echo "::error::Shipped files changed with no new bullet under '## [Unreleased]' in ${CHANGELOG} and no version bump. Describe the change for a consumer there (CLAUDE.md § Versioning)."
             exit 1
           fi
           if [ "$(printf '%s\n%s\n' "${base_v}" "${head_v}" | sort -V | tail -1)" != "${head_v}" ]; then

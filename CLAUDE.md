@@ -31,7 +31,7 @@ inside a `skills/` folder.
 | Running only the tests a change touches | `make test-changed` (`BASE=<ref>` to diff elsewhere) — the editing loop; `make test` and CI stay the bar. |
 | Checking this repo's own queue health | `make queue-doctor` — runs the queue consistency checker on `arsenal/tasks/` (dogfood). |
 | Updating dependencies | `uv sync`, then commit `uv.lock`. |
-| Bumping `.bundle-version` | Also add a `## [<version>]` entry to `plugins/core/skills/init/assets/CHANGELOG.md` — CI's `version-bump` job requires the heading; see § Versioning. |
+| Shipping a change | Add bullets under `## [Unreleased]` in `plugins/core/skills/init/assets/CHANGELOG.md`; no bump. `make release BUMP=…` cuts the weekly release; see § Versioning. |
 
 The Makefile is the entry point for every routine action. Run `make help`
 to list targets.
@@ -106,14 +106,21 @@ longer needed.
 
 ### Multi-PR autonomous work — stacking rule
 
-When a plan produces **N PRs that will be merged in sequence**, follow the stacking rule in the `github` skill's `references/stacking.md` (shipped to consumers). Key points: branches must stack from the start, and **only the last PR in the stack bumps `.bundle-version`** — intermediate PRs ship content at the current version. After each merge, rebase the next branch with `--onto` to skip the now-merged commits.
+When a plan produces **N PRs that will be merged in sequence**, follow the stacking rule in the `github` skill's `references/stacking.md` (shipped to consumers). Key points: branches must stack from the start, and no PR in the stack bumps `.bundle-version` (each adds `## [Unreleased]` bullets; the release train bumps). After each merge, rebase the next branch with `--onto` to skip the now-merged commits.
 
 ---
 
-## Versioning — mandatory on every PR
+## Versioning — a weekly release train
 
-Every PR that ships user-visible changes **must** bump
-`plugins/core/skills/init/assets/.bundle-version` before merging.
+Every PR that ships user-visible changes adds its consumer-facing bullets under
+`## [Unreleased]` at the top of `plugins/core/skills/init/assets/CHANGELOG.md`
+and does **not** bump. Once a week (or at once for an urgent fix) a release PR
+runs `make release BUMP=minor|patch|major`, which turns that section into
+`## [<version>] - <date>`, bumps `.bundle-version` and syncs every copy. Fewer
+releases means fewer update PRs in every consumer (#775). The `version-bump` CI
+job accepts either: new `## [Unreleased]` bullets, or a bump with its heading.
+
+A release PR bumps `plugins/core/skills/init/assets/.bundle-version`.
 The `tag-release` workflow reads this file when **`ci` finishes on `main`**
 and creates a new git tag (`v<version>`) automatically if it does not already
 exist — and only when that CI run concluded successfully. A red merge is not
@@ -121,9 +128,8 @@ tagged, because consumers gate updates on exactly the newest remote tag, so a
 tag is an offer to subtree-merge that commit. Consumer projects pin to these
 tags to re-vendor the marketplace.
 
-The same PR must also add a `## [<version>] - <date>` entry to
-`plugins/core/skills/init/assets/CHANGELOG.md` describing the change from a
-downstream consumer's point of view — a new skill, flag, option, or breaking
+The bullets (under `## [Unreleased]`, later under the release heading) describe
+the change from a downstream consumer's point of view — a new skill, flag, option, or breaking
 change, not an internal refactor. CI's `version-bump` job fails the build if
 the bumped version has no matching heading there (it checks the heading
 exists, not that the content is useful — write one worth reading). This is
@@ -208,12 +214,14 @@ Bump rules:
 - **Minor** (`x.Y.0`) — new skills, new workflow steps, new hooks, new flags.
 - **Major** (`X.0.0`) — breaking changes to skill interfaces or plugin layout.
 
+Bump rules pick `BUMP=` for the release: the largest change under
+`## [Unreleased]` decides it.
+
 PRs that only touch `CLAUDE.md`, `docs/`, CI config, the `Makefile`, or
-`pyproject.toml` dev tooling may skip the bump — none of it is vendored by a
-consumer, which is exactly what the `version bump` CI job checks: it requires a
-bump only when `plugins/*/skills/`, `plugins/*/.claude-plugin/` or
-`.claude-plugin/` changes. All other PRs must include the bump commit, or the
-reviewer should request it before merging.
+`pyproject.toml` dev tooling need no changelog bullet — none of it is vendored by
+a consumer, which is exactly what the `version bump` CI job checks: it requires
+an `## [Unreleased]` bullet (or a bump) only when `plugins/*/skills/`,
+`plugins/*/.claude-plugin/` or `.claude-plugin/` changes.
 
 ---
 
