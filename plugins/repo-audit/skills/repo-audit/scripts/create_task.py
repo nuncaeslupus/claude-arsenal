@@ -66,9 +66,12 @@ false
 ```
 """
 
-# The same reading gate_run.sh applies: the first `## Acceptance gate` section,
-# up to the next `##` heading, and the first fenced bash/sh block inside it.
-GATE_SECTION_RE = re.compile(r"##\s+Acceptance gate\s*\n(.*?)(?=\n##\s|\Z)", re.S | re.I)
+# The same reading gate_run.sh applies:
+# a line that is exactly `## Acceptance gate`, up to the next `##` heading, and
+# the first fenced bash/sh block inside it.
+GATE_SECTION_RE = re.compile(
+    r"^##[ \t]+Acceptance gate[ \t]*\n(.*?)(?=\n##\s|\Z)", re.S | re.I | re.M
+)
 GATE_FENCE_RE = re.compile(r"```(?:bash|sh)\s*\n(.*?)```", re.S)
 
 

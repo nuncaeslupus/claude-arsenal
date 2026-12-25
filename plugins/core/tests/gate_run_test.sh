@@ -599,5 +599,51 @@ run_gate "lo-hash" >/dev/null
 [[ -f "${tmpdir}/hash-ran" ]] || { echo "FAIL: a '## ' line inside the gate fence truncated the section" >&2; exit 1; }
 echo "PASS: a '## ' comment inside the gate fence does not truncate the gate"
 
+# --- Only an anchored, single `## Acceptance gate` is the gate (#761) -------
+cat > "${tmpdir}/arsenal/tasks/lo-deep.md" <<'EOF'
+# T: deeper heading first
+
+### Acceptance gate
+
+```bash
+echo deep-ran > "$PWD/deep-ran"
+```
+
+```markdown
+## Acceptance gate
+```
+
+## Acceptance gate
+
+```bash
+echo real-ran > "$PWD/real-ran"
+```
+EOF
+run_gate "lo-deep" >/dev/null 2>&1 || { echo "FAIL: anchored gate should pass" >&2; exit 1; }
+[[ -f "${tmpdir}/real-ran" && ! -f "${tmpdir}/deep-ran" ]] || {
+    echo "FAIL: a '### Acceptance gate' or fenced copy was taken for the gate" >&2; exit 1; }
+echo "PASS: only the line-start '## Acceptance gate' outside a fence is the gate"
+
+cat > "${tmpdir}/arsenal/tasks/lo-dup.md" <<'EOF'
+# T: two gates
+
+## Acceptance gate
+
+```bash
+echo dup-ran > "$PWD/dup-ran"
+```
+
+## Acceptance gate
+
+```bash
+false
+```
+EOF
+rc=0; out="$(run_gate "lo-dup" 2>/dev/null)" || rc=$?
+[[ ${rc} -eq 1 && ! -f "${tmpdir}/dup-ran" ]] || {
+    echo "FAIL: two gate headings must fail with nothing run (rc=${rc})" >&2; exit 1; }
+grep -q '^gate: ambiguous$' <<<"${out}" || { echo "FAIL: no 'gate: ambiguous' line: ${out}" >&2; exit 1; }
+echo "PASS: a second '## Acceptance gate' heading fails, nothing run"
+
 echo "PASS: gate_run_test — all gates passed"
 exit 0

@@ -18,6 +18,18 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.69.3] - 2026-12-25
+
+- **The acceptance gate is read from exactly one heading.** `gate_run.sh` and
+  `gate_evidence.py` now take only a line that is exactly `## Acceptance gate`
+  (line start, two hashes, outside any fenced block). `### Acceptance gate` and
+  copies inside code fences are plain text. A task file with two such headings
+  now fails with `gate: ambiguous` and runs nothing, so check yours if a gate
+  that used to pass starts failing that way.
+- `issue_import.py` renames an `Acceptance gate` heading found in an imported
+  issue body and closes a code fence the body left open, so the task's own gate
+  section is always the one that runs.
+
 ## [5.69.2] - 2026-12-22
 
 - **`showcase` now tells the agent to run `reelspec guide` before writing or redoing a demo video.** The command prints reelspec's promo guide in the terminal, so the plan comes first even when nobody opens the link. The online copy stays as the fallback when uv cannot run. The `make demo` example no longer mentions a `demo/prep.py` file that the scaffold never writes.

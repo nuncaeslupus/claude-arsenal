@@ -5,7 +5,7 @@
 # Reads arsenal/tasks/<task_id>.md — falling back to `git show <ref>:…` when the
 # file is not on disk, so a caller whose tree predates the commit that added the
 # task (a worker on an older base) never has to materialize one —
-# and looks for the first ```bash (or ```sh) code block inside the
+# and looks for the first ```bash (or ```sh) code block inside the single
 # ## Acceptance gate section. If found, executes it in the repo root; if absent
 # (prose-only gate), nothing is executed.
 #
@@ -22,6 +22,11 @@
 #   gate: unmeasured  the evidence file declares the metric unmeasured (exit 3)
 #   gate: prose-only  an ## Acceptance gate section exists with no fenced block
 #   gate: none        no ## Acceptance gate section at all
+#   gate: ambiguous   more than one ## Acceptance gate heading (exit 1, nothing ran)
+#
+# The section is the one line that is exactly `## Acceptance gate` (two hashes,
+# line start, outside any fenced block). `### Acceptance gate` or a copy inside
+# a fence is ordinary text.
 #
 # Set ARSENAL_GATE_REQUIRE_BLOCK=1 to make the two nothing-ran outcomes a hard
 # failure (exit 1) — the right setting for a repo that intends every task to
@@ -226,18 +231,47 @@ def nothing_ran(kind, detail):
     sys.exit(0)
 
 
+# The heading the task template writes: exactly two hashes at the start of the
+# line, outside any fenced block. A deeper heading or a fenced example is text.
+GATE_HEADING_RE = re.compile(r'^##[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$', re.IGNORECASE)
+FENCE_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
+
+
+def _fence_kinds(lines):
+    """True for each line inside (or opening/closing) a fenced block."""
+    kinds, fence = [], ""
+    for line in lines:
+        m = FENCE_RE.match(line)
+        if fence:
+            kinds.append(True)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
+                    and not line[m.end():].strip():
+                fence = ""
+        else:
+            kinds.append(bool(m))
+            if m:
+                fence = m.group(1)
+    return kinds
+
+
 def gate_section(text):
-    """The ## Acceptance gate section (up to the next ## heading or EOF)."""
-    m = re.search(r'##\s+Acceptance gate\s*\n', text, re.IGNORECASE)
-    if not m:
+    """The ## Acceptance gate section (up to the next # or ## heading or EOF).
+
+    None when there is none. ValueError when there is more than one: which one
+    is "the" gate would then be a guess."""
+    lines = text.replace('\r\n', '\n').split('\n')
+    fenced = _fence_kinds(lines)
+    starts = [i for i, ln in enumerate(lines) if not fenced[i] and GATE_HEADING_RE.match(ln)]
+    if not starts:
         return None
-    out, fenced = [], False
-    for line in text[m.end():].split('\n'):
-        if line.lstrip().startswith('```'):
-            fenced = not fenced
-        elif not fenced and re.match(r'##\s', line):
+    if len(starts) > 1:
+        raise ValueError(f"{len(starts)} '## Acceptance gate' headings (lines "
+                         + ", ".join(str(i + 1) for i in starts) + ")")
+    out = []
+    for i in range(starts[0] + 1, len(lines)):
+        if not fenced[i] and re.match(r'#{1,2}[ \t]', lines[i]):
             break  # a '## ' line inside a fenced block is a bash comment, not a heading
-        out.append(line)
+        out.append(lines[i])
     return '\n'.join(out)
 
 
@@ -271,7 +305,16 @@ def is_placeholder(cmd):
     return [ln for ln in code if ln] == ["false"]
 
 
-section = gate_section(payload)
+try:
+    section = gate_section(payload)
+except ValueError as e:
+    print("gate: ambiguous")
+    print(
+        f"gate_run: {task_id} — NOTHING WAS EXECUTED: the payload has {e}. Exactly one "
+        "is allowed; refusing to pick one. Rename or remove the extra heading.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 if section is None:
     nothing_ran("none", "the payload has no '## Acceptance gate' section")
 
@@ -293,7 +336,7 @@ working = sys.argv[3] if len(sys.argv) > 3 else ""
 if working and is_placeholder(cmd):
     try:
         wcmd = gate_command(gate_section(pathlib.Path(working).read_text(encoding="utf-8")))
-    except (OSError, UnicodeDecodeError):
+    except (OSError, ValueError):  # ValueError: undecodable, or an ambiguous gate
         # UnicodeDecodeError derives from ValueError, not OSError, so a non-UTF-8
         # task file used to escape here as a traceback — from a branch that only
         # prints a diagnostic, long after the gate decision was made.
@@ -314,7 +357,7 @@ elif working:
     # code against a test that no longer exists. Say which command ran and why.
     try:
         wcmd = gate_command(gate_section(pathlib.Path(working).read_text(encoding="utf-8")))
-    except (OSError, UnicodeDecodeError):
+    except (OSError, ValueError):  # ValueError: undecodable, or an ambiguous gate
         # UnicodeDecodeError derives from ValueError, not OSError, so a non-UTF-8
         # task file used to escape here as a traceback — from a branch that only
         # prints a diagnostic, long after the gate decision was made.

@@ -134,6 +134,10 @@ _PROTECTED_RE = re.compile(
     r"(?<![\\`])(?:\\\\)*(`+)(?!`)(?s:.*?)(?<!`)\1(?!`)|<[^<>\s][^<>]*>|https?://\S+"
 )
 _UNDERSCORES_RE = re.compile(r"(?<!\\)_{2,}")
+# A body heading that reads as the task's own gate is renamed (at any depth,
+# since depths are shifted), so the template's section stays the only one.
+_GATE_TEXT_RE = re.compile(r"^[ \t]+acceptance gate(?:[ \t]+#+)?[ \t]*$", re.IGNORECASE)
+GATE_RENAMED = " Acceptance gate (quoted from the issue, not run)"
 
 
 def _escape_underscores(line: str) -> str:
@@ -160,6 +164,8 @@ def normalise_body(text: str) -> str:
       front-matter title is the document title, so the body's shallowest
       heading becomes `##`, deeper ones keep their relative depth up to the
       six levels Markdown has, and nothing in the body stays `#`;
+    * a heading named `Acceptance gate` is renamed, and a fence left open is
+      closed, so nothing in the body can stand in for the task's real gate;
     * a `__dunder__` word in prose, which reads as underscore-bold (strong
       style) and renders with its underscores gone. Each `_` of a `__` run is
       escaped, so the word shows as written. Intended `__bold__` is escaped
@@ -199,6 +205,11 @@ def normalise_body(text: str) -> str:
             kinds.append("code")
         else:
             kinds.append("prose")
+    if fence:
+        # An unclosed fence would swallow the template's real gate heading that
+        # follows the body, so it is closed where the body ends.
+        lines.append(fence[0] * len(fence))
+        kinds.append("code")
 
     levels = [
         len(m.group(2))
@@ -238,7 +249,10 @@ def normalise_body(text: str) -> str:
         level = min(6, len(m.group(2)) + shift)
         if out and out[-1].strip():
             out.append("")
-        out.append(m.group(1) + "#" * level + _escape_underscores(line[m.end() :]))
+        text = line[m.end() :]
+        if _GATE_TEXT_RE.match(text):
+            text = GATE_RENAMED
+        out.append(m.group(1) + "#" * level + _escape_underscores(text))
         if i + 1 < len(lines) and lines[i + 1].strip():
             out.append("")
     return "\n".join(out)
