@@ -599,5 +599,57 @@ run_gate "lo-hash" >/dev/null
 [[ -f "${tmpdir}/hash-ran" ]] || { echo "FAIL: a '## ' line inside the gate fence truncated the section" >&2; exit 1; }
 echo "PASS: a '## ' comment inside the gate fence does not truncate the gate"
 
+# --- Only an anchored, single `## Acceptance gate` is the gate (#761) -------
+cat > "${tmpdir}/arsenal/tasks/lo-deep.md" <<'EOF'
+# T: deeper heading first
+
+### Acceptance gate
+
+```bash
+echo deep-ran > "$PWD/deep-ran"
+```
+
+## Acceptance gate
+
+```bash
+echo real-ran > "$PWD/real-ran"
+```
+EOF
+run_gate "lo-deep" >/dev/null 2>&1 || { echo "FAIL: anchored gate should pass" >&2; exit 1; }
+[[ -f "${tmpdir}/real-ran" && ! -f "${tmpdir}/deep-ran" ]] || {
+    echo "FAIL: a '### Acceptance gate' was taken for the gate" >&2; exit 1; }
+echo "PASS: only a line-start '## Acceptance gate' is the gate"
+
+# Only a deeper heading: not the gate, and not a silent "no gate" pass either.
+printf '# T\n\n### Acceptance gate\n\n```bash\ntouch "$PWD/mis-ran"\n```\n' \
+    > "${tmpdir}/arsenal/tasks/lo-mis.md"
+rc=0; out="$(run_gate "lo-mis" 2>/dev/null)" || rc=$?
+[[ ${rc} -eq 1 && ! -f "${tmpdir}/mis-ran" ]] && grep -q '^gate: misplaced$' <<<"${out}" || {
+    echo "FAIL: a lone '### Acceptance gate' must report 'gate: misplaced' (rc=${rc})" >&2; exit 1; }
+echo "PASS: a lone deeper gate heading is reported as misplaced, nothing run"
+printf '# T\n\n```bash\n### Acceptance gate\n# Acceptance gate\n```\n' > "${tmpdir}/arsenal/tasks/lo-comment.md"
+out="$(run_gate "lo-comment" 2>/dev/null)" && grep -q '^gate: none$' <<<"${out}" || {
+    echo "FAIL: a gate-like line inside a fence must leave 'gate: none' (${out})" >&2; exit 1; }
+echo "PASS: gate-like lines inside a fence are not a misplaced gate"
+
+cat > "${tmpdir}/arsenal/tasks/lo-dup.md" <<'EOF'
+# T: two gates, the first inside a fence (fences are not read to find it)
+
+```markdown
+## Acceptance gate
+```
+
+## Acceptance gate
+
+```bash
+echo dup-ran > "$PWD/dup-ran"
+```
+EOF
+rc=0; out="$(run_gate "lo-dup" 2>/dev/null)" || rc=$?
+[[ ${rc} -eq 1 && ! -f "${tmpdir}/dup-ran" ]] || {
+    echo "FAIL: two gate headings must fail with nothing run (rc=${rc})" >&2; exit 1; }
+grep -q '^gate: ambiguous$' <<<"${out}" || { echo "FAIL: no 'gate: ambiguous' line: ${out}" >&2; exit 1; }
+echo "PASS: a second '## Acceptance gate' heading fails, nothing run"
+
 echo "PASS: gate_run_test — all gates passed"
 exit 0

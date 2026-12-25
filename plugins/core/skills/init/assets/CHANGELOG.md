@@ -18,11 +18,24 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.69.5] - 2026-12-25
+## [5.69.6] - 2026-12-25
 
 - **Session board files now live in the repo's git directory, not a shared `/tmp` path.** `session_start.sh`, `open_task_pr.sh` and the worker loop default `ARSENAL_ISSUES_JSON` to `<git common dir>/arsenal-session/arsenal-issues.json` (usually `.git/arsenal-session/`). Two repos on one machine no longer overwrite each other's board, every worktree sees the same files, and they can never be committed. If you set `ARSENAL_ISSUES_JSON` yourself, nothing changes.
 - **Boards with more than 1,000 task issues (open and closed) work again.** `sync-handles` and `sweep-claims` were refused for good once a repo had filed 1,000 tasks, `session_start.sh` cut its list at 1,000 without saying so, and `open_task_pr.sh` could not find a handle past issue 1,000. The ceiling is now 20,000, and reaching it fails loudly.
 - **Digest cards no longer trust the PR description of an outsider's PR.** A card whose PR author is not a repo member (or an app bot with its branch in this repo) is shown red, with a note that its status is the description's own claim.
+
+## [5.69.5] - 2026-12-25
+
+- **The acceptance gate is read from exactly one heading.** `gate_run.sh`,
+  `gate_evidence.py` and `create_task.py` now take only a line that is exactly
+  `## Acceptance gate` at the start of the line. Every such line counts, even
+  inside a code fence: a file with two now fails with `gate: ambiguous` and
+  runs nothing. A file whose only gate heading is at another depth or indented
+  (`### Acceptance gate`) used to run its block and now fails with
+  `gate: misplaced`. Rewrite either as a single `## Acceptance gate`.
+- `issue_import.py` renames any `Acceptance gate` heading line found in an
+  imported issue body, so the task's own gate section is always the one that
+  runs.
 
 ## [5.69.4] - 2026-12-25
 
@@ -1579,7 +1592,6 @@ Prompts rewritten for the current Claude model generation (Opus 5.5, Sonnet 5.5,
 - **New `explore-idea` skill** (workflow section): talks a new or vague idea into shape before any spec exists — sizes it out loud (spike / bounded / architectural), asks one multiple-choice question at a time with pros, cons and a recommendation, drafts a research prompt instead of guessing, keeps a D-1…D-N decisions log, and hands off to `specify` only after an explicit yes. `AGENTS.md` routes idea work to it ahead of other plugins' brainstorming skills.
 - `specify` takes that decisions log as input and self-reviews the spec before the reader is generated: no placeholders, contradictions or ambiguous requirements, scope fits one plan, nothing from the conversation dropped. Several skill descriptions were shortened to stay in the listing budget; their triggers are unchanged.
 
-
 ## [4.23.0] - 2026-09-23
 
 - **`open_task_pr.sh <task-id> --preflight` asks whether the run would refuse,
@@ -2473,7 +2485,6 @@ reviewers = "opus"    # empty (the default) = no separate opinion, use workers
 adversarial reviewer that `bin/adversarial_review.sh` spawns from a case file —
 the only reviewer role with an agent definition upstream. Empty means fall back
 to `models.workers`, so a repo that never sets it is unaffected by this release.
-
 
 ## [4.1.0] - 2026-09-06
 
