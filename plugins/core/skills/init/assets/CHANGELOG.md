@@ -24,6 +24,7 @@ wait under `## [Unreleased]` until the next release (`make release`).
 - **One way to update: `bash claude-arsenal/bin/check_update.sh`.** It fetches the newest release tag, runs that release's `init.py` on your repo and commits the result, the same locally, in cloud sessions and in CI. It no longer needs an `arsenal` remote or a git subtree, so session start now reports real updates instead of "INERT". `ARSENAL_UPSTREAM_CHECK=0` turns the check off.
 - **Subtree installs:** your subtree is no longer read. `check_update.sh` prints a `LEFTOVER SUBTREE` line with the one command that removes it.
 - **Smaller vendored tree:** `.claude/skills/init/` no longer carries a second copy of the bundle (about 100 files, 1.9 MB); it reads `claude-arsenal/`. The next refresh removes the copy.
+- **`skill-workshop` now checks skill size in tokens, not only lines.** `validate.py` warns when a `SKILL.md` body passes about 5,000 tokens (`body.tokens`) or a reference file about 10,000 (`references.tokens`). The line limits stay. A skill with few but very long lines used to pass unnoticed.
 
 ## [5.73.0] - 2026-12-25
 
