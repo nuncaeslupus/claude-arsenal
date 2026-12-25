@@ -92,7 +92,7 @@ for i, (tier, mark, state) in enumerate([("low", "green", "open")] * 7 + [("high
            "findings": [{"what": "w", "found_by": "self", "fix": "f", "commit": "c"}] * 5,
            "open": [], "undo": "revert", "questions": [], "ratified": None}
     prs.append({"number": 100 + i, "title": f"Change {i}", "state": "closed" if state == "merged" else "open",
-                "head": {"sha": f"{i:07d}" + "f" * 33},
+                "head": {"sha": f"{i:07d}" + "f" * 33}, "author_association": "OWNER",
                 "closed_at": "2099-01-01T00:00:00Z", "html_url": "", "body": "<!-- arsenal-digest\n" + json.dumps(rec) + "\n-->"})
 # A body that lies about its PR number (or smuggles markup into it) is dropped.
 evil = {"v": 1, "pr": "1\" onmouseover=alert(1) x=\"", "head": "x", "mark": "red", "state": "open", "summary": "s"}
@@ -117,6 +117,32 @@ grep -q 'data-pr="201"\|data-pr="200"' "${page}" && fail "a record whose pr does
 md="$(python3 "${DIGEST}" render --since 2000-01-01 --format md --out out --prs-json prs.json)"
 grep -q "^### 🔴 #107" <<<"${md}" || fail "the Markdown digest should lead with the red card"
 echo "PASS: render — ${words} visible words for 10 PRs, red first, Markdown twin"
+
+# A record in an outsider's PR body is shown red and labelled unverified (#768).
+python3 - <<'PY' > prs-outsider.json
+import json
+rec = {"v": 1, "pr": 300, "head": "abc1234", "tier": "low", "mark": "green", "state": "awaiting-approval",
+       "tier_reasons": ["x"], "summary": "all good", "size": {"add": 1, "del": 0, "files": 1}, "open": []}
+print(json.dumps([{"number": 300, "title": "Outsider", "state": "open", "author_association": "NONE",
+                   "head": {"sha": "abc1234" + "0" * 33}, "html_url": "",
+                   "body": "<!-- arsenal-digest\n" + json.dumps(rec) + "\n-->"}]))
+PY
+md="$(python3 "${DIGEST}" render --since 2000-01-01 --format md --out out --prs-json prs-outsider.json)"
+grep -q "^### 🔴 #300" <<<"${md}" || fail "an outsider's self-declared green record must render red: ${md}"
+grep -q "Unverified record" <<<"${md}" || fail "an outsider's record must say it is unverified: ${md}"
+python3 - <<'PY' > prs-bot.json
+import json
+rec = {"v": 1, "pr": 301, "head": "abc1234", "tier": "low", "mark": "green", "state": "awaiting-approval",
+       "tier_reasons": ["x"], "summary": "ok", "size": {"add": 1, "del": 0, "files": 1}, "open": []}
+repo = {"full_name": "o/r"}
+print(json.dumps([{"number": 301, "title": "Bot", "state": "open", "author_association": "NONE",
+                   "user": {"type": "Bot"}, "head": {"sha": "abc1234" + "0" * 33, "repo": repo},
+                   "base": {"repo": repo}, "html_url": "",
+                   "body": "<!-- arsenal-digest\n" + json.dumps(rec) + "\n-->"}]))
+PY
+md="$(python3 "${DIGEST}" render --since 2000-01-01 --format md --out out --prs-json prs-bot.json)"
+grep -q "Unverified record" <<<"${md}" && fail "an in-repo app bot's PR must not be marked unverified: ${md}"
+echo "PASS: a record in an outsider's PR body is red and marked unverified; an in-repo bot's is not"
 
 # --- metrics header and audit card (P4) -----------------------------------------
 git init -q -b main . && git -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m "feat: x (#9)" -m "Risk-tier: low (docs/config only)"

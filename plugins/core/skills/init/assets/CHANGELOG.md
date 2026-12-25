@@ -18,6 +18,12 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.69.5] - 2026-12-25
+
+- **Session board files now live in the repo's git directory, not a shared `/tmp` path.** `session_start.sh`, `open_task_pr.sh` and the worker loop default `ARSENAL_ISSUES_JSON` to `<git common dir>/arsenal-session/arsenal-issues.json` (usually `.git/arsenal-session/`). Two repos on one machine no longer overwrite each other's board, every worktree sees the same files, and they can never be committed. If you set `ARSENAL_ISSUES_JSON` yourself, nothing changes.
+- **Boards with more than 1,000 task issues (open and closed) work again.** `sync-handles` and `sweep-claims` were refused for good once a repo had filed 1,000 tasks, `session_start.sh` cut its list at 1,000 without saying so, and `open_task_pr.sh` could not find a handle past issue 1,000. The ceiling is now 20,000, and reaching it fails loudly.
+- **Digest cards no longer trust the PR description of an outsider's PR.** A card whose PR author is not a repo member (or an app bot with its branch in this repo) is shown red, with a note that its status is the description's own claim.
+
 ## [5.69.4] - 2026-12-25
 
 - **`merge_ready.sh` / `pr_audit.py` only trust reviews from the repo's own people.** An APPROVED or CHANGES_REQUESTED review counts only from an OWNER, MEMBER or COLLABORATOR other than the PR's author, or from a bot (an App an admin installed). A PR from a fork, from a since-deleted fork, or by a human author outside those roles is never ready until a trusted human approves its head, under every merge policy; the next action says so. If you merge contributions from outside collaborators, expect them to wait for your approval now.

@@ -34,6 +34,14 @@ grep -q "$I" <<<"$out" || fail "ACTION does not name ARSENAL_ISSUES_JSON ($I): $
 
 grep -q '^update: INERT (non-subtree install' <<<"$out" || fail "non-subtree INERT not shortened: $out"
 
+# The default board path is per repo, not one /tmp file every repo shares (#765).
+args=(); run -u ARSENAL_ISSUES_JSON PATH="$BASEPATH"
+[[ $rc -eq 0 ]] || fail "default path: exit $rc: $out"
+real_git="$(cd "$repo/.git" && pwd -P)"  # macOS: /var is /private/var
+grep -q "$real_git/arsenal-session/arsenal-issues.json" <<<"$out" \
+    || fail "default ARSENAL_ISSUES_JSON is not under the repo's git dir: $out"
+grep -q '/tmp/arsenal-issues.json' <<<"$out" && fail "the shared /tmp default is still named: $out"
+
 # A subtree install with only its remote missing is also "INERT", but it is not
 # nothing-to-do: the fix (add the remote) must reach the session, not be collapsed.
 git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty \

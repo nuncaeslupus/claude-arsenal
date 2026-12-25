@@ -539,6 +539,8 @@ spec = importlib.util.spec_from_file_location("queue_hooks", os.environ["HOOKS"]
 mod = importlib.util.module_from_spec(spec)
 sys.modules["queue_hooks"] = mod
 spec.loader.exec_module(mod)
+assert mod.Api.MAX_PAGES >= 100, "the listing cap is back to a size real boards reach (#767)"
+mod.Api.MAX_PAGES = 10  # the probe logic, at a size the fake pages cover
 
 
 def api_returning(total):
