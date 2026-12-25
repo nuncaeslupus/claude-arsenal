@@ -239,9 +239,10 @@ def nothing_ran(kind, detail):
 # what is fenced over a whole file needs a full Markdown parser, and any gap
 # between this reader's and another's would let text above the gate hide it.
 GATE_HEADING_RE = re.compile(r'^##[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$', re.IGNORECASE)
-# Any other spelling of that heading (another depth, indented, quoted). Never
-# the gate, but when no real heading exists it is reported, not passed over.
-NEAR_MISS_RE = re.compile(r'^[ \t>]*#{1,6}[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$', re.IGNORECASE)
+# Any other spelling the old unanchored match accepted (another depth, indented,
+# quoted), outside fences. Never the gate, but when no real heading exists it is
+# reported, not passed over.
+NEAR_MISS_RE = re.compile(r'^[ \t>]*#{2,6}[ \t]+Acceptance gate(?:[ \t]+#+)?[ \t]*$', re.IGNORECASE)
 FENCE_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})')
 
 
@@ -317,7 +318,16 @@ except ValueError as e:
     )
     sys.exit(1)
 if section is None:
-    near = [i + 1 for i, ln in enumerate(_lines(payload)) if NEAR_MISS_RE.match(ln)]
+    near, fence = [], ""
+    for i, ln in enumerate(_lines(payload)):
+        m = FENCE_RE.match(ln)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+                fence = ""
+        elif m:
+            fence = m.group(1)
+        elif NEAR_MISS_RE.match(ln):
+            near.append(i + 1)
     if near:
         # Before 5.69.3 any depth matched. Passing such a task as "no gate"
         # would turn a gate that used to fail into a silent pass.

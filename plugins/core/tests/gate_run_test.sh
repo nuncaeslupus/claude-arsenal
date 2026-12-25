@@ -627,6 +627,10 @@ rc=0; out="$(run_gate "lo-mis" 2>/dev/null)" || rc=$?
 [[ ${rc} -eq 1 && ! -f "${tmpdir}/mis-ran" ]] && grep -q '^gate: misplaced$' <<<"${out}" || {
     echo "FAIL: a lone '### Acceptance gate' must report 'gate: misplaced' (rc=${rc})" >&2; exit 1; }
 echo "PASS: a lone deeper gate heading is reported as misplaced, nothing run"
+printf '# T\n\n```bash\n### Acceptance gate\n# Acceptance gate\n```\n' > "${tmpdir}/arsenal/tasks/lo-comment.md"
+out="$(run_gate "lo-comment" 2>/dev/null)" && grep -q '^gate: none$' <<<"${out}" || {
+    echo "FAIL: a gate-like line inside a fence must leave 'gate: none' (${out})" >&2; exit 1; }
+echo "PASS: gate-like lines inside a fence are not a misplaced gate"
 
 cat > "${tmpdir}/arsenal/tasks/lo-dup.md" <<'EOF'
 # T: two gates, the first inside a fence (fences are not read to find it)
