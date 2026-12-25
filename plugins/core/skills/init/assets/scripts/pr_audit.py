@@ -563,7 +563,8 @@ def outside_contribution(pr: dict[str, Any]) -> str | None:
 
     A head on a fork (or on a fork since deleted — GitHub then reports the head
     repo as null), or an author GitHub does not report as OWNER, MEMBER or
-    COLLABORATOR. Such a PR is merged only on a trusted human's approval of its
+    COLLABORATOR and that is not a Bot (an App acts only where an admin
+    installed it). Such a PR is merged only on a trusted human's approval of its
     head, whatever the policy: green checks prove the code passed the tests it
     may itself have changed, and a bot or marker review is a session reading
     code a stranger wrote. A field the caller did not supply is not judged;
@@ -578,7 +579,8 @@ def outside_contribution(pr: dict[str, Any]) -> str | None:
     if head_repo and base_repo and head_repo != base_repo:
         return f"head is on fork {head_repo}"
     association = pr.get("author_association")
-    if association is not None and association not in TRUSTED_ASSOCIATIONS:
+    bot_author = _dig(pr, "user", "type") == "Bot"  # e.g. a dependency bot an admin enabled
+    if association is not None and association not in TRUSTED_ASSOCIATIONS and not bot_author:
         return f"author {_dig(pr, 'user', 'login') or '?'} is {association}"
     return None
 

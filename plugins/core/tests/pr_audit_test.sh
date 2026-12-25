@@ -332,6 +332,9 @@ done
 pr "${G},\"head\":{\"sha\":\"${HEAD}\",\"repo\":\"O/R\"},\"base\":{\"repo\":\"o/r\"},\"author_association\":\"MEMBER\",\"reviews\":[]"
 run --policy after-ci --require-ready >/dev/null 2>&1
 [[ $? -eq 0 ]] || fail "a same-repo head from a member is not an outside contribution"
+pr "${G},\"user\":{\"login\":\"dep[bot]\",\"type\":\"Bot\"},\"author_association\":\"NONE\",\"reviews\":[]"
+run --policy after-ci --require-ready >/dev/null 2>&1
+[[ $? -eq 0 ]] || fail "a same-repo PR opened by a Bot is not an outside contribution"
 echo "PASS: forks and untrusted authors need a trusted human approval"
 
 # --- a relocated host tree is read, not skipped -----------------------------
