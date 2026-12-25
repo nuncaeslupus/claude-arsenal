@@ -21,7 +21,7 @@ wait under `## [Unreleased]` until the next release (`make release`).
 
 ## [Unreleased]
 
-- **Sessions keep people's names out of files.** A new rule in `AGENTS.md` says never to write the owner's or anyone's personal name into a file, commit message, issue or PR ("the owner" or "the user" instead). The spec, plan, review and ship templates now ask for a role as Author, not a name.
+- **Sessions keep people's names out of files.** A new rule in `AGENTS.md` says never to write the owner's or anyone's personal name into files or commit messages a session writes ("the owner" or "the user" instead); required attribution lines and licence or package-author fields are exempt. The spec, plan, review and ship templates now ask for a role as Author, not a name.
 - **Reader: notes on a paragraph and notes on a section now look the same.** A paragraph note took the document text's lighter weight; both are now regular weight.
 - **Reader: `--since` change marks are a thin bar in the left margin**, not a dot that read as a second bullet beside list items. The contents add "· changed" to a changed section instead of a dot.
 - **One way to update: `bash claude-arsenal/bin/check_update.sh`.** It fetches the newest release tag, runs that release's `init.py` on your repo and commits the result, the same locally, in cloud sessions and in CI. It no longer needs an `arsenal` remote or a git subtree, so session start now reports real updates instead of "INERT". `ARSENAL_UPSTREAM_CHECK=0` turns the check off.
