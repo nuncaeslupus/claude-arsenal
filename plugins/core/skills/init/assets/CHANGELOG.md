@@ -18,9 +18,15 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
-## [5.69.3] - 2026-12-25
+## [5.69.4] - 2026-12-25
 
 - **`merge_ready.sh` / `pr_audit.py` only trust reviews from the repo's own people.** An APPROVED or CHANGES_REQUESTED review counts only from an OWNER, MEMBER or COLLABORATOR other than the PR's author, or from a bot (an App an admin installed). A PR from a fork, from a since-deleted fork, or by a human author outside those roles is never ready until a trusted human approves its head, under every merge policy; the next action says so. If you merge contributions from outside collaborators, expect them to wait for your approval now.
+
+## [5.69.3] - 2026-12-25
+
+- **`/init` no longer loses files you added inside a vendored skill.** A file you put in a committed `.claude/skills/<skill>/` folder without committing it is now kept, and the skill is reported as `MODIFIED LOCALLY` instead of being replaced.
+- **A queue workflow whose only change is its action pins now keeps getting fixes.** If Dependabot (or you) bumped the `uses:` pins in `.github/workflows/arsenal-queue.yml`, `/init` used to leave the whole file frozen. It now refreshes it to the current version and keeps your pins.
+- **Writing a top-level setting in `arsenal/config.toml` no longer touches a same-named key inside a `[table]`.**
 
 ## [5.69.2] - 2026-12-22
 
