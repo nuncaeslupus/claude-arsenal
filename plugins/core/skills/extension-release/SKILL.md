@@ -1,7 +1,7 @@
 ---
 name: extension-release
-description: Publishes a browser extension version to the Chrome Web Store and Firefox Add-ons (AMO) via their APIs. Use when the user wants an extension released to the stores. Not for PyPI or building the extension.
-argument-hint: "[chrome|firefox|both]"
+description: Publishes a browser extension version to the Chrome Web Store, Edge Add-ons and Firefox Add-ons (AMO) via their APIs. Use when the user wants an extension released to the stores. Not for PyPI or building the extension.
+argument-hint: "[chrome|edge|firefox|all]"
 user-invocable: true
 metadata:
   section: extension
@@ -9,8 +9,9 @@ metadata:
 
 # extension-release
 
-Takes a built, version-bumped browser extension to the Chrome Web Store (CWS)
-and addons.mozilla.org (AMO): pre-flight, package, upload, submit, verify.
+Takes a built, version-bumped browser extension to the Chrome Web Store (CWS),
+Microsoft Edge Add-ons and addons.mozilla.org (AMO): pre-flight, package,
+upload, submit, verify.
 
 CANARY: extension-release-loaded-2026-12-12-96b9ba4f-326adaa6714c33ea
 
@@ -25,9 +26,10 @@ the change belongs to `ship`; Python packages belong to `pypi-release`.
 1. **Pre-flight.** Read the repo's own release doc first (`docs/**/releas*`,
    `CONTRIBUTING`), it wins over this list. Confirm the merged default branch
    is what ships, the manifest `version` is higher than the store's current
-   one (both stores reject an equal or lower version), and every file that
+   one (every store rejects an equal or lower version), and every file that
    carries the version agrees.
-2. **Package.** Run the repo's package script. Firefox needs a separate zip
+2. **Package.** Run the repo's package script. Edge takes the Chrome zip
+   unchanged. Firefox needs a separate zip
    when the manifest differs (`browser_specific_settings.gecko.id` must be
    set before the first AMO upload) and, if the code is bundled or minified,
    a **source zip** with build instructions a reviewer can reproduce.
@@ -37,9 +39,12 @@ the change belongs to `ship`; Python packages belong to `pypi-release`.
 4. **Upload and submit**, per store. Load [amo.md](references/amo.md) when
    submitting to Firefox (`web-ext sign --channel listed`), and
    [chrome-web-store.md](references/chrome-web-store.md) when submitting to
-   Chrome (API v2 `upload` then `publish`).
+   Chrome (API v2 `upload` then `publish`), and
+   [edge-addons.md](references/edge-addons.md) when submitting to Edge (the
+   first version is a manual Partner Center submission; the API only updates).
 5. **Verify.** Read each store's status back (AMO version status, CWS
-   `fetchStatus`) and report the submitted version and its review state;
+   `fetchStatus`, Edge publish operation) and report the submitted version
+   and its review state;
    "uploaded" is not "submitted".
 6. **Post-release.** Tag `v<version>` and create the forge release with the
    zips attached, if the repo does that.
@@ -52,8 +57,9 @@ Never commit them; take them from the environment or a secret store.
 |---|---|---|
 | AMO | JWT issuer + secret (`WEB_EXT_API_KEY`, `WEB_EXT_API_SECRET`) | addons.mozilla.org/developers/addon/api/key/ |
 | CWS | OAuth client id + secret + refresh token, or a service account; publisher id; item id | Google Cloud console; dashboard Account / Publisher settings |
+| Edge | `EDGE_CLIENT_ID`, `EDGE_API_KEY` (expires), `EDGE_PRODUCT_ID` | Partner Center → Publish API, after the first version is live |
 
-Generating either credential is creating an access key: ask the user first.
+Generating any of them is creating an access key: ask the user first.
 If none exist and the user is in a hurry, the manual dashboard upload is a
 few minutes; offer it rather than stalling.
 
@@ -83,6 +89,9 @@ few minutes; offer it rather than stalling.
   release command.
 - **A listing rejection does not need a new package.** Fix the text and
   resubmit the same version.
+- **Neither the CWS nor the Edge API edits listing text or images.**
+  Edge's listing must not name another browser, so check text copied from
+  Chrome.
 - **CWS API publishes with the dashboard's current visibility** and cannot
   create an item or edit listing text, privacy fields or screenshots; those
   stay in the dashboard.

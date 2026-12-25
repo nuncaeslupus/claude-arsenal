@@ -25,6 +25,7 @@ wait under `## [Unreleased]` until the next release (`make release`).
 - **Subtree installs:** your subtree is no longer read. `check_update.sh` prints a `LEFTOVER SUBTREE` line with the one command that removes it.
 - **Smaller vendored tree:** `.claude/skills/init/` no longer carries a second copy of the bundle (about 100 files, 1.9 MB); it reads `claude-arsenal/`. The next refresh removes the copy.
 - **`skill-workshop` now checks skill size in tokens, not only lines.** `validate.py` warns when a `SKILL.md` body passes about 5,000 tokens (`body.tokens`) or a reference file about 10,000 (`references.tokens`). The line limits stay. A skill with few but very long lines used to pass unnoticed.
+- **`extension-release` now publishes to Microsoft Edge Add-ons too** (`/extension-release edge`). Edge takes the Chrome zip unchanged; the skill covers the one manual first submission in Partner Center and then uploads and submits each update through Edge's Update API (`EDGE_PRODUCT_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY`).
 
 ## [5.73.0] - 2026-12-25
 
