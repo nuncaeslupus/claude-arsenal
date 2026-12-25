@@ -10,7 +10,7 @@
 
 **Date**: 2026-10-01
 **Ticket / PR**: #476
-**Author**: imarcos@gmail.com
+**Author**: nuncaeslupus
 **Revision**: 2
 **Status**: approved (2026-10-01, revision 2) — without annotations
 **Revision log**:
