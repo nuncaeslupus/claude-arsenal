@@ -26,14 +26,14 @@ printf 'name: ci\non: pull_request\n' > "$repo/.github/workflows/ci.yml"
 out=$(run "$repo")
 gate="$repo/.github/workflows/arsenal-merge-gate.yml"
 [[ -f "$gate" ]] || fail "not installed beside a CI workflow: $out"
-grep -q 'workflows: \["ci"\]' "$gate" || fail "CI workflow not listed: $(grep workflows: "$gate")"
+grep -q 'workflows: \["ci", "arsenal queue"\]' "$gate" || fail "CI workflow not listed: $(grep workflows: "$gate")"
 ! grep -q '@CI_WORKFLOWS@' "$gate" || fail "placeholder left in the rendered file"
 grep -q '^merge-gate = true' "$repo/arsenal/config.toml" || fail "merge-gate not recorded"
 
 # A new CI workflow is picked up on the next run (the generated copy refreshes).
 printf 'name: "lint"\non: pull_request\n' > "$repo/.github/workflows/lint.yml"
 run "$repo" >/dev/null
-grep -q 'workflows: \["ci", "lint"\]' "$gate" || fail "a new CI workflow was not followed: $(grep workflows: "$gate")"
+grep -q 'workflows: \["ci", "lint", "arsenal queue"\]' "$gate" || fail "a new CI workflow was not followed: $(grep workflows: "$gate")"
 
 # A copy without the marker is the user's: left alone.
 sed -i '1d' "$gate"; before=$(cat "$gate")

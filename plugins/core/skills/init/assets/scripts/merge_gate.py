@@ -8,9 +8,9 @@ branch protection can require the verdict instead of trusting the session that
 wants to merge. merge_ready.sh leaves this status out of its own inputs, or the
 verdict would wait on itself.
 
-Environment (set by the workflow): GH_TOKEN, REPO (owner/name), and either PR
-(a review event) or RUN_PR / HEAD_OWNER + HEAD_BRANCH (a finished CI run; a
-fork PR's run carries no PR number, so it is looked up by head branch).
+Environment (set by the workflow): GH_TOKEN, REPO (owner/name), RUN_PR, and
+HEAD_OWNER + HEAD_BRANCH (a fork PR's run carries no PR number, so it is
+looked up by head branch).
 
 Exit 0 whatever the verdict: the status carries it, and a red job would only be
 a second, noisier copy of the same answer.
@@ -78,17 +78,21 @@ def main() -> int:
     )
     print(run.stdout + run.stderr)
     state, description = verdict(run.returncode, run.stdout)
-    _gh(
-        "-X",
-        "POST",
-        f"repos/{repo}/statuses/{head}",
-        "-f",
-        f"state={state}",
-        "-f",
-        f"context={CONTEXT}",
-        "-f",
-        f"description={description}",
-    )
+    try:
+        _gh(
+            "-X",
+            "POST",
+            f"repos/{repo}/statuses/{head}",
+            "-f",
+            f"state={state}",
+            "-f",
+            f"context={CONTEXT}",
+            "-f",
+            f"description={description}",
+        )
+    except subprocess.CalledProcessError as exc:
+        print(f"merge_gate: could not post the status: {exc.stderr.strip()}")
+        return 0
     print(f"merge_gate: PR #{pr} {head[:12]} → {state}: {description}")
     return 0
 

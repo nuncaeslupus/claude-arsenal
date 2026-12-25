@@ -12,8 +12,13 @@
 # branch, never from the pull request, so a PR cannot edit its own gate. It
 # fires when the host's CI workflows (listed below by /init, from the
 # workflows in .github/workflows) finish, which is when the verdict can change.
-# Reviews change it too, so `pull_request_review` also runs it; that event reads
-# the workflow from the PR, so its job still checks out the default branch.
+# Reviews change it too: arsenal-queue.yml runs a no-op job on each review, and
+# its completion wakes this one. This workflow never runs under
+# `pull_request_review` itself, because that event reads the file from the PR.
+#
+# What it guards against: a session merging on a stale or self-serving verdict.
+# It is not a defence against someone with write access, who can add a workflow
+# of their own that posts the same status.
 #
 # What it bills: one short job per CI completion and per review. No polling.
 #
@@ -27,11 +32,9 @@ on:
   workflow_run:
     workflows: @CI_WORKFLOWS@
     types: [completed]
-  pull_request_review:
-    types: [submitted, dismissed]
 
 concurrency:
-  group: arsenal-merge-gate-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+  group: arsenal-merge-gate-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
 permissions: {}
@@ -40,8 +43,8 @@ jobs:
   verdict:
     name: merge verdict
     if: >-
-      github.event_name == 'pull_request_review' ||
-      github.event.workflow_run.event == 'pull_request'
+      github.event.workflow_run.event == 'pull_request' ||
+      github.event.workflow_run.event == 'pull_request_review'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -57,7 +60,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
           RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}

@@ -2253,7 +2253,9 @@ def _ci_workflow_names(repo_path: Path) -> list[str]:
     """The `name:` of every host workflow the merge gate should follow.
 
     arsenal's own workflows are left out: they are not CI, and following the
-    gate itself would loop. A workflow with no `name:` is named by its path.
+    gate itself would loop. The queue workflow is added back after them, when
+    installed, because its run on a review is what wakes the gate. A workflow
+    with no `name:` is named by its path.
     """
     names: list[str] = []
     wf_dir = repo_path / ".github" / "workflows"
@@ -2264,6 +2266,9 @@ def _ci_workflow_names(repo_path: Path) -> list[str]:
         name = match.group(1).strip("'\"") if match else f".github/workflows/{wf.name}"
         if name not in names:
             names.append(name)
+    # The queue workflow pings the gate after each review (its review-ping job).
+    if names and (wf_dir / _QUEUE_WORKFLOW).is_file():
+        names.append("arsenal queue")
     return names
 
 
@@ -2538,7 +2543,8 @@ def _require_merge_gate(repo_path: Path, arsenal: Path) -> None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return
-    if "arsenal/merge-ready" in proc.stdout:
+    # The chosen checks are printed before the PUT, so the outcome line decides.
+    if "arsenal/merge-ready" in proc.stdout and "outcome: applied" in proc.stdout:
         _upsert_bare_key(config, "merge-gate-required", "true")
         print("  branch protection: now requires the `arsenal/merge-ready` status")
 
