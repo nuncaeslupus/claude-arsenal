@@ -18,6 +18,10 @@ being a changelog nobody reads.
 
 Format: `## [X.Y.Z] - YYYY-MM-DD`, newest first, plain bullets below.
 
+## [5.69.3] - 2026-12-25
+
+- **`merge_ready.sh` / `pr_audit.py` only trust reviews from the repo's own people.** An APPROVED or CHANGES_REQUESTED review counts only from an OWNER, MEMBER or COLLABORATOR other than the PR's author, or from a bot (an App an admin installed). A PR from a fork, from a since-deleted fork, or by an author outside those roles is never ready until a trusted human approves its head, under every merge policy; the next action says so. If you merge contributions from outside collaborators, expect them to wait for your approval now.
+
 ## [5.69.2] - 2026-12-22
 
 - **`showcase` now tells the agent to run `reelspec guide` before writing or redoing a demo video.** The command prints reelspec's promo guide in the terminal, so the plan comes first even when nobody opens the link. The online copy stays as the fallback when uv cannot run. The `make demo` example no longer mentions a `demo/prep.py` file that the scaffold never writes.

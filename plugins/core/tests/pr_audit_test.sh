@@ -71,7 +71,7 @@ pr "\"checks\":[{\"name\":\"win\",\"status\":\"completed\",\"conclusion\":\"skip
 echo "PASS: pending, failing, skipped each read as themselves"
 
 # --- a summary line is not the finding list ----------------------------------
-pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${HEAD}\"}],\"threads\":[{\"id\":\"t1\",\"resolved\":false}]"
+pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${HEAD}\",\"author_association\":\"MEMBER\",\"user\":{\"login\":\"rev\"}}],\"threads\":[{\"id\":\"t1\",\"resolved\":false}]"
 [[ "$(run --policy after-review --json | state review)" == "unresolved" ]] \
     || fail "an approval over an open thread must not read as clear"
 run --policy after-review --require-ready >/dev/null 2>&1
@@ -79,7 +79,7 @@ run --policy after-review --require-ready >/dev/null 2>&1
 echo "PASS: open threads beat an approval"
 
 # --- a review of an earlier tree is not a review of this one -----------------
-pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${OLD}\"}],\"threads\":[]"
+pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${OLD}\",\"author_association\":\"MEMBER\",\"user\":{\"login\":\"rev\"}}],\"threads\":[]"
 [[ "$(run --policy after-review --json | state review)" == "stale" ]] \
     || fail "a review on an older sha must report stale"
 run --policy after-review | grep >/dev/null "claim_review.sh" \
@@ -98,13 +98,13 @@ echo "PASS: only APPROVED/CHANGES_REQUESTED count as a review"
 # that is exactly the `review_reader check` failure this queue already has.
 # It must still SAY so, or the report is quietly claiming something it did not
 # check.
-pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${HEAD}\"}]"
+pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${HEAD}\",\"author_association\":\"MEMBER\",\"user\":{\"login\":\"rev\"}}]"
 [[ "$(run --policy after-review --json | state review)" == "clear" ]] \
     || fail "an absent threads key must not block forever"
 run --policy after-review | grep -i >/dev/null "thread state unavailable" \
     || fail "an unread thread list must be reported as unread"
 # ...while an EMPTY list is a real answer and carries no caveat.
-pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${HEAD}\"}],\"threads\":[]"
+pr "\"checks\":[],\"reviews\":[{\"state\":\"APPROVED\",\"commit_id\":\"${HEAD}\",\"author_association\":\"MEMBER\",\"user\":{\"login\":\"rev\"}}],\"threads\":[]"
 run --policy after-review | grep -i >/dev/null "thread state unavailable" \
     && fail "an empty thread list is an answer, not a missing one"
 echo "PASS: absent threads is reported, not counted as zero and not a wall"
@@ -280,7 +280,7 @@ echo "PASS: bad payloads exit 2"
 # --- the latest review per reviewer decides ---------------------------------
 # CHANGES_REQUESTED then APPROVED from one reviewer is an approval, as on GitHub;
 # the converse is a block; a dismissal withdraws the earlier verdict.
-rv() { printf '{"state":"%s","commit_id":"%s","user":{"login":"%s"}}' "$1" "${HEAD}" "$2"; }
+rv() { printf '{"state":"%s","commit_id":"%s","author_association":"MEMBER","user":{"login":"%s"}}' "$1" "${HEAD}" "$2"; }
 pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv APPROVED alice)]"
 [[ "$(run --policy after-ci --json | state review)" == "clear" ]] \
     || fail "an approval after changes-requested from the same reviewer must clear"
@@ -294,6 +294,45 @@ pr "\"checks\":[],\"threads\":[],\"reviews\":[$(rv CHANGES_REQUESTED alice),$(rv
 [[ "$(run --policy after-ci --json | state review)" == "clear" ]] \
     || fail "a dismissed changes-requested must stop blocking"
 echo "PASS: latest review per reviewer decides"
+
+# --- an approval from outside the repo is not an approval (#760) -------------
+# Anybody can review a public PR. Green checks plus one APPROVED from a NONE
+# login used to print "READY → merge".
+G='"checks":[{"name":"ci","status":"completed","conclusion":"success","head_sha":"'"${HEAD}"'"}],"threads":[]'
+ext() { printf '{"state":"%s","commit_id":"%s","author_association":"%s","user":{"login":"%s","type":"User"}}' "$1" "${HEAD}" "$2" "$3"; }
+pr "${G},\"reviews\":[$(ext APPROVED NONE eve)]"
+[[ "$(run --policy after-ci-and-review --json | state review)" == "absent" ]] \
+    || fail "an APPROVED from a NONE login must not count"
+run --policy after-ci-and-review --require-ready >/dev/null 2>&1
+[[ $? -eq 1 ]] || fail "green checks + an outsider's approval must not be ready"
+pr "${G},\"user\":{\"login\":\"me\"},\"reviews\":[$(ext APPROVED OWNER me)]"
+[[ "$(run --policy after-ci-and-review --json | state review)" == "absent" ]] \
+    || fail "the PR author's own approval must not count"
+pr "${G},\"reviews\":[$(ext APPROVED MEMBER ana),$(ext CHANGES_REQUESTED NONE eve)]"
+[[ "$(run --policy after-ci-and-review --json | state review)" == "clear" ]] \
+    || fail "an outsider's changes-requested is not a veto"
+echo "PASS: only trusted reviewers' verdicts count"
+
+# --- an outside contribution waits on a trusted human ------------------------
+# A fork head, a deleted fork, or an untrusted author: the checks ran code the
+# PR may have changed, and a bot or marker review is a session reading it.
+botok='{"state":"APPROVED","commit_id":"'"${HEAD}"'","user":{"login":"rb[bot]","type":"Bot"}}'
+for who in '"head":{"sha":"'"${HEAD}"'","repo":{"full_name":"eve/r"}},"base":{"repo":{"full_name":"o/r"}}' \
+           '"head":{"sha":"'"${HEAD}"'","repo":null}' \
+           '"author_association":"FIRST_TIME_CONTRIBUTOR"'; do
+    pr "${G},${who},\"reviews\":[${botok}]"
+    run --policy after-ci --require-ready >/dev/null 2>&1
+    [[ $? -eq 1 ]] || fail "outside contribution must not be ready under after-ci: ${who}"
+    run --policy after-ci-and-review | grep -q "outside contribution" \
+        || fail "the next action must name the outside contribution: ${who}"
+    pr "${G},${who},\"reviews\":[${botok},$(ext APPROVED COLLABORATOR ana)]"
+    run --policy after-ci-and-review --require-ready >/dev/null 2>&1
+    [[ $? -eq 0 ]] || fail "a trusted human's approval on the head must clear it: ${who}"
+done
+pr "${G},\"head\":{\"sha\":\"${HEAD}\",\"repo\":\"O/R\"},\"base\":{\"repo\":\"o/r\"},\"author_association\":\"MEMBER\",\"reviews\":[]"
+run --policy after-ci --require-ready >/dev/null 2>&1
+[[ $? -eq 0 ]] || fail "a same-repo head from a member is not an outside contribution"
+echo "PASS: forks and untrusted authors need a trusted human approval"
 
 # --- a relocated host tree is read, not skipped -----------------------------
 # ARSENAL_HOME moves config.toml; reading only arsenal/ made a relocated
