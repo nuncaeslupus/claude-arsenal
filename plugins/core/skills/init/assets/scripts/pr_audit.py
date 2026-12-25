@@ -27,7 +27,8 @@ so the raw GitHub shapes can be passed through; the keys read are
     number, title, draft, mergeable, mergeable_state, created_at, updated_at,
     head: {sha, ref},
     checks:  [{name, status, conclusion, head_sha}]     — for the head SHA
-    reviews: [{state, commit_id, submitted_at, user: {login}}]
+    author_association, base: {repo}, head: {repo}       — who wrote it, from where
+    reviews: [{state, commit_id, submitted_at, author_association, user: {login, type}}]
     threads: [{id, resolved, path}]                      — review threads
     user: {login}                                        — the PR's author
     comments: [{id, body, author_association, user: {login, type}}]
@@ -535,6 +536,55 @@ def review_state(
     return marker
 
 
+def _counts(review: dict[str, Any], author: object) -> bool:
+    """Whether a review is one the merge verdict may rest on.
+
+    Anybody can review a public PR, so — as with markers — a review from outside
+    the repo's trusted writers is ignored outright: an APPROVED from a passer-by
+    is not an approval, and a CHANGES_REQUESTED from one is not a veto. A Bot
+    counts: an App can only review where an admin installed it. The PR's author
+    never reviews their own PR.
+    """
+    login = _dig(review, "user", "login")
+    if _dig(review, "user", "type") == "Bot":
+        return True
+    return review.get("author_association") in TRUSTED_ASSOCIATIONS and login != author
+
+
+def _repo_name(value: object) -> str | None:
+    """A repo's `owner/name`, lowercased, from a raw GitHub repo object or a string."""
+    if isinstance(value, dict):
+        value = value.get("full_name")
+    return value.lower() if isinstance(value, str) and value else None
+
+
+def outside_contribution(pr: dict[str, Any]) -> str | None:
+    """Why the PR's code comes from outside the repo's trusted writers, or None.
+
+    A head on a fork (or on a fork since deleted — GitHub then reports the head
+    repo as null), or an author GitHub does not report as OWNER, MEMBER or
+    COLLABORATOR and that is not a Bot (an App acts only where an admin
+    installed it). Such a PR is merged only on a trusted human's approval of its
+    head, whatever the policy: green checks prove the code passed the tests it
+    may itself have changed, and a bot or marker review is a session reading
+    code a stranger wrote. A field the caller did not supply is not judged;
+    `bin/merge_ready.sh` supplies all three.
+    """
+    head = pr.get("head")
+    head = head if isinstance(head, dict) else {}
+    if "repo" in head and head["repo"] is None:
+        return "head repository was deleted (a fork)"
+    head_repo = _repo_name(head.get("repo"))
+    base_repo = _repo_name(_dig(pr, "base", "repo"))
+    if head_repo and base_repo and head_repo != base_repo:
+        return f"head is on fork {head_repo}"
+    association = pr.get("author_association")
+    bot_author = _dig(pr, "user", "type") == "Bot"  # e.g. a dependency bot an admin enabled
+    if association is not None and association not in TRUSTED_ASSOCIATIONS and not bot_author:
+        return f"author {_dig(pr, 'user', 'login') or '?'} is {association}"
+    return None
+
+
 def _latest_reviews(reviews: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Each reviewer's latest decisive review, as GitHub reads them.
 
@@ -577,7 +627,8 @@ def _github_review_state(pr: dict[str, Any], head: str) -> tuple[str, str]:
     open_threads = [t for t in threads if not t.get("resolved")]
     caveat = "" if known else "; thread state unavailable on this channel"
 
-    reviews = _latest_reviews(_records(pr.get("reviews")))
+    author = _dig(pr, "user", "login")
+    reviews = _latest_reviews([r for r in _records(pr.get("reviews")) if _counts(r, author)])
     if not reviews:
         # Open threads with no verdict is still "nobody has reviewed this": the
         # unresolved count is the more useful thing to say about it.
@@ -648,6 +699,12 @@ def _next_action(pr: dict[str, Any], audit: dict[str, Any], policy: str) -> str:
                 f"running as its own session read it: claim_review.sh {pr.get('number')} <head-sha>"
             )
 
+    if audit.get("outside"):
+        return (
+            f"outside contribution ({audit['outside']}): a trusted human must approve "
+            "the head before it merges"
+        )
+
     if "tier_ok" in audit and not audit["tier_ok"]:
         if audit["approval"] not in ("auto",) and review != "clear":
             return (
@@ -704,6 +761,10 @@ def audit_pr(
     if review_cfg is not None:
         result.update(tier_state(pr, str(head), review, review_detail, review_cfg, identity))
         result["ready"] = ready and result["tier_ok"]
+    outside = outside_contribution(pr)
+    if outside and not humans_on_head(pr, str(head)):
+        result["outside"] = outside
+        result["ready"] = False
     result["next_action"] = _next_action(pr, result, policy)
     return result
 
