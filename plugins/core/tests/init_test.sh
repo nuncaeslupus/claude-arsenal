@@ -301,6 +301,8 @@ placed() { # <README text> <line the marker must be on>
 }
 placed '# P\n\n**Pitch.**\n\n![hero](h.png)\n\nMore.\n' 7
 placed '# P\n\n**Pitch.**\n\n![hero](h.png)\n\n[![CI](https://x/badge.svg)](x)\n\nMore.\n' 9
+placed '# P\n\n<!--\na\n\n## b\n-->\n\n**Pitch.**\n\nMore.\n' 11
+placed '<h1 align="center">P</h1>\n\n**Pitch.**\n\nMore.\n' 5
 placed '# P\n\n<!-- note -->\n\n## Use\nText.\n' 3
 [[ "$(python3 "${CFG_PY}" --repo-root "${credited}" --get attribution)" == "True" ]] \
     || { echo "FAIL: attribution not recorded" >&2; exit 1; }

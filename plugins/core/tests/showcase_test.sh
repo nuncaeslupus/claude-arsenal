@@ -99,6 +99,11 @@ opening() { printf "# <img src=\"logo.png\"> r\n\n<!-- mcp-name: x -->\n\n$1\n\n
 [[ "$(opening "${badge}" "${pic}" '**Pitch.**')" == *"the picture comes before the pitch"* ]] || fail "picture above the pitch not flagged"
 [[ "$(opening "${badge}" '**Pitch.**' '')" == *"the badges come before the pitch"* ]] || fail "badges above the pitch not flagged"
 
+for title in '<h1 align="center">r</h1>' 'r\n==='; do
+    printf "${title}\n\n${badge}\n\n\`\`\`\npip install r\n\`\`\`\n" > "${o}/README.md"
+    [[ "$(python3 "${SC}" audit --repo-path "${o}")" == *"GAP  readme opening: no one-line pitch"* ]] || fail "title or code taken for the pitch: ${title}"
+done
+
 # --- 5: deepwiki.com/badge.svg does not render through GitHub's proxy ---------
 sed -i.bak 's#https://img.shields.io/badge/Ask-DeepWiki-blue#https://deepwiki.com/badge.svg#' "${r}/README.md"
 out=$(python3 "${SC}" audit --repo-path "${r}")

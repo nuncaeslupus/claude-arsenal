@@ -1949,9 +1949,15 @@ def _attribution_line(lines: list[str]) -> int:
     (showcase's readme-layout.md). So: under the existing badge row, else under
     the first picture, else under the first paragraph, else under the title.
     """
-    title = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
-    if title is None:
+    # Comments are blanked, line for line, so nothing in one reads as content.
+    text = re.sub(
+        r"<!--.*?-->", lambda m: "\n" * m.group().count("\n"), "\n".join(lines), flags=re.S
+    )
+    lines = text.split("\n")
+    heading = re.search(r"^# [^\n]*|<h1\b.*?</h1>|^\S[^\n]*\n=+[ \t]*$", text, re.M | re.S | re.I)
+    if heading is None:
         return 0
+    title = text.count("\n", 0, heading.end())
     blocks: list[tuple[int, str]] = []  # (index after the block, its text)
     start = title + 1
     for i in range(title + 1, len(lines) + 1):
@@ -1963,7 +1969,7 @@ def _attribution_line(lines: list[str]) -> int:
         if ended:
             break
     badge = r"(?:\]\(|src=.)[^)\s]*(?:shields\.io|badge)"
-    for pattern in (badge, r"!\[|<img\b", r"^(?!<!--)"):
+    for pattern in (badge, r"!\[|<img\b", r"\S"):
         for end, text in blocks:
             if re.search(pattern, text):
                 return end

@@ -190,10 +190,18 @@ def image_urls(text: str) -> list[str]:
     )
 
 
+TITLE = re.compile(r"^# [^\n]*|<h1\b.*?</h1>|^\S[^\n]*\n=+[ \t]*$", re.M | re.S | re.I)
+IMAGE_REF = re.compile(
+    r"\[?!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])(?:\](?:\([^)]*\)|\[[^\]]*\]))?"
+    r"|^\[[^\]]+\]:.*$",
+    re.M,
+)
+
+
 def readme_opening_problem(readme: str) -> str | None:
     """Say what breaks title, one-line pitch, picture, badges; None when nothing does."""
-    text = re.sub(r"<!--.*?-->", "", readme, flags=re.S)
-    title = re.search(r"^# .*$", text, re.M)
+    text = re.sub(r"<!--.*?-->|^(```|~~~).*?^\1[^\n]*$", "", readme, flags=re.S | re.M)
+    title = TITLE.search(text)
     text = text[title.end() :] if title else text
     if section := re.search(r"^## ", text, re.M):
         text = text[: section.start()]
@@ -205,7 +213,7 @@ def readme_opening_problem(readme: str) -> str | None:
         if any(BADGE_URL.search(u) for u in urls):
             first.setdefault("badges", at)
         # Prose is what is left once images, links around them and tags are gone.
-        prose = re.sub(r"\[?!\[[^\]]*\]\([^)]*\)(\]\([^)]*\))?|<[^>]+>", "", block)
+        prose = re.sub(r"<[^>]+>", "", IMAGE_REF.sub("", block))
         if re.search(r"\w", prose):
             first.setdefault("pitch", at)
     if "pitch" not in first:
