@@ -1942,8 +1942,42 @@ ATTRIBUTION_BLOCK = (
 )
 
 
+def _attribution_line(lines: list[str]) -> int:
+    """The line index the badge goes in at: below the README's opening, never above it.
+
+    A README opens with its title, one sentence and a picture; badges come after
+    (showcase's readme-layout.md). So: under the existing badge row, else under
+    the first picture, else under the first paragraph, else under the title.
+    """
+    # Comments are blanked, line for line, so nothing in one reads as content.
+    text = re.sub(
+        r"<!--.*?-->", lambda m: "\n" * m.group().count("\n"), "\n".join(lines), flags=re.S
+    )
+    lines = text.split("\n")
+    heading = re.search(r"^# [^\n]*|<h1\b.*?</h1>|^\S[^\n]*\n=+[ \t]*$", text, re.M | re.S | re.I)
+    if heading is None:
+        return 0
+    title = text.count("\n", 0, heading.end())
+    blocks: list[tuple[int, str]] = []  # (index after the block, its text)
+    start = title + 1
+    for i in range(title + 1, len(lines) + 1):
+        ended = i == len(lines) or lines[i].startswith(("#", "```", "~~~"))
+        if ended or not lines[i].strip():
+            if i > start:
+                blocks.append((i, "\n".join(lines[start:i])))
+            start = i + 1
+        if ended:
+            break
+    badge = r"(?:\]\(|src=.)[^)\s]*(?:shields\.io|badge)"
+    for pattern in (badge, r"!\[|<img\b", r"\S"):
+        for end, text in blocks:
+            if re.search(pattern, text):
+                return end
+    return title + 1
+
+
 def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool | None = None) -> None:
-    """Put the "built with claude-arsenal" badge under README.md's title, on request.
+    """Put the "built with claude-arsenal" badge below README.md's opening, on request.
 
     The badge edits a file the host owns, so it is opt-in (#772): it goes in
     only when asked — `--attribution`, which the setup interview passes on a
@@ -1975,10 +2009,9 @@ def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool | None
         new = text[:start] + ATTRIBUTION_BLOCK + text[end + len(ATTRIBUTION_CLOSE) :]
     elif insert:
         lines = text.split("\n")
-        title = next((i for i, line in enumerate(lines) if line.startswith("# ")), None)
-        at = 0 if title is None else title + 1
+        at = _attribution_line(lines)
         # A blank line on each side: the badge must not run into the next paragraph.
-        block = ["", ATTRIBUTION_BLOCK] if title is not None else [ATTRIBUTION_BLOCK]
+        block = ["", ATTRIBUTION_BLOCK] if at else [ATTRIBUTION_BLOCK]
         if at >= len(lines) or lines[at].strip():
             block.append("")
         lines[at:at] = block
@@ -1986,7 +2019,7 @@ def _add_attribution(repo_path: Path, silent: bool = False, enabled: bool | None
         # Printed on --silent too: README.md is the host's file, and this is the
         # one place a first run would otherwise change it without a word (#585).
         print(
-            "init: added the 'built with claude-arsenal' badge under README.md's title "
+            "init: added the 'built with claude-arsenal' badge to README.md, below its opening "
             "(stage README.md; drop it with --no-attribution or `attribution = false`)"
         )
     else:
