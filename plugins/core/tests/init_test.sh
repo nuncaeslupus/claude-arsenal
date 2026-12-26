@@ -277,7 +277,7 @@ done
 echo "PASS: test_init_interview_skipped_writes_defaults"
 
 # test_init_attribution_badge — the badge is opt-in (#772): a bare install adds
-# nothing; --attribution puts it under the title once; a re-run refreshes it in
+# nothing; --attribution puts it below the opening once; a re-run refreshes it in
 # place, a host that deletes it keeps it deleted, and `attribution = false` keeps it out.
 credited="${tmpdir}/attribution"
 mkdir -p "${credited}"; printf '# Proj\nIntro.\n' > "${credited}/README.md"
@@ -288,12 +288,20 @@ run_init "${credited}"
 [[ -z "$(python3 "${CFG_PY}" --repo-root "${credited}" --get attribution 2>/dev/null | grep -v False)" ]] \
     || { echo "FAIL: a bare install recorded attribution = true" >&2; exit 1; }
 run_init "${credited}" --attribution
-[[ "$(sed -n 3p "${credited}/README.md")" == "<!-- claude-arsenal:attribution"* ]] \
-    || { echo "FAIL: badge not placed under the title" >&2; cat "${credited}/README.md" >&2; exit 1; }
+[[ "$(sed -n 1,4p "${credited}/README.md")" == $'# Proj\nIntro.\n\n<!-- claude-arsenal:attribution'* ]] \
+    || { echo "FAIL: badge not placed below the first paragraph" >&2; cat "${credited}/README.md" >&2; exit 1; }
 grep -q 'github.com/nuncaeslupus/claude-arsenal' "${credited}/README.md" \
     || { echo "FAIL: badge does not link the project" >&2; exit 1; }
-[[ "$(sed -n 6,7p "${credited}/README.md")" == $'\nIntro.' ]] \
-    || { echo "FAIL: badge runs into the next paragraph" >&2; cat "${credited}/README.md" >&2; exit 1; }
+# Below the picture, and joining a badge row when there is one, with blank lines around it.
+placed() { # <README text> <line the marker must be on>
+    local d="${tmpdir}/attribution-place"; rm -rf "${d}"; mkdir -p "${d}"
+    printf "$1" > "${d}/README.md"; run_init "${d}" --attribution
+    [[ "$(grep -n -m1 'claude-arsenal:attribution' "${d}/README.md" | cut -d: -f1)" == "$2" && -z "$(sed -n "$(($2 - 1))p;$(($2 + 3))p" "${d}/README.md")" ]] \
+        || { echo "FAIL: badge not on line $2 with blank lines around it" >&2; cat "${d}/README.md" >&2; exit 1; }
+}
+placed '# P\n\n**Pitch.**\n\n![hero](h.png)\n\nMore.\n' 7
+placed '# P\n\n**Pitch.**\n\n![hero](h.png)\n\n[![CI](https://x/badge.svg)](x)\n\nMore.\n' 9
+placed '# P\n\n<!-- note -->\n\n## Use\nText.\n' 3
 [[ "$(python3 "${CFG_PY}" --repo-root "${credited}" --get attribution)" == "True" ]] \
     || { echo "FAIL: attribution not recorded" >&2; exit 1; }
 run_init "${credited}"
@@ -457,7 +465,7 @@ grep -q 'branch protection: off (--no-branch-protection)' <<<"${out}" \
     || { echo "FAIL: --no-branch-protection not announced: ${out}" >&2; exit 1; }
 [[ "$(python3 "${CFG_PY}" --repo-root "${r}" --get branch-protection)" == "off" ]] \
     || { echo "FAIL: --no-branch-protection not recorded" >&2; exit 1; }
-grep -q 'badge under README.md' <<<"${out}" || { echo "FAIL: badge not announced" >&2; exit 1; }
+grep -q 'badge to README.md' <<<"${out}" || { echo "FAIL: badge not announced" >&2; exit 1; }
 grep -qE 'git add .*README\.md' <<<"${out}" || { echo "FAIL: stage line omits README.md: ${out}" >&2; exit 1; }
 r="${tmpdir}/se-personal"; mkdir -p "${r}"
 side_ok "${home_own}" "${r}" --silent

@@ -1,5 +1,11 @@
 # claude-arsenal
 
+**A Claude Code plugin marketplace that makes the agent work like an engineer: specs before code, tests before implementations, and a gated task queue several agents can work in parallel.**
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/main/docs/hero.png" width="100%" alt="claude-arsenal: an engineering sheet with the wordmark, a terminal installing the marketplace and running a RED, GREEN, RECORD gate check, the plugins, and the spec-driven pipeline from explore-idea to ship">
+</p>
+
 [![CI](https://github.com/nuncaeslupus/claude-arsenal/actions/workflows/ci.yml/badge.svg)](https://github.com/nuncaeslupus/claude-arsenal/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/tag/nuncaeslupus/claude-arsenal?label=release&sort=semver)](https://github.com/nuncaeslupus/claude-arsenal/tags)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -7,12 +13,6 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18048/badge)](https://www.bestpractices.dev/projects/18048)
 [![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/nuncaeslupus/claude-arsenal)
 [![Context7](https://img.shields.io/badge/Context7-docs-0a7cff)](https://context7.com/nuncaeslupus/claude-arsenal)
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/main/docs/hero.png" width="100%" alt="claude-arsenal: an engineering sheet with the wordmark, a terminal installing the marketplace and running a RED, GREEN, RECORD gate check, the plugins, and the spec-driven pipeline from explore-idea to ship">
-</p>
-
-**A Claude Code plugin marketplace that makes the agent work like an engineer: specs before code, tests before implementations, and a gated task queue several agents can work in parallel.**
 
 <p align="center"><img src="https://raw.githubusercontent.com/nuncaeslupus/claude-arsenal/demo/demo.gif" alt="Promo video: an idea is brainstormed into an approved specification (SDD) and a plan; the plan becomes a graph of tasks that several agents take as they become ready, writing the test before the code (TDD), and each task is done only when its checks pass; then the two commands to install it" width="820"></p>
 

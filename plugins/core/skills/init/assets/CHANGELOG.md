@@ -21,6 +21,8 @@ wait under `## [Unreleased]` until the next release (`make release`).
 
 ## [Unreleased]
 
+- **`showcase`: a README opens with name, one sentence, picture; badges go below.** Those three fit on one screen, which is what visitors see first and what people screenshot. `audit` has a new `readme opening` check that flags badges or a picture above the sentence, so a README in the old order (badges first) now shows one GAP until you reorder it.
+- **`/init --attribution` puts the badge below the opening** (in the badge row, or under the picture or first paragraph) instead of right under the title. An existing badge stays where it is.
 - **Sessions keep people's names out of files.** A new rule in `AGENTS.md` says never to write the owner's or anyone's personal name into files or commit messages a session writes ("the owner" instead, or the GitHub username when several people are involved); required attribution lines and licence or package-author fields are exempt. The spec, plan, review and ship templates now ask for a role or GitHub username as Author, not a name.
 - **Reader: notes on a paragraph and notes on a section now look the same.** A paragraph note took the document text's lighter weight; both are now regular weight.
 - **Reader: `--since` change marks are a thin bar in the left margin**, not a dot that read as a second bullet beside list items. The contents add "· changed" to a changed section instead of a dot.

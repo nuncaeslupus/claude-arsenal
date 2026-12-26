@@ -33,7 +33,8 @@ for want in "GAP  ci badge" "GAP  scorecard workflow" "GAP  scorecard badge" "GA
     "GAP  actions pinned: 1 not pinned" "GAP  CODE_OF_CONDUCT" "GAP  CONTRIBUTING" "GAP  SECURITY" \
     "GAP  CHANGELOG" "GAP  CITATION.cff" "GAP  context7.json" "GAP  glama.json" "GAP  llms.txt" \
     "GAP  AGENTS.md/CLAUDE.md" "GAP  why this, not X" "GAP  demo image" "GAP  provenance" "GAP  issue templates" \
-    "GAP  token permissions" "GAP  fuzz harness" "GAP  signed releases" "GAP  hero image" "GAP  dependency updates"; do
+    "GAP  token permissions" "GAP  fuzz harness" "GAP  signed releases" "GAP  hero image" "GAP  dependency updates" \
+    "PASS readme opening"; do
     [[ "${out}" == *"${want}"* ]] || fail "audit missing '${want}': ${out}"
 done
 [[ "${out}" == *"./local"* ]] && fail "local action reported: ${out}"
@@ -80,6 +81,7 @@ out=$(python3 "${SC}" audit --repo-path "${r}")
 printf '## Quick start\n## Example\n' >> "${r}/README.md"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 [[ "${out}" == *"GAP  readme order"*"'Why this, not X' comes before 'Quick start'"* ]] || fail "out-of-order sections not flagged: ${out}"
+[[ "${out}" == *"GAP  readme opening: no one-line pitch"* ]] || fail "README without a pitch not flagged: ${out}"
 sed -i.bak '/^## Quick start$/d; /^## Example$/d' "${r}/README.md"
 out=$(python3 "${SC}" audit --repo-path "${r}")
 for want in "PASS readme order" "PASS badge targets" "PASS scorecard domain" "PASS token permissions" "PASS fuzz harness" \
@@ -87,6 +89,15 @@ for want in "PASS readme order" "PASS badge targets" "PASS scorecard domain" "PA
     "PASS why this, not X" "PASS demo image" "PASS codeql workflow" "PASS hero image" "PASS dependency updates"; do
     [[ "${out}" == *"${want}"* ]] || fail "final audit missing '${want}': ${out}"
 done
+
+# --- 4b: the first screen is title, pitch, picture; badges come after ----------
+o="${tmp}/opening"; mkdir -p "${o}"
+badge='[![CI](https://github.com/o/r/actions/workflows/ci.yml/badge.svg)](x)'; pic='<p align="center">\n  <img src="docs/hero.png" alt="a hero">\n</p>'
+opening() { printf "# <img src=\"logo.png\"> r\n\n<!-- mcp-name: x -->\n\n$1\n\n$2\n\n$3\n\n## Quick start\n" > "${o}/README.md"; python3 "${SC}" audit --repo-path "${o}" | grep 'readme opening'; }
+[[ "$(opening '**Pitch.**' "${pic}" "${badge}")" == "PASS"* ]] || fail "right opening not accepted"
+[[ "$(opening '**Pitch.**' "${badge}" "${pic}")" == *"the badges come before the picture"* ]] || fail "badges above the picture not flagged"
+[[ "$(opening "${badge}" "${pic}" '**Pitch.**')" == *"the picture comes before the pitch"* ]] || fail "picture above the pitch not flagged"
+[[ "$(opening "${badge}" '**Pitch.**' '')" == *"the badges come before the pitch"* ]] || fail "badges above the pitch not flagged"
 
 # --- 5: deepwiki.com/badge.svg does not render through GitHub's proxy ---------
 sed -i.bak 's#https://img.shields.io/badge/Ask-DeepWiki-blue#https://deepwiki.com/badge.svg#' "${r}/README.md"
