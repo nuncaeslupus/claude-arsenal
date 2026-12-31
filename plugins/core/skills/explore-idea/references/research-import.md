@@ -26,7 +26,8 @@ It prints the title, goal and deliverable type, each `##` section with its line 
 and size, and the ids: rules with their status, discarded alternatives (`DA-`), open
 queue rows and researched topics (`Q-`). Read the `read first:` sections by their line
 range. Open Session Notes or References only for one `Q-` topic or source a question
-needs, never whole.
+needs, never whole. A `warning:` line means a code fence never closes: the map stops
+there, so read on from that line by hand.
 
 A file with none of those sections (plain notes) still gets a section map: read the
 sections that state the goal, the conclusions and what is still unknown.
