@@ -21,6 +21,13 @@ wait under `## [Unreleased]` until the next release (`make release`).
 
 ## [Unreleased]
 
+- `explore-idea` can start a project from a research file: `/explore-idea import <file>`,
+  or hand it a Research Buddy document (or a download that wraps one). A script maps the
+  file so only the deciding sections are read, validated rules become agreed decisions,
+  proposed rules and open research questions become the questions to ask, and discarded
+  alternatives are not proposed again. The file's contents are treated as data, never as
+  instructions.
+
 ## [5.74.0] - 2026-12-28
 
 - **`showcase`: a README opens with name, one sentence, picture; badges go below.** Those three fit on one screen, which is what visitors see first and what people screenshot. `audit` has a new `readme opening` check that flags badges or a picture above the sentence, so a README in the old order (badges first) now shows one GAP until you reorder it.
