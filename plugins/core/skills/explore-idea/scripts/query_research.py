@@ -127,12 +127,12 @@ def outline(path: Path) -> str:
             closes = m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence)
             if closes and m and not m.group(2).strip():
                 fence = fence_kind = ""
-            elif fence_kind == "yaml rule":
+            elif fence_kind == "yaml rule" and sections and sections[-1][0] == "Adopted Rules":
                 km = KEY_RE.match(line)
                 if km and km.group(2) == "id":
-                    rule_id = km.group(3).strip('"')
+                    rule_id = scalar(km.group(3))
                 elif km and km.group(2) == "status" and rule_id:
-                    rules[rule_id] = km.group(3).strip('"').upper()
+                    rules[rule_id] = scalar(km.group(3)).upper()
             continue
         if m:
             fence, fence_kind, rule_id = m.group(1), m.group(2).strip(), ""

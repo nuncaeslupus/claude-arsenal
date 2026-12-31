@@ -35,13 +35,13 @@ grep -qE '^  L[0-9]+-[0-9]+  Session Notes  ~[0-9]+$' <<<"${out}" || fail "secti
 echo "PASS: sections carry line ranges and the read-first list"
 
 tmp=$(mktemp -d); trap 'rm -rf "${tmp}"' EXIT
-printf -- '---\ntitle: How to use this file\nversion: 1\n---\n# Guide\n---\ndoc_format_version: 2\ntitle: "C# notes for #1 team"\nversion: 2  # bumped\nproject:\n    deliverable_type: software\n    final_goal: see https://x.example/a#frag\n---\n## Session Notes\n**DA-X-1.** quoted\n**R-X-1 PROPOSED.** quoted\n## Deliverable Synthesis\n```\nunclosed\n' > "${tmp}/wrapped.md"
+printf -- '---\ntitle: How to use this file\nversion: 1\n---\n# Guide\n---\ndoc_format_version: 2\ntitle: "C# notes for #1 team"\nversion: 2  # bumped\nproject:\n    deliverable_type: software\n    final_goal: see https://x.example/a#frag\n---\n## Session Notes\n**DA-X-1.** quoted\n**R-X-1 PROPOSED.** quoted\n```yaml rule\nid: R-Q-9\nstatus: VALIDATED\n```\n## Deliverable Synthesis\n```\nunclosed\n' > "${tmp}/wrapped.md"
 out=$(python3 "${RO}" "${tmp}/wrapped.md") || fail "wrapped file exited non-zero"
 want "research: C# notes for #1 team · v2 · deliverable: software"
 want "goal: see https://x.example/a#frag"
 echo "PASS: the research's own block beats a guide's; # in a value and deep indents survive"
 grep -qE "^(discarded|rules)" <<<"${out}" && fail "a quoted rule or DA outside its section was listed"
-grep -q "^warning: code fence opened at L18 never closes" <<<"${out}" || fail "an unclosed fence went unreported"
+grep -q "^warning: code fence opened at L22 never closes" <<<"${out}" || fail "an unclosed fence went unreported"
 echo "PASS: quoted ids outside their section are ignored; an unclosed fence is reported"
 
 python3 "${RO}" "${SCRIPT_DIR}/no-such-file.md" >/dev/null 2>&1; [[ $? -eq 2 ]] || fail "a missing file must exit 2"
