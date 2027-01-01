@@ -352,6 +352,7 @@ scenes:
         - { id: chat, type: text, text: "Let's use claude-arsenal to build my idea", size: 23, weight: 600, color: "#1f1b2e", at: [118, 286, 530, 32] }
         - { id: go, type: icon, name: send, color: "#3a4bd0", at: [660, 288, 28, 28] }
         - { id: free, type: text, text: "Free and open source", size: 22, weight: 700, align: center, at: [50, 356, 700, 32] }
+        - { id: made, type: text, text: "Video made with reelspec", size: 14, weight: 600, color: dim, align: right, at: [544, 426, 240, 20] }
       timeline:
         - { at: 0.1, target: logo, action: fade-in, dur: 0.4 }
         - { at: 0.1, target: name, action: fade-in, dur: 0.4 }
@@ -366,3 +367,4 @@ scenes:
         - { at: 4.2, target: go, action: pulse, dur: 0.5 }
         - { at: 4.6, target: free, action: fade-in, dur: 0.4 }
         - { at: 4.6, target: url, action: fade-in, dur: 0.4 }
+        - { at: 4.6, target: made, action: fade-in, dur: 0.4 }
